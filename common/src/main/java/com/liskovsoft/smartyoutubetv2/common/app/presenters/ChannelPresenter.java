@@ -21,6 +21,7 @@ import com.liskovsoft.smartyoutubetv2.common.misc.BrowseProcessorManager;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.utils.LoadingManager;
 import io.reactivex.Observable;
+import io.reactivex.disposables.CompositeDisposable;
 import io.reactivex.disposables.Disposable;
 
 import java.util.ArrayList;
@@ -35,6 +36,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
     private final List<List<MediaGroup>> mPendingGroups = new ArrayList<>();
     private Disposable mUpdateAction;
     private Disposable mScrollAction;
+    private final CompositeDisposable mSearchActions = new CompositeDisposable();
     private int mSortIdx;
     private Video mChannel;
 
@@ -183,6 +185,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
 
     private void disposeActions() {
         RxHelper.disposeActions(mUpdateAction, mScrollAction);
+        mSearchActions.clear();
         getServiceManager().disposeActions();
         mSortIdx = 0;
         mBrowseProcessor.dispose();
@@ -355,7 +358,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
 
     public void onSearchSettingsClicked() {
         Observable<List<MediaGroup>> sorting = getContentService().getChannelSortingOptionsObserve(getChannelId());
-        Disposable result = sorting.subscribe(
+        mSearchActions.add(sorting.subscribe(
                 items -> {
                     AppDialogPresenter dialogPresenter = AppDialogPresenter.instance(getContext());
                     List<OptionItem> options = new ArrayList<>();
@@ -365,19 +368,22 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
                         options.add(UiOptionItem.from(group.getTitle(), item -> {
                             //dialogPresenter.closeDialog();
                             Observable<MediaGroup> continuation = getContentService().continueGroupObserve(group);
-                            Disposable result2 = continuation.subscribe(mediaGroup -> {
-                                if (getView() == null) {
-                                    return;
-                                }
+                            mSearchActions.add(continuation.subscribe(
+                                    mediaGroup -> {
+                                        if (getView() == null) {
+                                            return;
+                                        }
 
-                                VideoGroup replace = VideoGroup.from(mediaGroup);
-                                replace.setId(144);
-                                replace.setPosition(0);
-                                replace.setAction(VideoGroup.ACTION_REPLACE);
-                                getView().update(replace);
-                                //getView().setPosition(1);
-                                mSortIdx = tempIdx;
-                            });
+                                        VideoGroup replace = VideoGroup.from(mediaGroup);
+                                        replace.setId(144);
+                                        replace.setPosition(0);
+                                        replace.setAction(VideoGroup.ACTION_REPLACE);
+                                        getView().update(replace);
+                                        //getView().setPosition(1);
+                                        mSortIdx = tempIdx;
+                                    },
+                                    error -> Log.e(TAG, "onSearchSettingsClicked continuation error: %s", error.getMessage())
+                            ));
                         }, mSortIdx == idx));
                         idx++;
                     }
@@ -385,12 +391,12 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
                     dialogPresenter.showDialog();
                 },
                 error -> Log.e(TAG, "onSearchSettingsClicked error: %s", error.getMessage())
-        );
+        ));
     }
 
     public boolean onSearchSubmit(String query) {
         Observable<MediaGroup> search = getContentService().getChannelSearchObserve(getChannelId(), query);
-        Disposable result = search.subscribe(
+        mSearchActions.add(search.subscribe(
                 items -> {
                     if (getView() == null) {
                         return;
@@ -410,7 +416,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
                     getView().setPosition(1);
                 },
                 error -> Log.e(TAG, "onSearchSubmit error: %s", error.getMessage())
-        );
+        ));
 
         return true;
     }

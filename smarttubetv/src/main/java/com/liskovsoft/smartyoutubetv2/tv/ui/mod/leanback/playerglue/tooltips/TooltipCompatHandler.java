@@ -124,6 +124,15 @@ public class TooltipCompatHandler implements View.OnLongClickListener, View.OnHo
         }
     }
 
+    public static void hideActive() {
+        if (sPendingHandler != null) {
+            setPendingHandler(null);
+        }
+        if (sActiveHandler != null) {
+            sActiveHandler.hide();
+        }
+    }
+
     private TooltipCompatHandler(
             View anchor,
             CharSequence tooltipText,
@@ -201,7 +210,7 @@ public class TooltipCompatHandler implements View.OnLongClickListener, View.OnHo
     }
 
     void show(boolean fromTouch) {
-        if (!ViewCompat.isAttachedToWindow(mAnchor)) {
+        if (!ViewCompat.isAttachedToWindow(mAnchor) || !mAnchor.isShown()) {
             return;
         }
         setPendingHandler(null);

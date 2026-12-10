@@ -31,12 +31,15 @@ public class CustomListRowPresenter extends ListRowPresenter {
                 Context ctx = gridView.getContext();
                 int gutterPx = ctx.getResources().getDimensionPixelSize(R.dimen.tv_grid_gutter);
                 int safeHorizontalPx = ctx.getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal);
+                float density = ctx.getResources().getDisplayMetrics().density;
+                int topPaddingPx = Math.round(12f * density);
+                int bottomPaddingPx = Math.round(14f * density);
                 gridView.setItemSpacing(gutterPx);
                 gridView.setPaddingRelative(
                         Math.max(gridView.getPaddingStart(), safeHorizontalPx),
-                        gridView.getPaddingTop(),
+                        Math.max(gridView.getPaddingTop(), topPaddingPx),
                         Math.max(gridView.getPaddingEnd(), safeHorizontalPx),
-                        gridView.getPaddingBottom());
+                        Math.max(gridView.getPaddingBottom(), bottomPaddingPx));
                 gridView.setClipChildren(false);
                 gridView.setClipToPadding(false);
             }

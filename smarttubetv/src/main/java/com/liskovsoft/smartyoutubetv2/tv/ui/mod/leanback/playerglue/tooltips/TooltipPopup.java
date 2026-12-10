@@ -28,6 +28,7 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.WindowManager;
 import android.widget.TextView;
 import androidx.annotation.RestrictTo;
@@ -162,27 +163,56 @@ class TooltipPopup {
         mTmpAnchorPos[1] -= mTmpAppPos[1];
         // mTmpAnchorPos is now relative to the main app window.
 
-        outParams.x = mTmpAnchorPos[0] + offsetX - appView.getWidth() / 2;
+        final int appWidth = appView.getWidth() > 0 ? appView.getWidth() : mTmpDisplayFrame.width();
+        final int displayHeight = mTmpDisplayFrame.height() > 0 ? mTmpDisplayFrame.height() : appView.getHeight();
+        final int safeMargin = Math.round(16f * mContext.getResources().getDisplayMetrics().density);
+        final int maxTooltipWidth = Math.max(1, appWidth - safeMargin * 2);
 
-        final int spec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
-        mContentView.measure(spec, spec);
+        mMessageView.setMaxWidth(maxTooltipWidth);
+        final int widthSpec = View.MeasureSpec.makeMeasureSpec(maxTooltipWidth, View.MeasureSpec.AT_MOST);
+        final int heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        mContentView.measure(widthSpec, heightSpec);
+        final int tooltipWidth = mContentView.getMeasuredWidth();
         final int tooltipHeight = mContentView.getMeasuredHeight();
+
+        int x = mTmpAnchorPos[0] + offsetX - appWidth / 2;
+        final int minX = safeMargin + tooltipWidth / 2 - appWidth / 2;
+        final int maxX = appWidth / 2 - safeMargin - tooltipWidth / 2;
+        if (minX <= maxX) {
+            x = Math.max(minX, Math.min(maxX, x));
+        } else {
+            x = 0;
+        }
+        outParams.x = x;
 
         final int yAbove = mTmpAnchorPos[1] + offsetAbove - tooltipOffset - tooltipHeight;
         final int yBelow = mTmpAnchorPos[1] + offsetBelow + tooltipOffset;
-        if (fromTouch) {
+        final boolean preferAbove = fromTouch || isInsideViewId(anchorView, R.id.controls_dock);
+        if (preferAbove) {
             if (yAbove >= 0) {
                 outParams.y = yAbove;
             } else {
                 outParams.y = yBelow;
             }
         } else {
-            if (yBelow + tooltipHeight <= mTmpDisplayFrame.height()) {
+            if (yBelow + tooltipHeight <= displayHeight) {
                 outParams.y = yBelow;
             } else {
                 outParams.y = yAbove;
             }
         }
+        outParams.y = Math.max(0, Math.min(Math.max(0, displayHeight - tooltipHeight), outParams.y));
+    }
+
+    private static boolean isInsideViewId(View view, int targetId) {
+        ViewParent parent = view.getParent();
+        while (parent instanceof View) {
+            if (((View) parent).getId() == targetId) {
+                return true;
+            }
+            parent = parent.getParent();
+        }
+        return false;
     }
 
     private static View getAppRootView(View anchorView) {

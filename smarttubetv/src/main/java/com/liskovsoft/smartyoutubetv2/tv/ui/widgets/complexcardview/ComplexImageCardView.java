@@ -3,6 +3,8 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.complexcardview;
 import android.content.Context;
 import android.text.TextUtils;
 import android.util.AttributeSet;
+import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.ImageView.ScaleType;
 import android.widget.TextView;
 import androidx.leanback.widget.ImageCardView;
@@ -158,6 +160,12 @@ public class ComplexImageCardView extends ImageCardView {
         mComplexImageView.setPreview(video);
     }
 
+    public void stopPlayback() {
+        if (mComplexImageView != null) {
+            mComplexImageView.stopPlayback(true);
+        }
+    }
+
     public void setMute(boolean muted) {
         mComplexImageView.setMute(muted);
     }
@@ -224,7 +232,15 @@ public class ComplexImageCardView extends ImageCardView {
      */
     @Override
     public void setMainImageDimensions(int width, int height) {
-        super.setMainImageDimensions(width, height);
-        mComplexImageView.setMainImageDimensions(width, height);
+        ImageView mainImage = getMainImageView();
+        if (mainImage != null) {
+            ViewGroup.LayoutParams lp = mainImage.getLayoutParams();
+            if (lp == null || lp.width != width || lp.height != height) {
+                super.setMainImageDimensions(width, height);
+            }
+        }
+        if (mComplexImageView != null) {
+            mComplexImageView.setMainImageDimensions(width, height);
+        }
     }
 }

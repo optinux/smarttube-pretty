@@ -81,6 +81,7 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.browse.video.GridFragmentHelper;
 import com.liskovsoft.smartyoutubetv2.tv.ui.common.LeanbackActivity;
 import com.liskovsoft.smartyoutubetv2.tv.ui.common.UriBackgroundManager;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.ProgressBarManager;
+import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.tooltips.TooltipCompatHandler;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.tweaks.PlaybackTransportRowPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.ui.playback.mod.SeekModePlaybackFragment;
 import com.liskovsoft.smartyoutubetv2.tv.ui.playback.mod.surface.SurfacePlaybackFragmentGlueHost;
@@ -233,18 +234,59 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
         View debugViewGroup = root.findViewById(R.id.debug_view_group);
         if (debugViewGroup != null) {
-            ViewGroup.LayoutParams rawLp = debugViewGroup.getLayoutParams();
-            if (rawLp instanceof FrameLayout.LayoutParams) {
-                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rawLp;
-                lp.gravity = Gravity.TOP | Gravity.START;
-                lp.topMargin = safeVertical;
-                MarginLayoutParamsCompat.setMarginStart(lp, safeHorizontalMin);
-                debugViewGroup.setLayoutParams(lp);
-            }
             int debugPad = Math.round(12 * getResources().getDisplayMetrics().density);
             debugViewGroup.setPadding(debugPad, debugPad, debugPad, debugPad);
             styleDebugOverlay(debugViewGroup);
         }
+        updateDebugViewPosition(root);
+    }
+
+    private void updateDebugViewPosition(@Nullable View root) {
+        if (root == null || getContext() == null) {
+            return;
+        }
+        View debugViewGroup = root.findViewById(R.id.debug_view_group);
+        if (debugViewGroup == null || !(debugViewGroup.getLayoutParams() instanceof FrameLayout.LayoutParams)) {
+            return;
+        }
+        LiveChatView liveChat = root.findViewById(R.id.live_chat);
+        boolean chatVisibleOnLeft = liveChat != null
+                && liveChat.getVisibility() == View.VISIBLE
+                && getPlayerTweaksData().isChatPlacedLeft();
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(getContext());
+        int safeHorizontal = tvRedesign
+                ? getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal_min)
+                : 0;
+        int safeVertical = tvRedesign
+                ? getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical)
+                : 0;
+
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) debugViewGroup.getLayoutParams();
+        if (chatVisibleOnLeft) {
+            lp.gravity = Gravity.TOP | Gravity.END;
+            MarginLayoutParamsCompat.setMarginStart(lp, 0);
+            MarginLayoutParamsCompat.setMarginEnd(lp, safeHorizontal);
+            boolean hasTopRightOverlay = getPlayerData().isGlobalClockEnabled()
+                    || getPlayerData().isGlobalEndingTimeEnabled();
+            int topOffset = safeVertical;
+            if (hasTopRightOverlay) {
+                View overlayWrapper = root.findViewById(R.id.player_overlay_wrapper);
+                int overlayHeight = overlayWrapper != null ? overlayWrapper.getHeight() : 0;
+                if (overlayHeight <= 0) {
+                    int lines = (getPlayerData().isGlobalClockEnabled() ? 1 : 0)
+                            + (getPlayerData().isGlobalEndingTimeEnabled() ? 1 : 0);
+                    overlayHeight = Math.round((lines * 28 + 16) * getResources().getDisplayMetrics().density);
+                }
+                topOffset = safeVertical + overlayHeight;
+            }
+            lp.topMargin = topOffset;
+        } else {
+            lp.gravity = Gravity.TOP | Gravity.START;
+            MarginLayoutParamsCompat.setMarginStart(lp, safeHorizontal);
+            MarginLayoutParamsCompat.setMarginEnd(lp, 0);
+            lp.topMargin = safeVertical;
+        }
+        debugViewGroup.setLayoutParams(lp);
     }
 
     private void styleDebugOverlay(@Nullable View debugViewGroup) {
@@ -339,6 +381,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
             maybeReleasePlayer();
         }
 
+        TooltipCompatHandler.hideActive();
         showHideWidgets(false); // PIP mode fix
         //ExoPlayerInitializer.enableAudioFocus(mPlayer, false); // Disable focus in PIP
     }
@@ -519,6 +562,9 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
             mMediaSession = null;
         }
         if (mPlayerGlue != null) {
+            if (mPlayerGlue.getSeekProvider() instanceof StoryboardSeekDataProvider) {
+                ((StoryboardSeekDataProvider) mPlayerGlue.getSeekProvider()).init(null, 0);
+            }
             ((PlaybackTransportRowPresenter) mPlayerGlue.getPlaybackRowPresenter()).setOnActionLongClickedListener(null);
             ((PlaybackTransportRowPresenter) mPlayerGlue.getPlaybackRowPresenter()).setOnActionClickedListener(null);
             mPlayerGlue.getPlayerAdapter().onDetachedFromHost();
@@ -1028,6 +1074,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         if (getView() != null) {
             LiveChatView liveChat = getView().findViewById(R.id.live_chat);
             liveChat.setChatReceiver(chatReceiver);
+            updateDebugViewPosition(getView());
         }
     }
 
@@ -1343,6 +1390,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
     @Override
     public void hideControlsOverlay(boolean runAnimation) {
+        TooltipCompatHandler.hideActive();
         boolean animate = mIsUIAnimationsEnabled && M3Motion.areAnimationsEnabled(getContext());
         super.hideControlsOverlay(animate);
 
@@ -1456,6 +1504,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     public void showDebugInfo(boolean show) {
         createDebugManager();
         if (mDebugInfoManager != null) {
+            updateDebugViewPosition(getView());
             mDebugInfoManager.show(show);
         }
     }
@@ -1738,6 +1787,13 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
             if (liveChat != null) {
                 liveChat.setVisibility(show ? View.VISIBLE : View.GONE);
+            }
+
+            View debugView = root.findViewById(R.id.debug_view_group);
+
+            if (debugView != null) {
+                boolean showDebug = show && mDebugInfoManager != null && mDebugInfoManager.isShown();
+                debugView.setVisibility(showDebug ? View.VISIBLE : View.GONE);
             }
         }
     }

@@ -21,6 +21,7 @@
         android:id="@+id/search_orb"
         android:layout_width="@dimen/lb_search_orb_size"
         android:layout_height="@dimen/lb_search_orb_size"
+        android:layout_gravity="center"
         android:background="@drawable/lb_search_orb" />
 
     <ImageView

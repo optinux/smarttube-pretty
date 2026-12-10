@@ -31,6 +31,7 @@ import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.liskovsoft.smartyoutubetv2.tv.ui.browse.SectionHeaderItem;
 import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
@@ -54,6 +55,8 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
     private static class IconHeaderViewHolder extends RowHeaderPresenter.ViewHolder {
         final ImageView iconView;
         final TextView label;
+        int resId = -1;
+        String iconUrl;
         boolean boldInitialized;
         boolean lastBold;
         boolean hasIconTint;
@@ -64,6 +67,10 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
             iconView = view.findViewById(R.id.header_icon);
             label = view.findViewById(R.id.header_label);
         }
+    }
+
+    public IconHeaderItemPresenter() {
+        this(-1, null);
     }
 
     public IconHeaderItemPresenter(int resId, String iconUrl) {
@@ -126,24 +133,39 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
 
         if (item instanceof PageRow) {
             headerItem = ((PageRow) item).getHeaderItem();
-        } else {
+        } else if (item instanceof ListRow) {
             headerItem = ((ListRow) item).getHeaderItem();
+        } else {
+            headerItem = null;
+        }
+
+        int resId = mResId;
+        String iconUrl = mIconUrl;
+        if (headerItem instanceof SectionHeaderItem) {
+            SectionHeaderItem sectionHeader = (SectionHeaderItem) headerItem;
+            resId = sectionHeader.getResId();
+            iconUrl = sectionHeader.getIconUrl();
         }
 
         View rootView = viewHolder.view;
         rootView.setFocusable(true);
 
         IconHeaderViewHolder vh = viewHolder instanceof IconHeaderViewHolder ? (IconHeaderViewHolder) viewHolder : null;
+        if (vh != null) {
+            vh.resId = resId;
+            vh.iconUrl = iconUrl;
+        }
+
         ImageView iconView = vh != null ? vh.iconView : rootView.findViewById(R.id.header_icon);
         if (iconView != null) {
-            if (mIconUrl != null) {
+            if (iconUrl != null) {
                 ImageViewCompat.setImageTintList(iconView, null);
                 iconView.clearColorFilter();
                 if (vh != null) {
                     vh.hasIconTint = false;
                 }
                 Glide.with(rootView.getContext())
-                        .load(mIconUrl)
+                        .load(iconUrl)
                         .apply(ViewUtil.glideStaticOptions())
                         .circleCrop()
                         .error(mDefaultIcon)
@@ -153,14 +175,15 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
 
                 //ViewUtil.makeMonochrome(iconView);
             } else {
-                Drawable icon = mResId > 0 ? ContextCompat.getDrawable(rootView.getContext(), mResId) : mDefaultIcon;
+                Glide.with(rootView.getContext()).clear(iconView);
+                Drawable icon = resId > 0 ? ContextCompat.getDrawable(rootView.getContext(), resId) : mDefaultIcon;
                 iconView.setImageDrawable(icon);
             }
         }
 
         TextView label = vh != null ? vh.label : rootView.findViewById(R.id.header_label);
         if (label != null) {
-            label.setText(headerItem.getName());
+            label.setText(headerItem != null ? headerItem.getName() : null);
         }
 
         if (viewHolder instanceof RowHeaderPresenter.ViewHolder) {
@@ -175,10 +198,15 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
             IconHeaderViewHolder vh = viewHolder instanceof IconHeaderViewHolder ? (IconHeaderViewHolder) viewHolder : null;
             ImageView iconView = vh != null ? vh.iconView : viewHolder.view.findViewById(R.id.header_icon);
             if (vh != null) {
+                vh.resId = -1;
+                vh.iconUrl = null;
                 vh.hasIconTint = false;
             }
             if (iconView != null) {
                 Glide.with(viewHolder.view.getContext()).clear(iconView);
+                iconView.setImageDrawable(null);
+                ImageViewCompat.setImageTintList(iconView, null);
+                iconView.clearColorFilter();
                 iconView.setScaleX(1.0f);
                 iconView.setScaleY(1.0f);
             }
@@ -232,7 +260,9 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
             float iconScale = 1.0f + 0.10f * level;
             iconView.setScaleX(iconScale);
             iconView.setScaleY(iconScale);
-            if (mIconUrl == null && mResId > 0) {
+            String boundIconUrl = vh != null ? vh.iconUrl : mIconUrl;
+            int boundResId = vh != null ? vh.resId : mResId;
+            if (boundIconUrl == null && boundResId > 0) {
                 int iconTint = ColorUtils.blendARGB(mOnSurfaceVariantColor, mPrimaryColor, level);
                 if (vh == null || !vh.hasIconTint || vh.lastIconTint != iconTint) {
                     ImageViewCompat.setImageTintList(iconView, ColorStateList.valueOf(iconTint));

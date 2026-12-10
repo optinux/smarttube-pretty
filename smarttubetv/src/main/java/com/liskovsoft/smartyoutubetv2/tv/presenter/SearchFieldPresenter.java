@@ -4,7 +4,7 @@ import android.content.Context;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.Pair;
-import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -48,6 +48,13 @@ public class SearchFieldPresenter extends Presenter {
         EditText editField = contentView.findViewById(R.id.simple_edit_value);
         ViewUtil.setDimensions(editField, mWidth, -1); // don't do auto height
 
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
+        if (tvRedesign) {
+            float density = context.getResources().getDisplayMetrics().density;
+            editField.setMinimumHeight(Math.round(48 * density));
+            editField.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        }
+
         int bgUnfocused = ViewUtil.getThemeColor(
                 context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
         int bgFocused = ViewUtil.getThemeColor(
@@ -56,11 +63,10 @@ public class SearchFieldPresenter extends Presenter {
                 context, R.attr.m3Outline, R.color.m3_grey_outline);
         int textColor = ViewUtil.getThemeColor(
                 context, R.attr.m3OnSurface, R.color.m3_on_surface);
-        int hintColor = ViewUtil.getThemeColor(
-                context, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
+        int hintColor = ViewUtil.getTvOnSurfaceVariantColor(context);
 
         float pillRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-        int focusStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+        int focusStrokePx = ViewUtil.getTvFocusStrokePx(context);
 
         M3Motion.cancelFocusAnimations(editField);
         M3Motion.applyCardFocusTransition(

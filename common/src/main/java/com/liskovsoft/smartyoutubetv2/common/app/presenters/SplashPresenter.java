@@ -94,7 +94,6 @@ public class SplashPresenter extends BasePresenter<SplashView> {
             RxHelper.setupGlobalErrorHandler();
             initGlobalPrefs();
             initProxy();
-            YouTubeServiceManager.instance().warmUpCacheIfNeeded();
             initVideoStateService();
             initStreamReminderService();
             if (getContext() != null) {

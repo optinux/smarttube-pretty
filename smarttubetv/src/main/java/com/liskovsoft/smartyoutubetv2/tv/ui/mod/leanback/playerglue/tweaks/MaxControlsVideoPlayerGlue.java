@@ -76,12 +76,12 @@ public abstract class MaxControlsVideoPlayerGlue<T extends PlayerAdapter>
                      * MOD: Also fixes cropped title, subtitle, body
                      */
                     private void fixThumbOverlapping(ViewHolder viewHolder) {
-                        LinearLayout.LayoutParams textParam = new LinearLayout.LayoutParams
-                                (LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f);
-
-                        viewHolder.getTitle().setLayoutParams(textParam);
-                        viewHolder.getSubtitle().setLayoutParams(textParam);
-                        viewHolder.getBody().setLayoutParams(textParam);
+                        viewHolder.getTitle().setLayoutParams(new LinearLayout.LayoutParams(
+                                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1.0f));
+                        viewHolder.getSubtitle().setLayoutParams(new LinearLayout.LayoutParams(
+                                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1.0f));
+                        viewHolder.getBody().setLayoutParams(new LinearLayout.LayoutParams(
+                                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1.0f));
                     }
                 };
 

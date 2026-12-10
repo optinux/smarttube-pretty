@@ -306,11 +306,22 @@ public class ThumbsBar extends LinearLayout {
         if (heroView == null) {
             return;
         }
-        int heroLeft = getWidth() / 2 - heroView.getMeasuredWidth() / 2;
-        int heroRight = getWidth() / 2 + heroView.getMeasuredWidth() / 2;
+        int heroWidth = heroView.getVisibility() != View.GONE && heroView.getMeasuredWidth() > 0
+                ? heroView.getMeasuredWidth() : mHeroThumbWidthInPixel;
+        int heroHeight = heroView.getVisibility() != View.GONE && heroView.getMeasuredHeight() > 0
+                ? heroView.getMeasuredHeight() : mHeroThumbHeightInPixel;
+        int heroLeft = getWidth() / 2 - heroWidth / 2;
+        int heroRight = getWidth() / 2 + heroWidth / 2;
         heroView.layout(heroLeft, getPaddingTop(), heroRight,
-                getPaddingTop() + heroView.getMeasuredHeight());
-        int heroCenter = getPaddingTop() + heroView.getMeasuredHeight() / 2;
+                getPaddingTop() + heroHeight);
+        int heroCenter = getPaddingTop() + heroHeight / 2;
+
+        // Account for hero thumb 1.04x focus scale + border so it never touches adjacent thumbs
+        int heroScaleExtra = (int) Math.ceil(
+                heroWidth * (com.liskovsoft.smartyoutubetv2.tv.util.M3Motion.FOCUS_SCALE_DEFAULT - 1.0f) / 2f)
+                + mHeroBorderWidthPx;
+        heroLeft -= heroScaleExtra;
+        heroRight += heroScaleExtra;
 
         for (int i = heroIndex - 1; i >= 0; i--) {
             heroLeft -= mMeasuredMarginInPixel;
@@ -321,7 +332,8 @@ public class ThumbsBar extends LinearLayout {
                     heroCenter + child.getMeasuredHeight() / 2);
             heroLeft -= child.getMeasuredWidth();
         }
-        for (int i = heroIndex + 1; i < mNumOfThumbs; i++) {
+        int childCount = getChildCount();
+        for (int i = heroIndex + 1; i < childCount; i++) {
             heroRight += mMeasuredMarginInPixel;
             View child = getChildAt(i);
             child.layout(heroRight,

@@ -7,7 +7,6 @@ import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
 import com.liskovsoft.mediaserviceinterfaces.ServiceManager;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
-import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
@@ -18,15 +17,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 import io.reactivex.Observable;
-import io.reactivex.disposables.Disposable;
+import io.reactivex.disposables.CompositeDisposable;
 
 public class UnlocalizedTitleProcessor implements OnDataChange, BrowseProcessor {
     private static final String TAG = UnlocalizedTitleProcessor.class.getSimpleName();
+    private static final int MAX_CONCURRENCY = 4;
     private final OnItemReady mOnItemReady;
     private final MediaItemService mItemService;
     private final MainUIData mMainUIData;
     private boolean mIsUnlocalizedTitlesEnabled;
-    private Disposable mResult;
+    private final CompositeDisposable mDisposables = new CompositeDisposable();
 
     public UnlocalizedTitleProcessor(Context context, OnItemReady onItemReady) {
         mOnItemReady = onItemReady;
@@ -53,9 +53,13 @@ public class UnlocalizedTitleProcessor implements OnDataChange, BrowseProcessor 
         }
 
         List<String> videoIds = getVideoIds(videoGroup);
-        mResult = Observable.fromIterable(videoIds)
+        if (videoIds.isEmpty()) {
+            return;
+        }
+
+        mDisposables.add(Observable.fromIterable(videoIds)
                 .flatMap(videoId -> mItemService.getUnlocalizedTitleObserve(videoId)
-                        .map(newTitle -> new Pair<>(videoId, newTitle)))
+                        .map(newTitle -> new Pair<>(videoId, newTitle)), MAX_CONCURRENCY)
                 .subscribe(title -> {
                     Video video = videoGroup.findVideoById(title.first);
                     if (video == null) {
@@ -68,19 +72,19 @@ public class UnlocalizedTitleProcessor implements OnDataChange, BrowseProcessor 
                 },
                 error -> {
                     Log.d(TAG, "Unlocalized title: Cannot process the video");
-                });
+                }));
     }
 
     @Override
     public void dispose() {
-        RxHelper.disposeActions(mResult);
+        mDisposables.clear();
     }
 
     private List<String> getVideoIds(VideoGroup videoGroup) {
         List<String> result = new ArrayList<>();
 
         for (Video video : videoGroup.getVideos()) {
-            if (video.deArrowProcessed) {
+            if (video.deArrowProcessed || video.videoId == null) {
                 continue;
             }
             video.deArrowProcessed = true;

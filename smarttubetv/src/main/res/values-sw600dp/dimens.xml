@@ -2,5 +2,5 @@
 <resources>
     <!-- Baseline hero card height on TV and tablets -->
     <dimen name="hero_spotlight_baseline_height">264dp</dimen>
-    <dimen name="tv_hero_spotlight_baseline_height">248dp</dimen>
+    <dimen name="tv_hero_spotlight_baseline_height">226dp</dimen>
 </resources>

@@ -5,6 +5,7 @@ import android.app.WallpaperManager;
 import android.content.Context;
 import android.graphics.Color;
 import android.os.Build;
+import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
@@ -51,9 +52,11 @@ public final class ThemePaletteHelper {
         }
     }
 
-    private static int sCachedSchemeIdx = -1;
+    private static final long SYSTEM_SEED_CACHE_TTL_MS = 10_000L;
+    private static MainUIData.ColorScheme sCachedScheme;
     private static int sCachedAccentColor = 0;
     private static int sCachedSystemSeed = 0;
+    private static long sCachedSystemSeedTimeMs = 0L;
     private static M3Palette sCachedPalette;
 
     private ThemePaletteHelper() {
@@ -61,7 +64,8 @@ public final class ThemePaletteHelper {
 
     public static void invalidateCache() {
         sCachedPalette = null;
-        sCachedSchemeIdx = -1;
+        sCachedScheme = null;
+        sCachedSystemSeedTimeMs = 0L;
     }
 
     /**
@@ -75,18 +79,29 @@ public final class ThemePaletteHelper {
         }
 
         MainUIData uiData = MainUIData.instance(context);
-        boolean isMaterialYou = uiData.isMaterialYouScheme();
+        MainUIData.ColorScheme scheme = uiData.getColorScheme();
+        boolean isMaterialYou = scheme != null && scheme.isMaterialYou;
         int customAccent = uiData.getAccentColor();
 
         if (!isMaterialYou && customAccent == 0) {
             return null;
         }
 
-        int schemeIdx = uiData.getColorSchemes().indexOf(uiData.getColorScheme());
+        long now = SystemClock.elapsedRealtime();
+        if (sCachedPalette != null
+                && sCachedScheme == scheme
+                && sCachedAccentColor == customAccent
+                && (!isMaterialYou || (now - sCachedSystemSeedTimeMs) < SYSTEM_SEED_CACHE_TTL_MS)) {
+            return sCachedPalette;
+        }
+
         int systemSeed = isMaterialYou ? getSystemSeedKey(context) : 0;
+        if (isMaterialYou) {
+            sCachedSystemSeedTimeMs = now;
+        }
 
         if (sCachedPalette != null
-                && sCachedSchemeIdx == schemeIdx
+                && sCachedScheme == scheme
                 && sCachedAccentColor == customAccent
                 && sCachedSystemSeed == systemSeed) {
             return sCachedPalette;
@@ -94,7 +109,7 @@ public final class ThemePaletteHelper {
 
         M3Palette palette;
         if (isMaterialYou) {
-            palette = buildMaterialYouPalette(context, uiData.isOledScheme());
+            palette = buildMaterialYouPalette(context, scheme.isOled, systemSeed);
             if (customAccent != 0) {
                 applyAccentTokens(palette, customAccent);
                 palette.orbFocusedBackground = palette.primaryContainer;
@@ -105,7 +120,7 @@ public final class ThemePaletteHelper {
             palette.orbFocusedBackground = palette.primaryContainer;
         }
 
-        sCachedSchemeIdx = schemeIdx;
+        sCachedScheme = scheme;
         sCachedAccentColor = customAccent;
         sCachedSystemSeed = systemSeed;
         sCachedPalette = palette;
@@ -123,7 +138,7 @@ public final class ThemePaletteHelper {
         return extractWallpaperSeed(context);
     }
 
-    private static M3Palette buildMaterialYouPalette(Context context, boolean isOled) {
+    private static M3Palette buildMaterialYouPalette(Context context, boolean isOled, int wallpaperSeed) {
         if (Build.VERSION.SDK_INT >= 31) {
             try {
                 M3Palette palette = new M3Palette(true);
@@ -174,7 +189,7 @@ public final class ThemePaletteHelper {
             }
         }
 
-        int seed = extractWallpaperSeed(context);
+        int seed = Build.VERSION.SDK_INT >= 31 ? extractWallpaperSeed(context) : wallpaperSeed;
         M3Palette palette = new M3Palette(true);
         applySurfaceTokens(palette, seed, isOled);
         applyAccentTokens(palette, seed);

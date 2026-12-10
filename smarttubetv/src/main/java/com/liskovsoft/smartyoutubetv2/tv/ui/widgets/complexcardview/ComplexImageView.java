@@ -6,6 +6,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
+import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.View;
@@ -18,6 +19,7 @@ import android.widget.RelativeLayout;
 import android.widget.TextView;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.RequestBuilder;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.tv.R;
@@ -40,6 +42,8 @@ public class ComplexImageView extends RelativeLayout {
     private int mPreviewWidth;
     private int mPreviewHeight;
     private Runnable mCreateAndStartPlayer;
+    private Runnable mDelayedStopPlayer;
+    private EmbedPlayerView mStoppingPlayer;
     private WeakReference<Video> mVideo;
     private boolean mIsPreviewUrlEnabled;
     private boolean mMute;
@@ -89,6 +93,7 @@ public class ComplexImageView extends RelativeLayout {
                         getResources().getDimension(R.dimen.tv_card_badge_text_size));
             }
         }
+        updateProgressContainerVisibility();
     }
 
     /**
@@ -116,7 +121,7 @@ public class ComplexImageView extends RelativeLayout {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
 
-        stopPlayback();
+        stopPlayback(true);
     }
 
     /**
@@ -126,12 +131,13 @@ public class ComplexImageView extends RelativeLayout {
         if (mBadgeText == null) {
             return;
         }
-        if (text != null) {
+        if (!TextUtils.isEmpty(text)) {
             mBadgeText.setText(text);
             mBadgeText.setVisibility(View.VISIBLE);
         } else {
-            mBadgeText.setVisibility(View.INVISIBLE);
+            mBadgeText.setVisibility(View.GONE);
         }
+        updateProgressContainerVisibility();
     }
 
     public void setBadgeColor(int color) {
@@ -159,8 +165,18 @@ public class ComplexImageView extends RelativeLayout {
             mProgressBar.setProgress(percent);
             mProgressBar.setVisibility(View.VISIBLE);
         } else {
-            mProgressBar.setVisibility(View.INVISIBLE);
+            mProgressBar.setVisibility(View.GONE);
         }
+        updateProgressContainerVisibility();
+    }
+
+    private void updateProgressContainerVisibility() {
+        if (mProgressContainer == null) {
+            return;
+        }
+        boolean showBadge = mBadgeText != null && mBadgeText.getVisibility() == View.VISIBLE;
+        boolean showProgress = mProgressBar != null && mProgressBar.getVisibility() == View.VISIBLE;
+        mProgressContainer.setVisibility((showBadge || showProgress) ? View.VISIBLE : View.GONE);
     }
 
     public void setPreviewUrlEnabled(boolean enabled) {
@@ -178,12 +194,15 @@ public class ComplexImageView extends RelativeLayout {
     }
 
     public void startPlayback() {
-        if (getVideo() == null) {
+        Video video = getVideo();
+        if (video == null) {
             return;
         }
 
+        finishStoppingPlayerImmediately();
+
         if (mIsPreviewUrlEnabled) {
-            if (getVideo().previewUrl == null)
+            if (video.previewUrl == null)
                 return;
 
             if (mPreviewImage == null) {
@@ -194,11 +213,14 @@ public class ComplexImageView extends RelativeLayout {
                 revealPreviewContainer();
             }
 
-            Glide.with(getContext().getApplicationContext()) // FIX: "You cannot start a load for a destroyed activity"
-                    .load(getVideo().previewUrl)
-                    .apply(ViewUtil.glideAnimatedOptions())
-                    .into(mPreviewImage);
-        } else if (getVideo().videoId != null) {
+            RequestBuilder<Drawable> request = Glide.with(getContext().getApplicationContext()) // FIX: "You cannot start a load for a destroyed activity"
+                    .load(video.previewUrl)
+                    .apply(ViewUtil.glideAnimatedOptions());
+            if (mPreviewWidth > 0 && mPreviewHeight > 0) {
+                request = request.override(mPreviewWidth, mPreviewHeight);
+            }
+            request.into(mPreviewImage);
+        } else if (video.videoId != null) {
             if (mCreateAndStartPlayer == null) {
                 mCreateAndStartPlayer = this::createAndStartPlayer;
             }
@@ -208,9 +230,12 @@ public class ComplexImageView extends RelativeLayout {
     }
 
     private void createAndStartPlayer() {
-        if (getVideo() == null) {
+        Video video = getVideo();
+        if (video == null) {
             return;
         }
+
+        finishStoppingPlayerImmediately();
 
         if (mPreviewPlayer == null) {
             mPreviewPlayer = new EmbedPlayerView(getContext());
@@ -222,7 +247,21 @@ public class ComplexImageView extends RelativeLayout {
             revealPreviewContainer();
         }
 
-        mPreviewPlayer.openVideo(getVideo());
+        mPreviewPlayer.openVideo(video);
+    }
+
+    private void finishStoppingPlayerImmediately() {
+        if (mDelayedStopPlayer != null) {
+            Utils.removeCallbacks(mDelayedStopPlayer);
+            mDelayedStopPlayer = null;
+        }
+        if (mStoppingPlayer != null) {
+            mStoppingPlayer.finish();
+            if (mPreviewContainer != null) {
+                mPreviewContainer.removeView(mStoppingPlayer);
+            }
+            mStoppingPlayer = null;
+        }
     }
 
     private void revealPreviewContainer() {
@@ -245,39 +284,53 @@ public class ComplexImageView extends RelativeLayout {
     }
 
     public void stopPlayback(boolean stopImmediately) {
-        if (getVideo() == null) {
-            return;
+        if (mCreateAndStartPlayer != null) {
+            Utils.removeCallbacks(mCreateAndStartPlayer);
         }
 
-        if (mIsPreviewUrlEnabled) {
-            if (getVideo().previewUrl == null)
-                return;
-
-            if (mPreviewImage != null) {
+        if (mPreviewImage != null) {
+            if (mPreviewContainer != null) {
+                mPreviewContainer.animate().cancel();
                 mPreviewContainer.removeView(mPreviewImage);
                 mPreviewContainer.setVisibility(View.GONE);
-                mPreviewImage.setImageDrawable(null);
-                Glide.with(getContext().getApplicationContext()).clear(mPreviewImage);
-                mPreviewImage = null;
             }
-        } else if (getVideo().videoId != null) {
-            Utils.removeCallbacks(mCreateAndStartPlayer);
+            mPreviewImage.setImageDrawable(null);
+            Glide.with(getContext().getApplicationContext()).clear(mPreviewImage);
+            mPreviewImage = null;
+        }
 
-            if (mPreviewPlayer != null) {
+        if (stopImmediately) {
+            finishStoppingPlayerImmediately();
+        }
+
+        if (mPreviewPlayer != null) {
+            if (mPreviewContainer != null) {
+                mPreviewContainer.animate().cancel();
                 mPreviewContainer.setVisibility(View.GONE);
-                if (stopImmediately) {
-                    mPreviewPlayer.finish();
-                    mPreviewContainer.removeView(mPreviewPlayer);
-                } else {
-                    EmbedPlayerView epv = mPreviewPlayer;
-                    epv.setMute(true);
-                    Utils.postDelayed(() -> {
-                        epv.finish();
-                        mPreviewContainer.removeView(epv);
-                    }, 500);
-                }
-                mPreviewPlayer = null;
             }
+            if (stopImmediately) {
+                mPreviewPlayer.finish();
+                if (mPreviewContainer != null) {
+                    mPreviewContainer.removeView(mPreviewPlayer);
+                }
+            } else {
+                finishStoppingPlayerImmediately();
+                final EmbedPlayerView epv = mPreviewPlayer;
+                epv.setMute(true);
+                mStoppingPlayer = epv;
+                mDelayedStopPlayer = () -> {
+                    mDelayedStopPlayer = null;
+                    if (mStoppingPlayer == epv) {
+                        mStoppingPlayer = null;
+                    }
+                    epv.finish();
+                    if (mPreviewContainer != null) {
+                        mPreviewContainer.removeView(epv);
+                    }
+                };
+                Utils.postDelayed(mDelayedStopPlayer, 500);
+            }
+            mPreviewPlayer = null;
         }
     }
 

@@ -3,7 +3,6 @@ package com.liskovsoft.smartyoutubetv2.tv.presenter;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
-import android.os.Build.VERSION;
 import android.util.Pair;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -13,7 +12,6 @@ import androidx.core.graphics.ColorUtils;
 import androidx.leanback.widget.Presenter;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.DataSource;
-import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.load.engine.GlideException;
 import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
@@ -50,42 +48,51 @@ public class VideoCardPresenter extends LongClickPresenter {
     private int mWidth;
     private int mHeight;
     private boolean mTvRedesign;
+    private boolean mThemeResolved;
+    private boolean mIsCardMultilineTitleEnabled;
+    private boolean mIsCardMultilineSubtitleEnabled;
+    private boolean mIsCardTextAutoScrollEnabled;
+    private float mCardTextScrollSpeed;
 
     @Override
     public ViewHolder onCreateViewHolder(ViewGroup parent) {
         Context context = parent.getContext();
-        mTvRedesign = ViewUtil.isTvRedesignEnabled(context);
+        if (!mThemeResolved) {
+            mThemeResolved = true;
+            mTvRedesign = ViewUtil.isTvRedesignEnabled(context);
 
-        mDefaultBackgroundColor =
-                ViewUtil.getThemeColor(context, R.attr.m3SurfaceContainer, R.color.m3_grey_surface_container);
-        mSelectedBackgroundColor =
-                ViewUtil.getThemeColor(context, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
-        mDefaultTextColor =
-                ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.card_default_text);
-        mDefaultSubtitleColor =
-                ViewUtil.getTvOnSurfaceVariantColor(context);
-        mSelectedTextColor =
-                ViewUtil.getThemeColor(context, R.attr.m3OnSecondaryContainer, R.color.card_selected_text_grey);
-        mSelectedSubtitleColor =
-                ColorUtils.setAlphaComponent(mSelectedTextColor, mTvRedesign ? 220 : 205);
-        mOutlineColor =
-                ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
-        mHairlineColor =
-                ViewUtil.getThemeColor(context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
+            mDefaultBackgroundColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3SurfaceContainer, R.color.m3_grey_surface_container);
+            mSelectedBackgroundColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
+            mDefaultTextColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.card_default_text);
+            mDefaultSubtitleColor =
+                    ViewUtil.getTvOnSurfaceVariantColor(context);
+            mSelectedTextColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3OnSecondaryContainer, R.color.card_selected_text_grey);
+            mSelectedSubtitleColor =
+                    ColorUtils.setAlphaComponent(mSelectedTextColor, mTvRedesign ? 220 : 205);
+            mOutlineColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
+            mHairlineColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
 
-        mCornerRadius = context.getResources().getDimension(R.dimen.lb_rounded_rect_corner_radius);
-        mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
-        mHairlineStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
+            boolean roundedCorners = MainUIData.instance(context).isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS);
+            mCornerRadius = roundedCorners ? context.getResources().getDimension(R.dimen.lb_rounded_rect_corner_radius) : 0f;
+            mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
+            mHairlineStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
 
-        mCardPreviewType = getCardPreviewType(context);
-        mThumbQuality = getThumbQuality(context);
+            mCardPreviewType = getCardPreviewType(context);
+            mThumbQuality = getThumbQuality(context);
 
-        boolean isCardMultilineTitleEnabled = isCardMultilineTitleEnabled(context);
-        boolean isCardMultilineSubtitleEnabled = isCardMultilineSubtitleEnabled(context);
-        boolean isCardTextAutoScrollEnabled = isCardTextAutoScrollEnabled(context);
-        float cardTextScrollSpeed = getCardTextScrollSpeed(context);
+            mIsCardMultilineTitleEnabled = isCardMultilineTitleEnabled(context);
+            mIsCardMultilineSubtitleEnabled = isCardMultilineSubtitleEnabled(context);
+            mIsCardTextAutoScrollEnabled = isCardTextAutoScrollEnabled(context);
+            mCardTextScrollSpeed = getCardTextScrollSpeed(context);
 
-        updateDimensions(context);
+            updateDimensions(context);
+        }
 
         ComplexImageCardView cardView = new ComplexImageCardView(context) {
             @Override
@@ -95,16 +102,17 @@ public class VideoCardPresenter extends LongClickPresenter {
             }
         };
 
-        cardView.setTitleLinesNum(isCardMultilineTitleEnabled ? 2 : 1);
-        cardView.setContentLinesNum(isCardMultilineSubtitleEnabled ? 2 : 1);
-        cardView.enableTextAutoScroll(isCardTextAutoScrollEnabled);
-        cardView.setTextScrollSpeed(cardTextScrollSpeed);
+        cardView.setTitleLinesNum(mIsCardMultilineTitleEnabled ? 2 : 1);
+        cardView.setContentLinesNum(mIsCardMultilineSubtitleEnabled ? 2 : 1);
+        cardView.enableTextAutoScroll(mIsCardTextAutoScrollEnabled);
+        cardView.setTextScrollSpeed(mCardTextScrollSpeed);
         cardView.setFocusable(true);
         cardView.setFocusableInTouchMode(true);
         cardView.enableBadge(isBadgeEnabled());
         cardView.enableTitle(isTitleEnabled());
         cardView.enableContent(isContentEnabled());
         cardView.setInfoAreaBackground(null);
+        cardView.setMainImageDimensions(mWidth, mHeight);
         ViewUtil.applyRoundedOutline(cardView, mCornerRadius);
         updateCardBackgroundColor(cardView, false);
         return new ViewHolder(cardView);
@@ -126,7 +134,6 @@ public class VideoCardPresenter extends LongClickPresenter {
         TextView titleText = view.getTitleView();
         TextView contentText = view.getContentView();
 
-        M3Motion.applyTvFocusElevation(view, selected, mTvRedesign);
         M3Motion.applyCardFocusTransition(
                 view,
                 selected,
@@ -192,9 +199,6 @@ public class VideoCardPresenter extends LongClickPresenter {
                 .apply(ViewUtil.glideStaticOptions())
                 // improve image compression on low end devices
                 .override(mWidth, mHeight)
-                // com.liskovsoft.smartyoutubetv2.tv.util.CacheGlideModule
-                // Cache makes app crashing on old android versions
-                .diskCacheStrategy(VERSION.SDK_INT > 21 ? DiskCacheStrategy.ALL : DiskCacheStrategy.NONE)
                 .listener(mErrorListener)
                 .transition(ViewUtil.glideCrossFade(context))
                 .error(
@@ -204,7 +208,6 @@ public class VideoCardPresenter extends LongClickPresenter {
                         //.placeholder(mDefaultCardImage)
                         .apply(ViewUtil.glideStaticOptions())
                         .override(mWidth, mHeight)
-                        .diskCacheStrategy(VERSION.SDK_INT > 21 ? DiskCacheStrategy.ALL : DiskCacheStrategy.NONE)
                         .listener(mErrorListener)
                         .transition(ViewUtil.glideCrossFade(context))
                         .error(R.drawable.card_placeholder) // R.color.lb_grey
@@ -217,6 +220,7 @@ public class VideoCardPresenter extends LongClickPresenter {
         super.onUnbindViewHolder(viewHolder);
 
         ComplexImageCardView cardView = (ComplexImageCardView) viewHolder.view;
+        cardView.stopPlayback();
         if (mTvRedesign) {
             M3Motion.resetOnUnbind(cardView);
         } else {

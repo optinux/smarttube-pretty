@@ -2,16 +2,20 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.vineyard;
 
 import android.content.Context;
 import android.content.res.TypedArray;
+import android.graphics.Outline;
 import android.graphics.PorterDuff;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.widget.ImageView;
 import android.widget.TextView;
+import androidx.annotation.RequiresApi;
 import androidx.core.content.ContextCompat;
 import androidx.leanback.widget.BaseCardView;
 import com.liskovsoft.smartyoutubetv2.tv.R;
@@ -51,6 +55,9 @@ public class TagCardView extends BaseCardView {
             int hairlineStrokePx = getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
             float pillRadius = 22f * density;
             setBackground(ViewUtil.createRoundedDrawable(bgColor, hairlineColor, hairlineStrokePx, pillRadius));
+            if (Build.VERSION.SDK_INT >= 21) {
+                OutlineCompat.applyBackgroundOutline(this);
+            }
 
             LayoutInflater inflater = LayoutInflater.from(context);
             View view = inflater.inflate(R.layout.view_tag_card, this);
@@ -142,6 +149,21 @@ public class TagCardView extends BaseCardView {
         }
         if (mResultImage != null) {
             mResultImage.setColorFilter(color, PorterDuff.Mode.SRC_IN);
+        }
+    }
+
+    @RequiresApi(21)
+    private static final class OutlineCompat {
+        private static final ViewOutlineProvider BACKGROUND_DELEGATE = new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                ViewOutlineProvider.BACKGROUND.getOutline(view, outline);
+            }
+        };
+
+        static void applyBackgroundOutline(View view) {
+            view.setOutlineProvider(BACKGROUND_DELEGATE);
+            view.setClipToOutline(false);
         }
     }
 }

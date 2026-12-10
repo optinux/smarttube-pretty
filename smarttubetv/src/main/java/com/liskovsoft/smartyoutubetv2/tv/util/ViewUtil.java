@@ -262,12 +262,14 @@ public class ViewUtil {
                     getThemeColor(context, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container), 235);
             int focusedStroke = getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
             VerticalGridView vGrid = (VerticalGridView) itemsContainer;
-            int padH = Math.round(10f * context.getResources().getDisplayMetrics().density);
-            vGrid.setPaddingRelative(padH, vGrid.getPaddingTop(), padH, vGrid.getPaddingBottom());
-            vGrid.setClipChildren(true);
-            vGrid.setClipToPadding(true);
-            vGrid.setVerticalSpacing(
-                    Math.round(3f * context.getResources().getDisplayMetrics().density));
+            float density = context.getResources().getDisplayMetrics().density;
+            int padH = Math.round(12f * density);
+            int padTop = Math.max(vGrid.getPaddingTop(), Math.round(8f * density));
+            int padBottom = Math.max(vGrid.getPaddingBottom(), Math.round(12f * density));
+            vGrid.setPaddingRelative(padH, padTop, padH, padBottom);
+            vGrid.setClipChildren(false);
+            vGrid.setClipToPadding(false);
+            vGrid.setVerticalSpacing(Math.round(3f * density));
             // Set background for individual buttons in the list.
             // This is the only way to do this because items haven't been added yet to the container.
             vGrid.setOnChildLaidOutListener((parent, view, position, id) -> {
@@ -276,6 +278,9 @@ public class ViewUtil {
                 }
                 boolean initiallyFocused = view.hasFocus();
                 M3Motion.cancelFocusAnimations(view);
+                float restScale = initiallyFocused ? M3Motion.FOCUS_SCALE_SUBTLE : 1.0f;
+                view.setScaleX(restScale);
+                view.setScaleY(restScale);
                 M3Motion.applyCardFocusTransition(
                         view,
                         initiallyFocused,
@@ -324,8 +329,10 @@ public class ViewUtil {
         // Usually null. Present only on parent fragment.
         View mainContainer = rootView.findViewById(R.id.settings_preference_fragment_container);
 
-        if (mainContainer instanceof FrameLayout) {
-            ((FrameLayout.LayoutParams) mainContainer.getLayoutParams()).gravity = Gravity.START;
+        if (mainContainer instanceof FrameLayout && mainContainer.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mainContainer.getLayoutParams();
+            lp.gravity = Gravity.START;
+            mainContainer.setLayoutParams(lp);
         }
     }
 
@@ -601,8 +608,10 @@ public class ViewUtil {
             return;
         }
         Context context = messagesList.getContext();
-        int surfaceHigh = getThemeColor(context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
-        int normalBg = translucentOverlay ? ColorUtils.setAlphaComponent(surfaceHigh, 195) : surfaceHigh;
+        int bubbleSurface = (!translucentOverlay && isTvRedesignEnabled(context))
+                ? getThemeColor(context, R.attr.m3SurfaceContainer, R.color.m3_grey_surface_container)
+                : getThemeColor(context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
+        int normalBg = translucentOverlay ? ColorUtils.setAlphaComponent(bubbleSurface, 195) : bubbleSurface;
         int secondaryContainer = getThemeColor(context, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
         int focusStroke = getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
         int onSurface = getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface);

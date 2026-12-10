@@ -12,6 +12,8 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListene
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class VideoStateService implements ProfileChangeListener {
     @SuppressLint("StaticFieldLeak")
@@ -23,6 +25,7 @@ public class VideoStateService implements ProfileChangeListener {
     // As one video might correspond to multiple Video objects.
     //private final Map<String, State> mStates = Helpers.createLRUMap(MAX_PERSISTENT_STATE_SIZE);
     private final List<State> mStates;
+    private final ConcurrentHashMap<String, State> mStatesByVideoId = new ConcurrentHashMap<>();
     private final AppPrefs mPrefs;
     private static final String DELIM = "&si;";
     private boolean mIsHistoryBroken;
@@ -38,8 +41,30 @@ public class VideoStateService implements ProfileChangeListener {
     private VideoStateService(Context context) {
         mPrefs = AppPrefs.instance(context);
         mPrefs.addListener(this);
-        mStates = Helpers.createSafeLRUList(
-                Utils.isEnoughRam() ? HIGH_RAM_STATE_MAX_SIZE : LOW_RAM_STATE_MAX_SIZE);
+        final int maxEntries = Utils.isEnoughRam() ? HIGH_RAM_STATE_MAX_SIZE : LOW_RAM_STATE_MAX_SIZE;
+        mStates = new CopyOnWriteArrayList<State>() {
+            @Override
+            public boolean add(State element) {
+                String videoId = element != null && element.video != null ? element.video.videoId : null;
+                if (videoId != null) {
+                    State existing = mStatesByVideoId.put(videoId, element);
+                    if (existing != null) {
+                        remove(existing);
+                    }
+                } else if (contains(element)) {
+                    remove(element);
+                }
+
+                if (size() > maxEntries) {
+                    State evicted = remove(0);
+                    if (evicted != null && evicted.video != null && evicted.video.videoId != null) {
+                        mStatesByVideoId.remove(evicted.video.videoId, evicted);
+                    }
+                }
+
+                return super.add(element);
+            }
+        };
         restoreState();
     }
 
@@ -64,17 +89,18 @@ public class VideoStateService implements ProfileChangeListener {
     }
 
     public State getByVideoId(String videoId) {
-        for (State state : mStates) {
-            if (Helpers.equals(videoId, state.video.videoId)) {
-                return state;
-            }
+        if (videoId == null) {
+            return null;
         }
 
-        return null;
+        return mStatesByVideoId.get(videoId);
     }
 
     public void removeByVideoId(String videoId) {
-        Helpers.removeIf(mStates, state -> Helpers.equals(state.video.videoId, videoId));
+        if (videoId != null) {
+            mStatesByVideoId.remove(videoId);
+        }
+        Helpers.removeIf(mStates, state -> state.video != null && Helpers.equals(state.video.videoId, videoId));
         persistState();
     }
 
@@ -89,6 +115,7 @@ public class VideoStateService implements ProfileChangeListener {
 
     public void clear() {
         mStates.clear();
+        mStatesByVideoId.clear();
         persistState();
     }
 
@@ -106,6 +133,7 @@ public class VideoStateService implements ProfileChangeListener {
 
     private void restoreState() {
         mStates.clear();
+        mStatesByVideoId.clear();
         String data = mPrefs.getStateUpdaterData();
 
         String[] split = Helpers.splitData(data);

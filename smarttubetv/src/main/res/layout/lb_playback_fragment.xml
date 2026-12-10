@@ -99,7 +99,7 @@
                  android:layout_height="wrap_content"
                  android:padding="6dp"
                  android:visibility="gone"
-                 android:layout_gravity="top|right"
+                 android:layout_gravity="top|start"
                  android:background="@color/m3_scrim_suggestions"/>
 
     <ViewStub

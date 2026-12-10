@@ -61,7 +61,11 @@ public class SuggestionsController extends BasePlayerController {
 
     @Override
     public void onInit() {
-        mBrowseProcessor = new BrowseProcessorManager(getContext(), PlaybackPresenter.instance(getContext())::syncItem);
+        if (mBrowseProcessor == null) {
+            mBrowseProcessor = new BrowseProcessorManager(getContext(), item -> PlaybackPresenter.instance(getContext()).syncItem(item));
+        } else {
+            mBrowseProcessor.dispose();
+        }
         mMediaItemService = YouTubeServiceManager.instance().getMediaItemService();
         mContentService = YouTubeServiceManager.instance().getContentService();
     }

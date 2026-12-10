@@ -51,13 +51,13 @@ public class GDriveBackupManager {
     private boolean mIsBlocking;
 
     private GDriveBackupManager(Context context) {
-        mContext = context;
-        mGeneralData = GeneralData.instance(context);
+        mContext = context.getApplicationContext();
+        mGeneralData = GeneralData.instance(mContext);
         mRootDir = mContext.getApplicationInfo().dataDir;
         mSharedPrefs = String.format("%s/%s", mRootDir, SHARED_PREFS_SUBDIR);
         mFilesDir = String.format("%s/%s", mRootDir, FILES_SUBDIR);
         mDataDirs = new String[] { mSharedPrefs, mFilesDir };
-        mBackupDir = String.format("SmartTubeBackup/%s", context.getPackageName());
+        mBackupDir = String.format("SmartTubeBackup/%s", mContext.getPackageName());
         mRootBackupDir = "SmartTubeBackup";
         mSignInService = GoogleSignInService.instance();
     }
@@ -129,13 +129,15 @@ public class GDriveBackupManager {
     }
 
     private void startBackup(String backupDir) {
-        // First, copy to the backup dir
-        File source = new File(FileHelpers.getExternalMediaDirectory(mContext), "data");
-        new BackupAndRestoreManager(mContext).backupToDir(source);
-        File zipFile = new File(mContext.getCacheDir(), BACKUP_NAME);
-        ZipHelper.zipFolder(source, zipFile, null);
+        Observable<Void> uploadFile = Observable.defer(() -> {
+            // First, copy to the backup dir
+            File source = new File(FileHelpers.getExternalMediaDirectory(mContext), "data");
+            new BackupAndRestoreManager(mContext).backupToDir(source);
+            File zipFile = new File(mContext.getCacheDir(), BACKUP_NAME);
+            ZipHelper.zipFolder(source, zipFile, null);
 
-        Observable<Void> uploadFile = DriveService.uploadFile(zipFile, Uri.parse(String.format("%s/%s", backupDir, BACKUP_NAME)));
+            return DriveService.uploadFile(zipFile, Uri.parse(String.format("%s/%s", backupDir, BACKUP_NAME)));
+        });
 
         if (mIsBlocking) {
             RxHelper.runBlocking(uploadFile);
@@ -199,8 +201,7 @@ public class GDriveBackupManager {
         MessageHelpers.showLongMessage(mContext, mContext.getString(R.string.app_restore));
         mRestoreAction = DriveService.getFile(Uri.parse(String.format("%s/%s", backupDir, BACKUP_NAME)))
                 .subscribeOn(Schedulers.io())
-                .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(inputStream -> {
+                .doOnNext(inputStream -> {
                     File zipFile = new File(mContext.getCacheDir(), BACKUP_NAME);
                     FileHelpers.copy(inputStream, zipFile);
 
@@ -217,7 +218,9 @@ public class GDriveBackupManager {
                         ZipHelper.unzipToFolder(zipFile, sharedPrefs);
                     }
                     fixFileNames(sharedPrefs);
-
+                })
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(inputStream -> {
                     // NOTE: Don't restart the app, just kill. The reboot will broke the files.
                     // To apply settings we need to kill the app
                     new Handler(mContext.getMainLooper()).postDelayed(() -> Runtime.getRuntime().exit(0), 1_000);

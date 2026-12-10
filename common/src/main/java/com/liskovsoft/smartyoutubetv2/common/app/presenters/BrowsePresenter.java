@@ -109,7 +109,11 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     }
 
     public static void unhold() {
-        sInstance = null;
+        if (sInstance != null) {
+            sInstance.disposeActions();
+            MediaServiceManager.instance().removeAccountListener(sInstance);
+            sInstance = null;
+        }
     }
 
     @Override
@@ -120,7 +124,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
             return;
         }
 
-        updateSections();
+        updateSections(false);
 
         // Move default focus
         int selectedSectionIndex = findSectionIndex(mCurrentSection != null ? mCurrentSection.getId() : mBootstrapSectionId);
@@ -286,16 +290,20 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     }
 
     public void updateSections() {
+        updateSections(true);
+    }
+
+    private void updateSections(boolean selectSection) {
         if (getView() == null) {
             return;
         }
 
         initPinnedData();
 
-        refreshSections();
+        refreshSections(selectSection);
     }
 
-    private void refreshSections() {
+    private void refreshSections(boolean selectSection) {
         if (getView() == null) {
             return;
         }
@@ -331,9 +339,11 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
             }
         }
 
-        // Refresh and restore last focus
-        int selectedSectionIndex = findSectionIndex(mCurrentSection != null ? mCurrentSection.getId() : -1);
-        getView().selectSection(selectedSectionIndex != -1 ? selectedSectionIndex : mBootSectionIndex, false);
+        if (selectSection) {
+            // Refresh and restore last focus
+            int selectedSectionIndex = findSectionIndex(mCurrentSection != null ? mCurrentSection.getId() : -1);
+            getView().selectSection(selectedSectionIndex != -1 ? selectedSectionIndex : mBootSectionIndex, false);
+        }
     }
 
     private void initPinnedData() {

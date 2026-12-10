@@ -127,6 +127,15 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
 
         ImageView iconView = getGuidanceStylist().getIconView();
         if (iconView != null) {
+            int qrSize = Math.round(140 * density);
+            ViewGroup.LayoutParams iconLp = iconView.getLayoutParams();
+            if (iconLp != null) {
+                iconLp.width = qrSize;
+                iconLp.height = qrSize;
+                iconView.setLayoutParams(iconLp);
+            }
+            iconView.setAdjustViewBounds(true);
+            iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
             float radiusPx = getResources().getDimension(R.dimen.m3_card_large_corner_radius);
             int padPx = Math.round(14 * density);
             int outlineColor = ViewUtil.getThemeColor(

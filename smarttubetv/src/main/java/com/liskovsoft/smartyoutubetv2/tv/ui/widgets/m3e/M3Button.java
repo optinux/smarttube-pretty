@@ -35,6 +35,7 @@ public class M3Button extends LinearLayout {
     private int mStyle = STYLE_FILLED;
     private ImageView mIconView;
     private TextView mLabelView;
+    private int mMinHeightPx;
     private float mRestingRadiusPx;
     private float mMorphedRadiusPx;
     private float mCurrentRadiusPx;
@@ -72,10 +73,10 @@ public class M3Button extends LinearLayout {
         setClickable(true);
 
         float density = context.getResources().getDisplayMetrics().density;
-        int minHeight = Math.round((ViewUtil.isTvRedesignEnabled(context) ? 48 : 44) * density);
+        mMinHeightPx = Math.round((ViewUtil.isTvRedesignEnabled(context) ? 48 : 44) * density);
         int padH = Math.round(18 * density);
         int padV = Math.round(10 * density);
-        setMinimumHeight(minHeight);
+        setMinimumHeight(mMinHeightPx);
         setPaddingRelative(padH, padV, padH, padV);
 
         mRestingRadiusPx = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
@@ -169,6 +170,7 @@ public class M3Button extends LinearLayout {
         float density = getContext().getResources().getDisplayMetrics().density;
         int targetSize = Math.round(48 * density);
         int iconSize = Math.round(22 * density);
+        mMinHeightPx = targetSize;
         setMinimumWidth(targetSize);
         setMinimumHeight(targetSize);
         setGravity(Gravity.CENTER);
@@ -246,10 +248,13 @@ public class M3Button extends LinearLayout {
         int fromContent = focused ? mRestingContent : mFocusedContent;
         int toContent = focused ? mFocusedContent : mRestingContent;
 
-        float targetRadius = focused ? mMorphedRadiusPx : mRestingRadiusPx;
+        float effectivePillRadius = getEffectivePillRadiusPx();
+        float restingRadius = getHeight() > 0 ? effectivePillRadius : mRestingRadiusPx;
+        float targetRadius = focused ? mMorphedRadiusPx : (animate ? effectivePillRadius : restingRadius);
         boolean hasMorphBg = getBackground() instanceof GradientDrawable && animate;
         if (hasMorphBg) {
-            M3Motion.animateCornerMorph(this, (GradientDrawable) getBackground(), mCurrentRadiusPx, targetRadius);
+            float fromRadius = Math.min(mCurrentRadiusPx, effectivePillRadius);
+            M3Motion.animateCornerMorph(this, (GradientDrawable) getBackground(), fromRadius, targetRadius);
         }
         mCurrentRadiusPx = targetRadius;
 
@@ -270,6 +275,11 @@ public class M3Button extends LinearLayout {
                         M3Motion.setImageTint(mIconView, blended);
                     }
                 });
+    }
+
+    private float getEffectivePillRadiusPx() {
+        float halfHeight = (getHeight() > 0 ? getHeight() : mMinHeightPx) / 2f;
+        return Math.min(mRestingRadiusPx, halfHeight);
     }
 
     @Override

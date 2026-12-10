@@ -58,6 +58,7 @@ public final class M3Motion {
     public static final float ELEVATION_FOCUSED_DP = MotionSpec.ELEVATION_FOCUSED_DP;
 
     private static final WeakHashMap<View, PressFeedbackListener> PRESS_FEEDBACK = new WeakHashMap<>();
+    private static final Object INITIAL_ANIM_PENDING = new Object();
 
     private M3Motion() {
     }
@@ -243,13 +244,18 @@ public final class M3Motion {
      * once on first non-empty data appearance. Subsequent scroll or pagination updates skip.
      */
     public static void animateInitialVisibleChildren(@Nullable RecyclerView rv) {
-        if (rv == null || Boolean.TRUE.equals(rv.getTag(R.id.m3_initial_animated_tag))) {
+        if (rv == null) {
+            return;
+        }
+        Object tag = rv.getTag(R.id.m3_initial_animated_tag);
+        if (Boolean.TRUE.equals(tag) || tag == INITIAL_ANIM_PENDING) {
             return;
         }
         if (!areAnimationsEnabled(rv.getContext())) {
             rv.setTag(R.id.m3_initial_animated_tag, Boolean.TRUE);
             return;
         }
+        rv.setTag(R.id.m3_initial_animated_tag, INITIAL_ANIM_PENDING);
         rv.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override
             public boolean onPreDraw() {
@@ -259,6 +265,9 @@ public final class M3Motion {
                 }
                 int count = rv.getChildCount();
                 if (count <= 0) {
+                    if (rv.getTag(R.id.m3_initial_animated_tag) == INITIAL_ANIM_PENDING) {
+                        rv.setTag(R.id.m3_initial_animated_tag, null);
+                    }
                     return true;
                 }
                 rv.setTag(R.id.m3_initial_animated_tag, Boolean.TRUE);
@@ -651,6 +660,21 @@ public final class M3Motion {
                 frameListener.onFraction(t, fill);
             }
         });
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (view.getTag(R.id.m3_focus_color_animator) == animation) {
+                    view.setTag(R.id.m3_focus_color_animator, null);
+                }
+            }
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                if (view.getTag(R.id.m3_focus_color_animator) == animation) {
+                    view.setTag(R.id.m3_focus_color_animator, null);
+                }
+            }
+        });
         view.setTag(R.id.m3_focus_color_animator, animator);
         animator.start();
     }
@@ -682,7 +706,18 @@ public final class M3Motion {
             float cornerRadiusPx,
             @Nullable float[] cornerRadiiPx,
             boolean updateRadii) {
-        GradientDrawable bg = ensureGradientDrawable(view.getBackground(), cornerRadiusPx, cornerRadiiPx);
+        float fallbackCornerRadius = cornerRadiusPx;
+        if (fallbackCornerRadius < 0f && (cornerRadiiPx == null || cornerRadiiPx.length != 8)) {
+            Object morphAnim = view.getTag(R.id.m3_corner_morph_animator);
+            if (morphAnim instanceof ValueAnimator) {
+                Object val = ((ValueAnimator) morphAnim).getAnimatedValue();
+                if (val instanceof Float) {
+                    fallbackCornerRadius = Math.max(0f, (Float) val);
+                }
+            }
+        }
+
+        GradientDrawable bg = ensureGradientDrawable(view.getBackground(), null, fallbackCornerRadius, cornerRadiiPx);
         bg.setColor(fillColor);
         if (updateRadii) {
             applyShapeRadii(bg, cornerRadiusPx, cornerRadiiPx);
@@ -692,9 +727,10 @@ public final class M3Motion {
         }
 
         if (view instanceof FrameLayout) {
+            bg.setStroke(0, Color.TRANSPARENT);
             FrameLayout fl = (FrameLayout) view;
             if (strokePx > 0 && Color.alpha(strokeColor) > 0) {
-                GradientDrawable fg = ensureGradientDrawable(fl.getForeground(), cornerRadiusPx, cornerRadiiPx);
+                GradientDrawable fg = ensureGradientDrawable(fl.getForeground(), bg, fallbackCornerRadius, cornerRadiiPx);
                 fg.setColor(Color.TRANSPARENT);
                 if (updateRadii) {
                     applyShapeRadii(fg, cornerRadiusPx, cornerRadiiPx);
@@ -728,6 +764,7 @@ public final class M3Motion {
 
     private static GradientDrawable ensureGradientDrawable(
             @Nullable Drawable existing,
+            @Nullable Drawable fallbackSource,
             float cornerRadiusPx,
             @Nullable float[] cornerRadiiPx) {
         if (existing instanceof GradientDrawable) {
@@ -735,7 +772,19 @@ public final class M3Motion {
         }
         GradientDrawable drawable = new GradientDrawable();
         drawable.setShape(GradientDrawable.RECTANGLE);
-        applyShapeRadii(drawable, Math.max(0f, cornerRadiusPx), cornerRadiiPx);
+        if (cornerRadiiPx != null && cornerRadiiPx.length == 8) {
+            drawable.setCornerRadii(cornerRadiiPx);
+        } else if (cornerRadiusPx >= 0f) {
+            drawable.setCornerRadius(cornerRadiusPx);
+        } else if (VERSION.SDK_INT >= 24 && fallbackSource instanceof GradientDrawable) {
+            GradientDrawable src = (GradientDrawable) fallbackSource;
+            float[] srcRadii = src.getCornerRadii();
+            if (srcRadii != null && srcRadii.length == 8) {
+                drawable.setCornerRadii(srcRadii.clone());
+            } else {
+                drawable.setCornerRadius(Math.max(0f, src.getCornerRadius()));
+            }
+        }
         return drawable;
     }
 

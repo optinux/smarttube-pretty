@@ -3,6 +3,7 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.playback.previewtimebar;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
+import android.util.SparseArray;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.collection.ArraySet;
@@ -38,6 +39,7 @@ public class StoryboardManager {
     private long[] mSeekPositions;
     private int mCurrentImgNum = -1;
     private final Set<Integer> mCachedImageNums = new ArraySet<>();
+    private final SparseArray<CustomTarget<Bitmap>> mActiveTargets = new SparseArray<>();
     private int mSeekDirection = DIRECTION_RIGHT;
 
     public interface Callback {
@@ -45,16 +47,25 @@ public class StoryboardManager {
     }
 
     public StoryboardManager(Context context) {
-        mContext = context;
+        mContext = context.getApplicationContext();
         ServiceManager service = YouTubeServiceManager.instance();
         mMediaItemService = service.getMediaItemService();
     }
 
+    public void clearTargets() {
+        for (int i = 0; i < mActiveTargets.size(); i++) {
+            Glide.with(mContext).clear(mActiveTargets.valueAt(i));
+        }
+        mActiveTargets.clear();
+    }
+
     public void init(Video video, long lengthMs) {
+        clearTargets();
         mLengthMs = lengthMs;
         mSeekPositions = null;
         mStoryboard = null;
         mCachedImageNums.clear();
+        mCurrentImgNum = -1;
 
         RxHelper.disposeActions(mFormatAction);
 
@@ -122,14 +133,14 @@ public class StoryboardManager {
     }
 
     public void getBitmap(int index, Callback callback) {
-        if (mStoryboard == null || mSeekPositions == null || index >= mSeekPositions.length) {
+        if (mStoryboard == null || mSeekPositions == null || index < 0 || index >= mSeekPositions.length) {
             return;
         }
 
-        loadPreview(mSeekPositions[index], callback);
+        loadPreview(index, mSeekPositions[index], callback);
     }
 
-    private void loadPreview(long currentPosition, Callback callback) {
+    private void loadPreview(int index, long currentPosition, Callback callback) {
         if (mStoryboard == null || mStoryboard.getGroupDurationMS() == 0) {
             return;
         }
@@ -142,24 +153,45 @@ public class StoryboardManager {
 
         //Log.d(TAG, "Loading preview. Position: %s, groupNum: %s, groupDurationMS: %s, groupSize", currentPosition, groupNum, mStoryboard.getGroupDurationMS(), size);
 
+        CustomTarget<Bitmap> existingTarget = mActiveTargets.get(index);
+        if (existingTarget != null) {
+            Glide.with(mContext).clear(existingTarget);
+            mActiveTargets.remove(index);
+        }
+
+        CustomTarget<Bitmap> target = new CustomTarget<Bitmap>() {
+            @Override
+            public void onResourceReady(@NonNull Bitmap resource, @Nullable Transition<? super Bitmap> transition) {
+                if (mActiveTargets.get(index) == this) {
+                    mActiveTargets.remove(index);
+                }
+                //Log.d(TAG, "onPreviewLoaded: image hashCode: %s", resource.hashCode());
+                callback.onBitmapLoaded(resource);
+            }
+
+            @Override
+            public void onLoadFailed(@Nullable Drawable errorDrawable) {
+                if (mActiveTargets.get(index) == this) {
+                    mActiveTargets.remove(index);
+                }
+            }
+
+            @Override
+            public void onLoadCleared(@Nullable Drawable placeholder) {
+                if (mActiveTargets.get(index) == this) {
+                    mActiveTargets.remove(index);
+                }
+            }
+        };
+        mActiveTargets.put(index, target);
+
         Glide.with(mContext)
                 .asBitmap()
                 .load(mStoryboard.getGroupUrl(groupNum))
                 .apply(ViewUtil.glideOptions())
                 .override(Target.SIZE_ORIGINAL, Target.SIZE_ORIGINAL)
                 .transform(transformation)
-                .into(new CustomTarget<Bitmap>() {
-                    @Override
-                    public void onResourceReady(@NonNull Bitmap resource, @Nullable Transition<? super Bitmap> transition) {
-                        //Log.d(TAG, "onPreviewLoaded: image hashCode: %s", resource.hashCode());
-                        callback.onBitmapLoaded(resource);
-                    }
-
-                    @Override
-                    public void onLoadCleared(@Nullable Drawable placeholder) {
-                        // NOP
-                    }
-                });
+                .into(target);
 
         if (mCurrentImgNum != groupNum) {
             mSeekDirection = mCurrentImgNum < groupNum ? DIRECTION_RIGHT : DIRECTION_LEFT;

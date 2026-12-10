@@ -19,6 +19,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Build;
+import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -109,6 +110,10 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
         long mCurrentTimeInMs = Long.MIN_VALUE;
         long mRemainingTimeInMs = Long.MIN_VALUE;
         long mSecondaryProgressInMs;
+        String mLastCurrentTimeText;
+        String mLastEndingTimeText;
+        long mLastEndingTimeUpdateMs;
+        int mLastEndingTimeVisibility = -1;
         final StringBuilder mTempBuilder = new StringBuilder();
         ControlBarPresenter.ViewHolder mControlsVh;
         ControlBarPresenter.ViewHolder mSecondaryControlsVh;
@@ -138,7 +143,6 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
             public void onCurrentPositionChanged(PlaybackControlsRow row, long ms) {
                 setCurrentPosition(ms);
                 setEndingTime(ms);
-                updateTotalTime();
             }
 
             @Override
@@ -817,7 +821,11 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
         protected void onSetCurrentPositionLabel(long currentTimeMs) {
             if (mCurrentTime != null) {
                 formatTime(currentTimeMs, mTempBuilder);
-                mCurrentTime.setText(mTempBuilder.toString());
+                String text = mTempBuilder.toString();
+                if (!text.equals(mLastCurrentTimeText)) {
+                    mLastCurrentTimeText = text;
+                    mCurrentTime.setText(text);
+                }
             }
         }
 
@@ -855,20 +863,43 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
         }
 
         protected void onSetEndingTimeLabel(long remainingTimeMs) {
-            remainingTimeMs = applySpeedCorrection(remainingTimeMs);
-
-            if (mEndingTime != null) {
-                if (mPlayerData.isRemainingTimeEnabled()) {
-                    formatTime(remainingTimeMs, mTempBuilder);
-                    mEndingTime.setText(String.format(mRemainingTimeFormat, mTempBuilder.toString()));
-                    mEndingTime.setVisibility(View.VISIBLE);
-                } else if (mPlayerData.isEndingTimeEnabled()) {
-                    mEndingTime.setText(String.format(mEndingTimeFormat,
-                            DateHelper.toShortTime(System.currentTimeMillis() + remainingTimeMs)));
-                    mEndingTime.setVisibility(View.VISIBLE);
-                } else {
+            if (mEndingTime == null) {
+                return;
+            }
+            boolean remainingEnabled = mPlayerData.isRemainingTimeEnabled();
+            boolean endingEnabled = !remainingEnabled && mPlayerData.isEndingTimeEnabled();
+            if (!remainingEnabled && !endingEnabled) {
+                if (mLastEndingTimeVisibility != View.GONE) {
+                    mLastEndingTimeVisibility = View.GONE;
                     mEndingTime.setVisibility(View.GONE);
                 }
+                return;
+            }
+
+            long nowMs = SystemClock.elapsedRealtime();
+            if (!mInSeek && mLastEndingTimeText != null && nowMs - mLastEndingTimeUpdateMs < 1000L) {
+                return;
+            }
+            mLastEndingTimeUpdateMs = nowMs;
+
+            remainingTimeMs = applySpeedCorrection(remainingTimeMs);
+
+            String text;
+            if (remainingEnabled) {
+                formatTime(remainingTimeMs, mTempBuilder);
+                text = String.format(mRemainingTimeFormat, mTempBuilder.toString());
+            } else {
+                text = String.format(mEndingTimeFormat,
+                        DateHelper.toShortTime(System.currentTimeMillis() + remainingTimeMs));
+            }
+
+            if (!text.equals(mLastEndingTimeText)) {
+                mLastEndingTimeText = text;
+                mEndingTime.setText(text);
+            }
+            if (mLastEndingTimeVisibility != View.VISIBLE) {
+                mLastEndingTimeVisibility = View.VISIBLE;
+                mEndingTime.setVisibility(View.VISIBLE);
             }
         }
 
@@ -1193,6 +1224,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
         mSecondaryControlsPresenter.onBindViewHolder(vh.mSecondaryControlsVh,
                 vh.mSecondaryBoundData);
 
+        vh.mLastEndingTimeUpdateMs = 0;
         vh.setTotalTime(row.getDuration());
         vh.setCurrentPosition(row.getCurrentPosition());
         vh.setBufferedPosition(row.getBufferedPosition());

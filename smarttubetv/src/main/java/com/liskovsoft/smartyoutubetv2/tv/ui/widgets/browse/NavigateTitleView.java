@@ -27,7 +27,6 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.request.target.SimpleTarget;
 import com.bumptech.glide.request.transition.Transition;
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account;
-import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.locale.LocaleUtility;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
@@ -50,7 +49,9 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.time.DateTimeView;
 import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
 import static androidx.leanback.widget.TitleViewAdapter.BRANDING_VIEW_VISIBLE;
 import static androidx.leanback.widget.TitleViewAdapter.FULL_VIEW_VISIBLE;
@@ -86,6 +87,9 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
     private boolean mInSettingsMode;
     private float mSettingsProgress;
     private ValueAnimator mSettingsAnimator;
+    private final Map<SearchOrbView, OnLayoutChangeListener> mPendingIconLayoutListeners = new HashMap<>();
+    private final Runnable mUpdateAccountIconTask = this::updateAccountIcon;
+    private final Runnable mUpdateLanguageIconTask = this::loadLanguageIconNow;
 
     public NavigateTitleView(Context context) {
         super(context);
@@ -172,7 +176,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         mBrandingVisibility = (flags & BRANDING_VIEW_VISIBLE) == BRANDING_VIEW_VISIBLE
                 ? View.VISIBLE : View.INVISIBLE;
 
-        if (mIsSearchOrbEnabled) {
+        if (!mIsSearchOrbEnabled) {
             mSearchOrbView.setVisibility(View.GONE);
         }
 
@@ -257,19 +261,17 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         mTitleTextView = findViewById(R.id.title_text);
 
         boolean tvRedesign = ViewUtil.isTvRedesignEnabled(getContext());
-        if (tvRedesign) {
-            setClipChildren(false);
-            setClipToPadding(false);
-            if (mAccountView != null && mAccountView.getParent() instanceof ViewGroup) {
-                ViewGroup startGroup = (ViewGroup) mAccountView.getParent();
-                startGroup.setClipChildren(false);
-                startGroup.setClipToPadding(false);
-            }
-            if (mGlobalClockContainer != null && mGlobalClockContainer.getParent() instanceof ViewGroup) {
-                ViewGroup endGroup = (ViewGroup) mGlobalClockContainer.getParent();
-                endGroup.setClipChildren(false);
-                endGroup.setClipToPadding(false);
-            }
+        setClipChildren(false);
+        setClipToPadding(false);
+        if (mAccountView != null && mAccountView.getParent() instanceof ViewGroup) {
+            ViewGroup startGroup = (ViewGroup) mAccountView.getParent();
+            startGroup.setClipChildren(false);
+            startGroup.setClipToPadding(false);
+        }
+        if (mGlobalClockContainer != null && mGlobalClockContainer.getParent() instanceof ViewGroup) {
+            ViewGroup endGroup = (ViewGroup) mGlobalClockContainer.getParent();
+            endGroup.setClipChildren(false);
+            endGroup.setClipToPadding(false);
         }
 
         int orbBg = ViewUtil.getThemeColor(getContext(), R.attr.m3OrbBackground, R.color.m3_grey_surface_container_high);
@@ -360,8 +362,8 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
                 innerOrb.setLayoutParams(innerLp);
             }
         }
-        Helpers.setField(orb, "mFocusedStrokePx", strokeWidthPx);
-        Helpers.setField(orb, "mFocusedZoom", M3Motion.FOCUS_SCALE_ICON);
+        orb.setFocusedStrokeWidthPx(strokeWidthPx);
+        orb.setFocusedZoom(M3Motion.FOCUS_SCALE_ICON);
         orb.setOrbColors(orbColors);
         orb.setFocusedStrokeColor(strokeColor);
         M3Motion.attachPressFeedback(orb, M3Motion.FOCUS_SCALE_ICON);
@@ -370,7 +372,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
     private void updateButtonsVisibility() {
         MainUIData mainUIData = MainUIData.instance(getContext());
 
-        mIsSearchOrbEnabled = !mainUIData.isTopButtonEnabled(MainUIData.TOP_BUTTON_SEARCH);
+        mIsSearchOrbEnabled = mainUIData.isTopButtonEnabled(MainUIData.TOP_BUTTON_SEARCH);
         mIsAccountViewEnabled = mainUIData.isTopButtonEnabled(MainUIData.TOP_BUTTON_BROWSE_ACCOUNTS);
         mIsLanguageViewEnabled = mainUIData.isTopButtonEnabled(MainUIData.TOP_BUTTON_CHANGE_LANGUAGE);
         mIsGlobalClockEnabled = GeneralData.instance(getContext()).isGlobalClockEnabled();
@@ -389,7 +391,8 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
 
         applySettingsProgress(mSettingsProgress);
 
-        Utils.postDelayed(this::updateAccountIcon, 1_000); // give a time to engine to fetch an updated icon url
+        removeCallbacks(mUpdateAccountIconTask);
+        postDelayed(mUpdateAccountIconTask, 1_000); // give a time to engine to fetch an updated icon url
         //updateAccountIcon();
         updateLanguageIcon();
     }
@@ -457,7 +460,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
     private void updateSettingsInteractiveState(boolean inSettings) {
         setOrbInteractive(mAccountView, !inSettings && mIsAccountViewEnabled);
         setOrbInteractive(mLanguageView, !inSettings && mIsLanguageViewEnabled);
-        setOrbInteractive(mSearchOrbView, !inSettings && !mIsSearchOrbEnabled);
+        setOrbInteractive(mSearchOrbView, !inSettings && mIsSearchOrbEnabled);
         boolean pipRunning = PlaybackPresenter.instance(getContext()).isRunningInBackground();
         setOrbInteractive(mExitPip, !inSettings && pipRunning);
         if (mGlobalClockContainer != null) {
@@ -543,9 +546,13 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
             mLanguageView.setAlpha(fadeAlpha);
             mLanguageView.setTranslationY(-4f * density * clamped);
         }
-        if (mSearchOrbView != null && !mIsSearchOrbEnabled && mSearchVisibility == View.VISIBLE) {
-            mSearchOrbView.setVisibility(showBrowseItems ? View.VISIBLE : View.INVISIBLE);
-            mSearchOrbView.setAlpha(fadeAlpha);
+        if (mSearchOrbView != null) {
+            if (mIsSearchOrbEnabled && mSearchVisibility == View.VISIBLE) {
+                mSearchOrbView.setVisibility(showBrowseItems ? View.VISIBLE : View.INVISIBLE);
+                mSearchOrbView.setAlpha(fadeAlpha);
+            } else if (!mIsSearchOrbEnabled) {
+                mSearchOrbView.setVisibility(View.GONE);
+            }
         }
         if (mExitPip != null && mPipTitle != null) {
             boolean pipActive = PlaybackPresenter.instance(getContext()).isRunningInBackground();
@@ -567,11 +574,21 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
     }
 
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (mInitDone) {
+            MediaServiceManager.instance().addAccountListener(this);
+        }
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
         if (mSettingsAnimator != null) {
             mSettingsAnimator.cancel();
             mSettingsAnimator = null;
         }
+        MediaServiceManager.instance().removeAccountListener(this);
+        cancelPendingIconLoads();
         super.onDetachedFromWindow();
     }
 
@@ -614,6 +631,10 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
 
     private void updateAccountIcon() {
         if (!mIsAccountViewEnabled) {
+            clearPendingIconLayoutListener(mAccountView);
+            return;
+        }
+        if (!ViewCompat.isAttachedToWindow(this)) {
             return;
         }
 
@@ -625,6 +646,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
             //TooltipCompatHandler.setTooltipText(mAccountView, Utils.updateTooltip(getContext(), accountName));
             TooltipCompatHandler.setTooltipText(mAccountView, accountName);
         } else {
+            clearPendingIconLayoutListener(mAccountView);
             Colors orbColors = mAccountView.getOrbColors();
             int iconColor = ViewUtil.getThemeColor(getContext(), R.attr.m3OrbIconColor, R.color.m3_on_surface);
             mAccountView.setOrbColors(new Colors(orbColors.color, orbColors.brightColor, iconColor));
@@ -634,16 +656,23 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
     }
 
     private void updateLanguageIcon() {
+        removeCallbacks(mUpdateLanguageIconTask);
         if (!mIsLanguageViewEnabled) {
+            clearPendingIconLayoutListener(mLanguageView);
             return;
         }
 
         // Use delay to fix icon initialization on app boot
-        Utils.postDelayed(() -> {
-            Locale locale = LocaleUtility.getCurrentLocale(getContext());
-            loadIcon(mLanguageView, Utils.getCountryFlagUrl(locale.getCountry()), true); // flag server could be down
-            TooltipCompatHandler.setTooltipText(mLanguageView, String.format("%s (%s)", locale.getDisplayCountry(), locale.getDisplayLanguage()));
-        }, 100);
+        postDelayed(mUpdateLanguageIconTask, 100);
+    }
+
+    private void loadLanguageIconNow() {
+        if (!mIsLanguageViewEnabled || !ViewCompat.isAttachedToWindow(this)) {
+            return;
+        }
+        Locale locale = LocaleUtility.getCurrentLocale(getContext());
+        loadIcon(mLanguageView, Utils.getCountryFlagUrl(locale.getCountry()), true); // flag server could be down
+        TooltipCompatHandler.setTooltipText(mLanguageView, String.format("%s (%s)", locale.getDisplayCountry(), locale.getDisplayLanguage()));
     }
 
     private void loadIcon(SearchOrbView view, String url, boolean useCache) {
@@ -651,9 +680,27 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
             return;
         }
 
-        // The view with GONE visibility has zero width and height
+        clearPendingIconLayoutListener(view);
+
+        if (!ViewCompat.isAttachedToWindow(view) || view.getVisibility() != View.VISIBLE) {
+            return;
+        }
+
+        // Defer icon loading until the orb has been laid out with non-zero dimensions
         if (view.getWidth() <= 0 || view.getHeight() <= 0) {
-            Utils.postDelayed(() -> loadIcon(view, url, useCache), 500);
+            OnLayoutChangeListener listener = new OnLayoutChangeListener() {
+                @Override
+                public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                                           int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                    if (right - left > 0 && bottom - top > 0) {
+                        v.removeOnLayoutChangeListener(this);
+                        mPendingIconLayoutListeners.remove(view);
+                        loadIcon(view, url, useCache);
+                    }
+                }
+            };
+            mPendingIconLayoutListeners.put(view, listener);
+            view.addOnLayoutChangeListener(listener);
             return;
         }
 
@@ -681,6 +728,25 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
             // Glide Kivi error
             e.printStackTrace();
         }
+    }
+
+    private void clearPendingIconLayoutListener(@Nullable SearchOrbView view) {
+        if (view == null) {
+            return;
+        }
+        OnLayoutChangeListener listener = mPendingIconLayoutListeners.remove(view);
+        if (listener != null) {
+            view.removeOnLayoutChangeListener(listener);
+        }
+    }
+
+    private void cancelPendingIconLoads() {
+        removeCallbacks(mUpdateAccountIconTask);
+        removeCallbacks(mUpdateLanguageIconTask);
+        for (Map.Entry<SearchOrbView, OnLayoutChangeListener> entry : mPendingIconLayoutListeners.entrySet()) {
+            entry.getKey().removeOnLayoutChangeListener(entry.getValue());
+        }
+        mPendingIconLayoutListeners.clear();
     }
 
     private static void loadIcon(Context context, SearchOrbView view, String url, int iconWidth, int iconHeight, boolean useCache) {

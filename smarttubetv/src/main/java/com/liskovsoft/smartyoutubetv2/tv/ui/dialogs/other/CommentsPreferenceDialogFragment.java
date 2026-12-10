@@ -207,6 +207,9 @@ public class CommentsPreferenceDialogFragment extends LeanbackPreferenceDialogFr
 
     @Override
     public void onDestroyView() {
+        if (mCommentsReceiver != null) {
+            mCommentsReceiver.setCallback(null);
+        }
         super.onDestroyView();
         backupMessages();
     }

@@ -100,27 +100,30 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
     public static class ControlButtonPresenter extends Presenter {
         private int mLayoutResourceId;
         private boolean tooltipsEnabled;
+        private boolean mThemeResolved;
+        private int mDefaultFill;
+        private int mActiveDefaultFill;
+        private int mFocusedFill;
+        private int mActiveFocusedFill;
+        private int mOutline;
+        private int mOnSurface;
+        private int mFocusedTint;
+        private int mActiveFocusedTint;
+        private int mHeroDefaultFill;
+        private int mHeroFocusedFill;
+        private int mOnPrimaryContainer;
+        private int mOnPrimary;
+        private int mFocusedStrokePx;
+        private float mPillRadius;
+        private float mSquircleRadius;
 
         ControlButtonPresenter(int layoutResourceId) {
             mLayoutResourceId = layoutResourceId;
         }
 
-        @Override
-        public ViewHolder onCreateViewHolder(ViewGroup parent) {
-            Context context = parent.getContext();
-            View v = LayoutInflater.from(context)
-                    .inflate(mLayoutResourceId, parent, false);
-            ActionViewHolder vh = new ActionViewHolder(v);
-            initButtonAppearance(context, vh);
-            return vh;
-        }
-
-        private void initButtonAppearance(Context context, ActionViewHolder vh) {
-            if (vh.mFocusableView == null) {
+        private void ensureThemeResolved(Context context) {
+            if (mThemeResolved) {
                 return;
-            }
-            if (vh.mFocusableView instanceof ImageView) {
-                ((ImageView) vh.mFocusableView).setImageDrawable(null);
             }
             boolean isPrimary = mLayoutResourceId == R.layout.lb_control_button_primary;
             int surfaceColor = ViewUtil.getThemeColor(
@@ -140,7 +143,7 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                     context,
                     com.liskovsoft.smartyoutubetv2.tv.R.attr.m3Primary,
                     com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_primary);
-            int onPrimary = ViewUtil.getThemeColor(
+            mOnPrimary = ViewUtil.getThemeColor(
                     context,
                     com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OnPrimary,
                     com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_on_primary);
@@ -148,85 +151,104 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                     context,
                     com.liskovsoft.smartyoutubetv2.tv.R.attr.m3PrimaryContainer,
                     com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_primary_container);
-            int onPrimaryContainer = ViewUtil.getThemeColor(
+            mOnPrimaryContainer = ViewUtil.getThemeColor(
                     context,
                     com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OnPrimaryContainer,
                     com.liskovsoft.smartyoutubetv2.tv.R.color.m3_on_surface);
-            int onSurface = ViewUtil.getThemeColor(
+            mOnSurface = ViewUtil.getThemeColor(
                     context,
                     com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OnSurface,
                     com.liskovsoft.smartyoutubetv2.tv.R.color.m3_on_surface);
-            int outline = ViewUtil.getThemeColor(
+            mOutline = ViewUtil.getThemeColor(
                     context,
                     com.liskovsoft.smartyoutubetv2.tv.R.attr.m3Outline,
                     com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_outline);
 
             boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
-            int defaultFill = ColorUtils.setAlphaComponent(surfaceColor, isPrimary ? 195 : (tvRedesign ? 175 : 170));
-            int activeDefaultFill = ColorUtils.setAlphaComponent(secondaryContainer, 224);
-            int focusedFill = ColorUtils.setAlphaComponent(
+            mDefaultFill = ColorUtils.setAlphaComponent(surfaceColor, isPrimary ? 195 : (tvRedesign ? 175 : 170));
+            mActiveDefaultFill = ColorUtils.setAlphaComponent(secondaryContainer, 224);
+            mFocusedFill = ColorUtils.setAlphaComponent(
                     (isPrimary || !tvRedesign) ? primaryContainer : secondaryContainer, tvRedesign ? 245 : 242);
-            int focusedTint = (isPrimary || !tvRedesign) ? onPrimaryContainer : onSecondaryContainer;
-            int activeFocusedFill = tvRedesign
+            mFocusedTint = (isPrimary || !tvRedesign) ? mOnPrimaryContainer : onSecondaryContainer;
+            mActiveFocusedFill = tvRedesign
                     ? ColorUtils.setAlphaComponent(primaryContainer, 245)
-                    : focusedFill;
-            int activeFocusedTint = tvRedesign ? onPrimaryContainer : focusedTint;
-            int heroDefaultFill = ColorUtils.setAlphaComponent(primaryContainer, 232);
-            int heroFocusedFill = ColorUtils.setAlphaComponent(primary, 248);
+                    : mFocusedFill;
+            mActiveFocusedTint = tvRedesign ? mOnPrimaryContainer : mFocusedTint;
+            mHeroDefaultFill = ColorUtils.setAlphaComponent(primaryContainer, 232);
+            mHeroFocusedFill = ColorUtils.setAlphaComponent(primary, 248);
 
-            int focusedStrokePx = ViewUtil.getTvFocusStrokePx(context);
-            float pillRadius = context.getResources().getDimension(
+            mFocusedStrokePx = ViewUtil.getTvFocusStrokePx(context);
+            mPillRadius = context.getResources().getDimension(
                     com.liskovsoft.smartyoutubetv2.tv.R.dimen.m3_pill_corner_radius);
-            float squircleRadius = context.getResources().getDimension(
+            mSquircleRadius = context.getResources().getDimension(
                     com.liskovsoft.smartyoutubetv2.tv.R.dimen.m3_card_corner_radius);
+            mThemeResolved = true;
+        }
+
+        @Override
+        public ViewHolder onCreateViewHolder(ViewGroup parent) {
+            Context context = parent.getContext();
+            View v = LayoutInflater.from(context)
+                    .inflate(mLayoutResourceId, parent, false);
+            ActionViewHolder vh = new ActionViewHolder(v);
+            initButtonAppearance(context, vh);
+            return vh;
+        }
+
+        private void initButtonAppearance(Context context, ActionViewHolder vh) {
+            if (vh.mFocusableView == null) {
+                return;
+            }
+            if (vh.mFocusableView instanceof ImageView) {
+                ((ImageView) vh.mFocusableView).setImageDrawable(null);
+            }
+            ensureThemeResolved(context);
 
             FocusScaleListener listener = new FocusScaleListener(
                     vh.view,
                     vh.mFocusableView,
                     vh.mIcon,
                     vh.mLabel,
-                    defaultFill,
-                    activeDefaultFill,
-                    focusedFill,
-                    activeFocusedFill,
-                    outline,
-                    onSurface,
-                    focusedTint,
-                    activeFocusedTint,
-                    heroDefaultFill,
-                    heroFocusedFill,
-                    onPrimaryContainer,
-                    onPrimary,
-                    focusedStrokePx,
-                    pillRadius,
-                    squircleRadius);
+                    mDefaultFill,
+                    mActiveDefaultFill,
+                    mFocusedFill,
+                    mActiveFocusedFill,
+                    mOutline,
+                    mOnSurface,
+                    mFocusedTint,
+                    mActiveFocusedTint,
+                    mHeroDefaultFill,
+                    mHeroFocusedFill,
+                    mOnPrimaryContainer,
+                    mOnPrimary,
+                    mFocusedStrokePx,
+                    mPillRadius,
+                    mSquircleRadius);
             vh.mFocusListener = listener;
             vh.mFocusableView.setOnFocusChangeListener(listener);
-            if (tvRedesign) {
-                vh.mFocusableView.setOnTouchListener((v, event) -> {
-                    int action = event.getActionMasked();
+            // Drive press scale on vh.view (the same target FocusScaleListener scales) so vh.mFocusableView
+            // never double-scales or stays stuck at FOCUS_SCALE_ICON after focus leaves.
+            vh.mFocusableView.setOnTouchListener((v, event) -> {
+                int action = event.getActionMasked();
+                float baseScale = listener.getCurrentRestingScale();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    M3Motion.animatePressScale(vh.view, true, baseScale);
+                } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    M3Motion.animatePressScale(vh.view, false, baseScale);
+                }
+                return false;
+            });
+            vh.mFocusableView.setOnKeyListener((v, keyCode, event) -> {
+                if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
                     float baseScale = listener.getCurrentRestingScale();
-                    if (action == MotionEvent.ACTION_DOWN) {
+                    if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
                         M3Motion.animatePressScale(vh.view, true, baseScale);
-                    } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    } else if (event.getAction() == KeyEvent.ACTION_UP) {
                         M3Motion.animatePressScale(vh.view, false, baseScale);
                     }
-                    return false;
-                });
-                vh.mFocusableView.setOnKeyListener((v, keyCode, event) -> {
-                    if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
-                        float baseScale = listener.getCurrentRestingScale();
-                        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                            M3Motion.animatePressScale(vh.view, true, baseScale);
-                        } else if (event.getAction() == KeyEvent.ACTION_UP) {
-                            M3Motion.animatePressScale(vh.view, false, baseScale);
-                        }
-                    }
-                    return false;
-                });
-            } else {
-                M3Motion.attachPressFeedback(vh.mFocusableView, M3Motion.FOCUS_SCALE_ICON);
-            }
+                }
+                return false;
+            });
             listener.syncImmediate(false);
         }
 

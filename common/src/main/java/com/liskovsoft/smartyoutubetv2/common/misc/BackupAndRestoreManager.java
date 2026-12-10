@@ -14,6 +14,7 @@ import com.liskovsoft.sharedutils.helpers.PermissionHelpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.R;
+import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.HiddenPrefs;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
@@ -23,7 +24,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+import io.reactivex.Observable;
+import io.reactivex.android.schedulers.AndroidSchedulers;
 import io.reactivex.disposables.Disposable;
+import io.reactivex.schedulers.Schedulers;
 
 public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
     private static final String TAG = BackupAndRestoreManager.class.getSimpleName();
@@ -38,6 +42,9 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
     private final boolean mForceApi30;
     private Runnable mPendingHandler;
     private Disposable mZipAction;
+    private Disposable mBackupAction;
+    private Disposable mRestoreAction;
+    private Disposable mNamesAction;
 
     public interface OnBackupNames {
         void onBackupNames(List<String> backupNames);
@@ -106,11 +113,11 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
     }
 
     public void checkPermAndRestore() {
-        List<String> backupNames = getBackupNames();
-
-        if (!backupNames.isEmpty()) {
-            checkPermAndRestore(backupNames.get(0));
-        }
+        getBackupNames(backupNames -> {
+            if (backupNames != null && !backupNames.isEmpty()) {
+                checkPermAndRestore(backupNames.get(0));
+            }
+        });
     }
 
     public void checkPermAndRestore(String backupName) {
@@ -120,9 +127,9 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
 
         if (FileHelpers.isExternalStorageReadable()) {
             if (hasStoragePermissions(mContext)) {
-                restoreData(backupName);
+                restoreDataAsync(backupName);
             } else {
-                mPendingHandler = () -> restoreData(backupName);
+                mPendingHandler = () -> restoreDataAsync(backupName);
                 verifyStoragePermissionsAndReturn();
             }
         }
@@ -131,12 +138,22 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
     public void checkPermAndBackup() {
         if (FileHelpers.isExternalStorageWritable()) {
             if (hasStoragePermissions(mContext)) {
-                backupData();
+                backupDataAsync();
             } else {
-                mPendingHandler = this::backupData;
+                mPendingHandler = this::backupDataAsync;
                 verifyStoragePermissionsAndReturn();
             }
         }
+    }
+
+    private void backupDataAsync() {
+        RxHelper.disposeActions(mBackupAction);
+        mBackupAction = RxHelper.runAsync(this::backupData);
+    }
+
+    private void restoreDataAsync(String backupName) {
+        RxHelper.disposeActions(mRestoreAction);
+        mRestoreAction = RxHelper.runAsync(() -> restoreData(backupName));
     }
 
     public void backupData() {
@@ -182,6 +199,8 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
     }
 
     public void backupToDir(File target) {
+        AppPrefs.instance(mContext).flush();
+
         if (target.isDirectory()) { // plain sdcard storage
             // remove old backup <app_id>/Backup
             FileHelpers.delete(target);
@@ -208,9 +227,11 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
         File sharedPrefsBackupDir = new File(currentBackup, SHARED_PREFS_SUBDIR);
         File filesBackupDir = new File(currentBackup, FILES_SUBDIR);
 
+        Handler mainHandler = new Handler(mContext.getMainLooper());
+
         if (FileHelpers.isEmpty(sharedPrefsBackupDir)) {
             Log.d(TAG, "Oops. Backup folder is empty.");
-            MessageHelpers.showLongMessage(mContext, "Oops. Backup folder is empty.");
+            mainHandler.post(() -> MessageHelpers.showLongMessage(mContext, "Oops. Backup folder is empty."));
             return;
         }
 
@@ -223,11 +244,11 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
         FileHelpers.copy(filesBackupDir, mFilesDir);
         fixFileNames(mSharedPrefsDir);
 
-        MessageHelpers.showMessage(mContext, R.string.msg_done);
+        mainHandler.post(() -> MessageHelpers.showMessage(mContext, R.string.msg_done));
 
         // NOTE: Don't restart the app, just kill. The reboot will broke the files.
         // To apply settings we need to kill the app
-        new Handler(mContext.getMainLooper()).postDelayed(() -> Runtime.getRuntime().exit(0), 1_000);
+        mainHandler.postDelayed(() -> Runtime.getRuntime().exit(0), 1_000);
     }
 
     /**
@@ -333,16 +354,29 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
     public void getBackupNames(OnBackupNames callback) {
         if (FileHelpers.isExternalStorageReadable()) {
             if (hasStoragePermissions(mContext)) {
-                if (hasAccessOnlyToAppFolders()) {
-                    // Try to restore externally copied backup zip (if any)
-                    unpackBackupZip();
-                }
-                callback.onBackupNames(getBackupNames());
+                loadBackupNamesAsync(callback);
             } else {
-                mPendingHandler = () -> callback.onBackupNames(getBackupNames());
+                mPendingHandler = () -> loadBackupNamesAsync(callback);
                 verifyStoragePermissionsAndReturn();
             }
         }
+    }
+
+    private void loadBackupNamesAsync(OnBackupNames callback) {
+        RxHelper.disposeActions(mNamesAction);
+        mNamesAction = Observable.fromCallable(() -> {
+                    if (hasAccessOnlyToAppFolders()) {
+                        // Try to restore externally copied backup zip (if any)
+                        unpackBackupZip();
+                    }
+                    return getBackupNames();
+                })
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(
+                        callback::onBackupNames,
+                        error -> Log.e(TAG, "getBackupNames error: %s", error.getMessage())
+                );
     }
 
     private List<String> getBackupNames() {
@@ -363,7 +397,7 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
         return names;
     }
 
-    private List<File> getBackupDirs() {
+    private synchronized List<File> getBackupDirs() {
         initBackupDirs();
 
         return mBackupDirs;

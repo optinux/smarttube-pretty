@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.tv.presenter;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.util.Pair;
@@ -45,6 +46,11 @@ public class ChannelCardPresenter extends LongClickPresenter {
     private int mWidth;
     private int mHeight;
     private boolean mTvRedesign;
+    private boolean mThemeResolved;
+    private float mDensity;
+    private int mCardHeight;
+    private boolean mAutoScrollEnabled;
+    private float mTextScrollSpeed;
 
     private static class ChannelViewHolder extends Presenter.ViewHolder {
         final View wrapper;
@@ -65,40 +71,51 @@ public class ChannelCardPresenter extends LongClickPresenter {
     @Override
     public ViewHolder onCreateViewHolder(ViewGroup parent) {
         Context context = parent.getContext();
-        mTvRedesign = ViewUtil.isTvRedesignEnabled(context);
+        if (!mThemeResolved) {
+            mThemeResolved = true;
+            mTvRedesign = ViewUtil.isTvRedesignEnabled(context);
 
-        mDefaultBackgroundColor =
-                ViewUtil.getThemeColor(context, R.attr.m3SurfaceContainer, R.color.m3_grey_surface_container);
-        mSelectedBackgroundColor =
-                ViewUtil.getThemeColor(context, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
-        mNewContentBackgroundColor =
-                ViewUtil.getThemeColor(context, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
-        mDefaultTextColor =
-                ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface);
-        mSelectedTextColor =
-                ViewUtil.getThemeColor(context, R.attr.m3OnSecondaryContainer, R.color.m3_on_surface);
-        mNewContentTextColor =
-                ViewUtil.getThemeColor(context, R.attr.m3OnPrimaryContainer, R.color.m3_on_surface);
-        mPrimaryColor =
-                ViewUtil.getThemeColor(context, R.attr.m3Primary, R.color.m3_grey_primary);
-        mOutlineColor =
-                ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
-        mHairlineColor =
-                ViewUtil.getThemeColor(context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
+            mDefaultBackgroundColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3SurfaceContainer, R.color.m3_grey_surface_container);
+            mSelectedBackgroundColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
+            mNewContentBackgroundColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
+            mDefaultTextColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface);
+            mSelectedTextColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3OnSecondaryContainer, R.color.m3_on_surface);
+            mNewContentTextColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3OnPrimaryContainer, R.color.m3_on_surface);
+            mPrimaryColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3Primary, R.color.m3_grey_primary);
+            mOutlineColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
+            mHairlineColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
 
-        mCornerRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-        mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
-        mNewStrokePx = 0;
-        mHairlineStrokePx = 0;
+            mCornerRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
+            mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
+            mNewStrokePx = 0;
+            mHairlineStrokePx = 0;
+            mDensity = context.getResources().getDisplayMetrics().density;
+            if (mTvRedesign) {
+                mCardHeight = context.getResources().getDimensionPixelSize(R.dimen.tv_channel_card_height);
+            }
+            mAutoScrollEnabled = isCardTextAutoScrollEnabled(context);
+            if (mAutoScrollEnabled) {
+                mTextScrollSpeed = getCardTextScrollSpeed(context);
+            }
 
-        updateDimensions(context);
+            updateDimensions(context);
+        }
 
         @SuppressLint("InflateParams")
         FrameLayout container = (FrameLayout) LayoutInflater.from(context).inflate(R.layout.channel_card, null);
         ViewUtil.applyRoundedOutline(container, mCornerRadius);
 
         ChannelViewHolder holder = new ChannelViewHolder(container);
-        float density = context.getResources().getDisplayMetrics().density;
+        float density = mDensity;
 
         if (mTvRedesign) {
             if (holder.wrapper != null) {
@@ -106,11 +123,10 @@ public class ChannelCardPresenter extends LongClickPresenter {
                 int padEnd = Math.round(14 * density);
                 int padV = Math.round(6 * density);
                 holder.wrapper.setPaddingRelative(padStart, padV, padEnd, padV);
-                int cardHeight = context.getResources().getDimensionPixelSize(R.dimen.tv_channel_card_height);
-                holder.wrapper.setMinimumHeight(cardHeight);
+                holder.wrapper.setMinimumHeight(mCardHeight);
                 ViewGroup.LayoutParams wrapperLp = holder.wrapper.getLayoutParams();
                 if (wrapperLp != null) {
-                    wrapperLp.height = cardHeight;
+                    wrapperLp.height = mCardHeight;
                     holder.wrapper.setLayoutParams(wrapperLp);
                 }
             }
@@ -125,12 +141,10 @@ public class ChannelCardPresenter extends LongClickPresenter {
                 holder.imageView.setLayoutParams(imgLp);
             }
         }
-        float avatarRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-        ViewUtil.applyRoundedOutline(holder.imageView, avatarRadius);
+        ViewUtil.applyRoundedOutline(holder.imageView, mCornerRadius);
 
         if (holder.newDot != null) {
-            float dotRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-            holder.newDot.setBackground(ViewUtil.createRoundedDrawable(mPrimaryColor, 0, 0, dotRadius));
+            holder.newDot.setBackground(ViewUtil.createRoundedDrawable(mPrimaryColor, 0, 0, mCornerRadius));
         }
 
         if (mTvRedesign && holder.textView != null) {
@@ -138,9 +152,9 @@ public class ChannelCardPresenter extends LongClickPresenter {
         }
         M3Motion.attachPressFeedback(container, M3Motion.FOCUS_SCALE_SUBTLE);
 
-        boolean autoScrollEnabled = isCardTextAutoScrollEnabled(context);
+        boolean autoScrollEnabled = mAutoScrollEnabled;
         if (autoScrollEnabled) {
-            ViewUtil.setTextScrollSpeed(holder.textView, getCardTextScrollSpeed(context));
+            ViewUtil.setTextScrollSpeed(holder.textView, mTextScrollSpeed);
         }
 
         container.setOnFocusChangeListener((v, hasFocus) -> {
@@ -179,7 +193,6 @@ public class ChannelCardPresenter extends LongClickPresenter {
         int fromText = hasFocus ? unfocusedText : mSelectedTextColor;
         int toText = hasFocus ? mSelectedTextColor : unfocusedText;
 
-        M3Motion.animateFocusScale(container, hasFocus, M3Motion.FOCUS_SCALE_SUBTLE);
         M3Motion.applyCardFocusTransition(
                 container,
                 hasFocus,
@@ -218,6 +231,11 @@ public class ChannelCardPresenter extends LongClickPresenter {
 
         vh.imageView.setVisibility(View.VISIBLE);
 
+        if (context instanceof Activity && ((Activity) context).isDestroyed()) {
+            // Glide.with(context): IllegalArgumentException: You cannot start a load for a destroyed activity
+            return;
+        }
+
         Glide.with(context)
                 .load(video.cardImageUrl)
                 .apply(ViewUtil.glideStaticOptions())
@@ -229,10 +247,12 @@ public class ChannelCardPresenter extends LongClickPresenter {
 
     @Override
     public void onUnbindViewHolder(ViewHolder viewHolder) {
+        super.onUnbindViewHolder(viewHolder);
         M3Motion.resetOnUnbind(viewHolder.view);
         // Remove references to images so that the garbage collector can free up memory.
         ChannelViewHolder vh = (ChannelViewHolder) viewHolder;
         vh.imageView.setImageDrawable(null);
+        Glide.with(viewHolder.view.getContext().getApplicationContext()).clear(vh.imageView);
     }
 
     private void updateDimensions(Context context) {

@@ -5,7 +5,6 @@ import android.content.Context;
 import com.liskovsoft.mediaserviceinterfaces.ServiceManager;
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
 import com.liskovsoft.sharedutils.mylogger.Log;
-import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.common.prefs.DeArrowData;
@@ -15,7 +14,7 @@ import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 import java.util.ArrayList;
 import java.util.List;
 
-import io.reactivex.disposables.Disposable;
+import io.reactivex.disposables.CompositeDisposable;
 
 public class DeArrowProcessor implements OnDataChange, BrowseProcessor {
     private static final String TAG = DeArrowProcessor.class.getSimpleName();
@@ -24,7 +23,7 @@ public class DeArrowProcessor implements OnDataChange, BrowseProcessor {
     private final DeArrowData mDeArrowData;
     private boolean mIsReplaceTitlesEnabled;
     private boolean mIsReplaceThumbnailsEnabled;
-    private Disposable mResult;
+    private final CompositeDisposable mDisposables = new CompositeDisposable();
 
     public DeArrowProcessor(Context context, OnItemReady onItemReady) {
         mOnItemReady = onItemReady;
@@ -52,9 +51,16 @@ public class DeArrowProcessor implements OnDataChange, BrowseProcessor {
         }
 
         List<String> videoIds = getVideoIds(videoGroup);
-        mResult = mItemService.getDeArrowDataObserve(videoIds)
+        if (videoIds.isEmpty()) {
+            return;
+        }
+
+        mDisposables.add(mItemService.getDeArrowDataObserve(videoIds)
                 .subscribe(deArrowData -> {
                     Video video = videoGroup.findVideoById(deArrowData.getVideoId());
+                    if (video == null) {
+                        return;
+                    }
                     if (mIsReplaceTitlesEnabled) {
                         video.deArrowTitle = deArrowData.getTitle();
                     }
@@ -65,19 +71,19 @@ public class DeArrowProcessor implements OnDataChange, BrowseProcessor {
                 },
                 error -> {
                     Log.d(TAG, "DeArrow cannot process the video");
-                });
+                }));
     }
 
     @Override
     public void dispose() {
-        RxHelper.disposeActions(mResult);
+        mDisposables.clear();
     }
 
     private List<String> getVideoIds(VideoGroup videoGroup) {
         List<String> result = new ArrayList<>();
 
         for (Video video : videoGroup.getVideos()) {
-            if (video.deArrowProcessed) {
+            if (video.deArrowProcessed || video.videoId == null) {
                 continue;
             }
             video.deArrowProcessed = true;

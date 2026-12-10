@@ -239,8 +239,8 @@ public class MultiGridFragment extends Fragment implements BrowseSupportFragment
             return;
         }
 
-        // TODO: set value depending on card size. Current settings for small cards.
-        mMainFragmentAdapter.getFragmentHost().showTitleView(mSelectedPosition1 < 4);
+        // Hide title bar once vertical scrolling begins so items never slide underneath top bar orbs
+        mMainFragmentAdapter.getFragmentHost().showTitleView(mSelectedPosition1 < 2);
 
         //if (!mGridViewHolder1.getGridView().hasPreviousViewInSameRow(mSelectedPosition1)) {
         //    mMainFragmentAdapter.getFragmentHost().showTitleView(true);
@@ -394,8 +394,8 @@ public class MultiGridFragment extends Fragment implements BrowseSupportFragment
     }
 
     private void updateAdapter2() {
-        if (mGridViewHolder2 != null) {
-            mGridPresenter1.onBindViewHolder(mGridViewHolder2, mAdapter2);
+        if (mGridViewHolder2 != null && mGridPresenter2 != null) {
+            mGridPresenter2.onBindViewHolder(mGridViewHolder2, mAdapter2);
             if (mSelectedPosition2 != -1) {
                 mGridViewHolder2.getGridView().setSelectedPosition(mSelectedPosition2);
             }
@@ -403,8 +403,12 @@ public class MultiGridFragment extends Fragment implements BrowseSupportFragment
     }
 
     void setEntranceTransitionState(boolean afterTransition) {
-        mGridPresenter1.setEntranceTransitionState(mGridViewHolder1, afterTransition);
-        mGridPresenter1.setEntranceTransitionState(mGridViewHolder2, afterTransition);
+        if (mGridPresenter1 != null && mGridViewHolder1 != null) {
+            mGridPresenter1.setEntranceTransitionState(mGridViewHolder1, afterTransition);
+        }
+        if (mGridPresenter2 != null && mGridViewHolder2 != null) {
+            mGridPresenter2.setEntranceTransitionState(mGridViewHolder2, afterTransition);
+        }
     }
 
     class MultiGridAdapter extends Adapter<ViewHolder> {

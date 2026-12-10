@@ -263,7 +263,7 @@ public abstract class PlaybackBaseControlGlue<T extends PlayerAdapter> extends P
 
     @Override
     protected void onHostStart() {
-        mPlayerAdapter.setProgressUpdatingEnabled(true);
+        updateProgressUpdatingEnabled();
     }
 
     @Override
@@ -436,7 +436,17 @@ public abstract class PlaybackBaseControlGlue<T extends PlayerAdapter> extends P
 
     // MOD: fix frame drops: don't update progress too often
 
+    public boolean isSeeking() {
+        return false;
+    }
+
+    protected void updateProgressUpdatingEnabled() {
+        boolean shouldUpdate = mIsControlsVisible && (mIsPlaying || mPlayerAdapter.isPlaying() || isSeeking());
+        mPlayerAdapter.setProgressUpdatingEnabled(shouldUpdate);
+    }
+
     protected void onUpdateControlsVisibility() {
+        updateProgressUpdatingEnabled();
         if (mIsControlsVisible) {
             updateProgress();
             updateBufferedProgress();
@@ -457,6 +467,8 @@ public abstract class PlaybackBaseControlGlue<T extends PlayerAdapter> extends P
     protected void onUpdateProgress() {
         if (mIsControlsVisible) {
             updateProgress();
+        } else if (!isSeeking()) {
+            mPlayerAdapter.setProgressUpdatingEnabled(false);
         }
     }
 
@@ -544,6 +556,7 @@ public abstract class PlaybackBaseControlGlue<T extends PlayerAdapter> extends P
     @CallSuper
     protected void onPreparedStateChanged() {
         onUpdateDuration();
+        updateProgressUpdatingEnabled();
         List<PlayerCallback> callbacks = getPlayerCallbacks();
         if (callbacks != null) {
             for (int i = 0, size = callbacks.size(); i < size; i++) {
@@ -669,6 +682,7 @@ public abstract class PlaybackBaseControlGlue<T extends PlayerAdapter> extends P
      */
     @CallSuper
     protected void onPlayStateChanged() {
+        updateProgressUpdatingEnabled();
         List<PlayerCallback> callbacks = getPlayerCallbacks();
         if (callbacks != null) {
             for (int i = 0, size = callbacks.size(); i < size; i++) {

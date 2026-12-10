@@ -14,6 +14,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.ViewManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.adapter.VideoGroupObjectAdapter;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -40,7 +41,7 @@ public class GridFragmentHelper {
      * Max number of cards that could fit horizontally
      */
     public static int getMaxColsNum(Context context, int cardWidthResId, float cardScale) {
-        return (int) getMaxColsNumFloat(context, cardWidthResId, cardScale);
+        return Math.max(1, (int) getMaxColsNumFloat(context, cardWidthResId, cardScale));
     }
 
     private static float getMaxColsNumFloat(Context context, int cardWidthResId, float cardScale) {
@@ -78,11 +79,17 @@ public class GridFragmentHelper {
             displayWidthPx = Math.max(displayMetrics.widthPixels, displayMetrics.heightPixels);
         }
 
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
         float cardWidthPx = res.getDimensionPixelSize(cardWidthResId) * cardScale;
-        float cardSpacingPx = res.getDimensionPixelSize(R.dimen.grid_item_horizontal_spacing);
+        float cardSpacingPx = res.getDimensionPixelSize(
+                tvRedesign ? R.dimen.tv_grid_gutter : R.dimen.grid_item_horizontal_spacing);
+        float horizontalPaddingPx = tvRedesign
+                ? res.getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal) * 2f
+                : displayWidthPx * 0.1f * uiScale;
 
         // Get into consideration space from grid sides
-        return (displayWidthPx - displayWidthPx * 0.1f * uiScale) / (cardWidthPx + cardSpacingPx);
+        float availableWidthPx = Math.max(cardWidthPx, displayWidthPx - horizontalPaddingPx);
+        return availableWidthPx / (cardWidthPx + cardSpacingPx);
     }
 
     public static Pair<Integer, Integer> getCardDimensPx(Context context, int cardWidthResId, int cardHeightResId, float cardScale) {
@@ -114,8 +121,8 @@ public class GridFragmentHelper {
 
         // Get into consideration the space from the grid sides
         float colsNum = getMaxColsNumFloat(context, cardWidthResId, cardScale);
-        int colsNumRounded = (int) colsNum;
-        float colsReminder = (colsNum - colsNumRounded) / colsNumRounded;
+        int colsNumRounded = Math.max(1, (int) colsNum);
+        float colsReminder = Math.max(0f, (colsNum - colsNumRounded) / colsNumRounded);
 
         float width = cardWidthPx + cardWidthPx * colsReminder;
         float height = cardHeightPx + cardHeightPx * colsReminder;

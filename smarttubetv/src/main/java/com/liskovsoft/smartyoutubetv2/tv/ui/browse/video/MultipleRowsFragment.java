@@ -91,12 +91,17 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         VerticalGridView gridView = getVerticalGridView();
         if (gridView != null) {
             if (ViewUtil.isTvRedesignEnabled(view.getContext())) {
-                int safeBottomPx = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
+                int safeVerticalPx = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
+                boolean isStandaloneWithoutHeader = getMainFragmentAdapter().getFragmentHost() == null
+                        && mChannelHeaderCallback == null;
+                int topPadding = isStandaloneWithoutHeader
+                        ? Math.max(gridView.getPaddingTop(), safeVerticalPx)
+                        : gridView.getPaddingTop();
                 gridView.setPaddingRelative(
                         gridView.getPaddingStart(),
-                        gridView.getPaddingTop(),
+                        topPadding,
                         gridView.getPaddingEnd(),
-                        Math.max(gridView.getPaddingBottom(), safeBottomPx));
+                        Math.max(gridView.getPaddingBottom(), safeVerticalPx));
                 gridView.setClipToPadding(false);
             }
             gridView.setClipChildren(false);

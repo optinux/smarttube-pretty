@@ -61,8 +61,10 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:clipChildren="true"
-            android:clipToPadding="true"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
             android:paddingTop="4dp"
             android:paddingBottom="6dp"
             android:scrollbars="none" />
@@ -99,10 +101,13 @@
                 android:id="@+id/settings_detail_container"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:clipChildren="true"
-                android:clipToPadding="true"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:orientation="vertical"
-                android:padding="4dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
                 tools:ignore="UselessParent" />
         </ScrollView>
     </FrameLayout>

@@ -15,6 +15,7 @@ import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class TagPresenter extends LongClickPresenter {
+    private boolean mThemeResolved;
     private boolean mTvRedesign;
     private int mDefaultBackgroundColor;
     private int mDefaultTextColor;
@@ -30,36 +31,39 @@ public class TagPresenter extends LongClickPresenter {
     @Override
     public ViewHolder onCreateViewHolder(ViewGroup parent) {
         Context context = parent.getContext();
-        mTvRedesign = ViewUtil.isTvRedesignEnabled(context);
+        if (!mThemeResolved) {
+            mThemeResolved = true;
+            mTvRedesign = ViewUtil.isTvRedesignEnabled(context);
 
-        mDefaultBackgroundColor =
-                ViewUtil.getThemeColor(context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
-        mDefaultTextColor =
-                ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface);
-        mOutlineColor =
-                ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
-        mHairlineColor =
-                ViewUtil.getThemeColor(context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
+            mDefaultBackgroundColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
+            mDefaultTextColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface);
+            mOutlineColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
+            mHairlineColor =
+                    ViewUtil.getThemeColor(context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
 
-        if (mTvRedesign) {
-            float density = context.getResources().getDisplayMetrics().density;
-            mSelectedBackgroundColor =
-                    ViewUtil.getThemeColor(context, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
-            mSelectedTextColor =
-                    ViewUtil.getThemeColor(context, R.attr.m3OnSecondaryContainer, R.color.m3_grey_on_secondary_container);
-            mPillRadius = 22f * density;
-            mFocusedRadius = context.getResources().getDimension(R.dimen.m3_card_small_corner_radius);
-            mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
-            mHairlineStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
-        } else {
-            mSelectedBackgroundColor =
-                    ViewUtil.getThemeColor(context, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
-            mSelectedTextColor =
-                    ViewUtil.getThemeColor(context, R.attr.m3OnPrimaryContainer, R.color.m3_on_surface);
-            mPillRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-            mFocusedRadius = mPillRadius;
-            mFocusStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
-            mHairlineStrokePx = 0;
+            if (mTvRedesign) {
+                float density = context.getResources().getDisplayMetrics().density;
+                mSelectedBackgroundColor =
+                        ViewUtil.getThemeColor(context, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
+                mSelectedTextColor =
+                        ViewUtil.getThemeColor(context, R.attr.m3OnSecondaryContainer, R.color.m3_grey_on_secondary_container);
+                mPillRadius = 22f * density;
+                mFocusedRadius = context.getResources().getDimension(R.dimen.m3_card_small_corner_radius);
+                mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
+                mHairlineStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
+            } else {
+                mSelectedBackgroundColor =
+                        ViewUtil.getThemeColor(context, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
+                mSelectedTextColor =
+                        ViewUtil.getThemeColor(context, R.attr.m3OnPrimaryContainer, R.color.m3_on_surface);
+                mPillRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
+                mFocusedRadius = mPillRadius;
+                mFocusStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+                mHairlineStrokePx = 0;
+            }
         }
 
         TagCardView cardView = new TagCardView(context) {
@@ -104,8 +108,6 @@ public class TagPresenter extends LongClickPresenter {
             M3Motion.animateCornerMorph(view, (GradientDrawable) view.getBackground(), fromRadius, targetRadius);
         }
 
-        M3Motion.animateFocusScale(view, selected, M3Motion.FOCUS_SCALE_SUBTLE);
-        M3Motion.applyTvFocusElevation(view, selected, mTvRedesign);
         M3Motion.applyCardFocusTransition(
                 view,
                 selected,

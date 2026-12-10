@@ -1,5 +1,8 @@
 package com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers;
 
+import android.os.Handler;
+import android.os.Looper;
+
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
@@ -27,7 +30,6 @@ import io.reactivex.disposables.Disposable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 public class SponsorBlockController extends BasePlayerController {
     private static final String TAG = SponsorBlockController.class.getSimpleName();
@@ -41,6 +43,20 @@ public class SponsorBlockController extends BasePlayerController {
     private Disposable mSegmentsAction;
     private Observable<List<SponsorSegment>> mCachedSegmentsAction;
     private String mVideoId;
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private boolean mWatcherRunning;
+    private final Runnable mSponsorWatcher = new Runnable() {
+        @Override
+        public void run() {
+            if (!mWatcherRunning) {
+                return;
+            }
+            skipSegment();
+            if (mWatcherRunning) {
+                mHandler.postDelayed(this, POLL_INTERVAL_MS);
+            }
+        }
+    };
 
     public static class SegmentAction {
         public String segmentCategory;
@@ -87,6 +103,8 @@ public class SponsorBlockController extends BasePlayerController {
     @Override
     public void onNewVideo(Video item) {
         mSkipExclude = false;
+        stopSponsorWatcher();
+        mActiveSegments = mOriginalSegments = null;
         if (getPlayer() != null) {
             getPlayer().setSeekBarSegments(null); // reset colors
         }
@@ -125,6 +143,21 @@ public class SponsorBlockController extends BasePlayerController {
     @Override
     public void onEngineReleased() {
         disposeActions();
+    }
+
+    @Override
+    public void onPlay() {
+        startSponsorWatcher();
+    }
+
+    @Override
+    public void onPause() {
+        stopSponsorWatcher();
+    }
+
+    @Override
+    public void onPlayEnd() {
+        stopSponsorWatcher();
     }
 
     @Override
@@ -182,17 +215,17 @@ public class SponsorBlockController extends BasePlayerController {
         }
 
         mSegmentsAction = mCachedSegmentsAction
-                .flatMap(this::startSponsorWatcher)
                 .subscribe(
-                        this::skipSegment,
+                        this::onSegmentsLoaded,
                         error -> Log.d(TAG, "It's ok. Nothing to block in this video. Error msg: %s", error.getMessage())
                 );
     }
 
-    private Observable<Long> startSponsorWatcher(List<SponsorSegment> segments) {
+    private void onSegmentsLoaded(List<SponsorSegment> segments) {
         if (getPlayer() == null || segments == null || segments.isEmpty()) {
             mActiveSegments = mOriginalSegments = null;
-            return Observable.empty();
+            stopSponsorWatcher();
+            return;
         }
 
         mOriginalSegments = segments;
@@ -203,16 +236,34 @@ public class SponsorBlockController extends BasePlayerController {
             getPlayer().setSeekBarSegments(toSeekBarSegments(segments));
         }
         if (getSponsorBlockData().isActionsEnabled()) {
-            // Warn. Try to not access player object here.
-            // Or you'll get "Player is accessed on the wrong thread" error.
-            return RxHelper.interval(POLL_INTERVAL_MS, TimeUnit.MILLISECONDS);
-        } else {
-            return Observable.empty();
+            startSponsorWatcher();
         }
+    }
+
+    private void startSponsorWatcher() {
+        if (getPlayer() == null || mActiveSegments == null || mActiveSegments.isEmpty()
+                || !getSponsorBlockData().isSponsorBlockEnabled()
+                || !getSponsorBlockData().isActionsEnabled()
+                || !getPlayer().isPlaying()) {
+            return;
+        }
+
+        if (!mWatcherRunning) {
+            mWatcherRunning = true;
+            mHandler.removeCallbacks(mSponsorWatcher);
+            mHandler.postDelayed(mSponsorWatcher, POLL_INTERVAL_MS);
+        }
+    }
+
+    private void stopSponsorWatcher() {
+        mWatcherRunning = false;
+        mHandler.removeCallbacks(mSponsorWatcher);
     }
 
     private void disposeActions() {
         RxHelper.disposeActions(mSegmentsAction);
+        stopSponsorWatcher();
+        mActiveSegments = null;
 
         // Note, removes all segments at once
         //getPlayer().setSeekBarSegments(null); // reset colors
@@ -221,14 +272,16 @@ public class SponsorBlockController extends BasePlayerController {
         mLastSkipPosMs = 0;
     }
 
-    private void skipSegment(long interval) {
-        if (mActiveSegments == null || mActiveSegments.isEmpty() || getVideo() == null || !Helpers.equals(mVideoId, getVideo().videoId)) {
+    private void skipSegment() {
+        if (getPlayer() == null || mActiveSegments == null || mActiveSegments.isEmpty()
+                || getVideo() == null || !Helpers.equals(mVideoId, getVideo().videoId)) {
             disposeActions();
             return;
         }
 
         // Fix looping messages at the end of the video (playback mode: pause at the end of the video)
         if (!getPlayer().isPlaying()) {
+            stopSponsorWatcher();
             return;
         }
 
@@ -241,6 +294,9 @@ public class SponsorBlockController extends BasePlayerController {
         // Skip each segment only once
         if (foundSegments != null && getSponsorBlockData().isDontSkipSegmentAgainEnabled()) {
             mActiveSegments.removeAll(foundSegments);
+            if (mActiveSegments.isEmpty()) {
+                stopSponsorWatcher();
+            }
         }
     }
 

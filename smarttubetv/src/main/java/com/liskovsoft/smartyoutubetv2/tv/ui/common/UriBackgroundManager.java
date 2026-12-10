@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.common;
 
 import android.app.Activity;
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -30,6 +31,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.utils.ThemePaletteHelper;
 import com.liskovsoft.smartyoutubetv2.common.utils.ThemePaletteHelper.M3Palette;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.liskovsoft.smartyoutubetv2.tv.ui.playback.PlaybackActivity;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class UriBackgroundManager {
@@ -51,7 +53,13 @@ public class UriBackgroundManager {
     private String mCurrentAmbientUrl;
     private BackgroundManager mBackgroundManager;
     private final Activity mActivity;
+    private final Context mAppContext;
+    private final boolean mIsPlayerActivity;
     private final Handler mHandler;
+    private SimpleTarget<Bitmap> mAmbientTarget;
+    private SimpleTarget<Bitmap> mBackgroundTarget;
+    private int[] mAmbientPixelBuffer;
+    private final float[] mHslBuffer = new float[3];
     private int mBackgroundColor = -1;
     private boolean mAmbientTokensResolved;
     private int mBaseSurfaceColor;
@@ -87,6 +95,8 @@ public class UriBackgroundManager {
 
     public UriBackgroundManager(Activity activity) {
         mActivity = activity;
+        mAppContext = activity.getApplicationContext();
+        mIsPlayerActivity = activity instanceof PlaybackActivity;
         mHandler = new Handler();
         prepareBackgroundManager();
         setDefaultBackground();
@@ -118,11 +128,29 @@ public class UriBackgroundManager {
         }
     }
 
-    public void setBackgroundFrom(@Nullable Video item) {
-        if (mBackgroundManager == null || mActivity == null || mActivity.isFinishing()) {
-            return;
+    private boolean isActivityInvalid() {
+        if (mActivity == null || mActivity.isFinishing()) {
+            return true;
         }
-        if (mActivity.findViewById(R.id.video_surface) != null) {
+        return Build.VERSION.SDK_INT >= 17 && mActivity.isDestroyed();
+    }
+
+    private void clearAmbientTarget() {
+        if (mAmbientTarget != null) {
+            Glide.with(mAppContext).clear(mAmbientTarget);
+            mAmbientTarget = null;
+        }
+    }
+
+    private void clearBackgroundTarget() {
+        if (mBackgroundTarget != null) {
+            Glide.with(mAppContext).clear(mBackgroundTarget);
+            mBackgroundTarget = null;
+        }
+    }
+
+    public void setBackgroundFrom(@Nullable Video item) {
+        if (mBackgroundManager == null || isActivityInvalid() || mIsPlayerActivity) {
             return;
         }
         String imageUrl = item != null
@@ -133,6 +161,7 @@ public class UriBackgroundManager {
             if (mAmbientTask != null) {
                 mHandler.removeCallbacks(mAmbientTask);
             }
+            clearAmbientTarget();
             if (mCurrentAmbientUrl != null) {
                 mCurrentAmbientUrl = null;
                 setDefaultBackground();
@@ -151,37 +180,31 @@ public class UriBackgroundManager {
     }
 
     private void applyAmbientBackdrop(String imageUrl) {
-        if (mActivity == null || mActivity.isFinishing() || mBackgroundManager == null) {
-            return;
-        }
-        if (Build.VERSION.SDK_INT >= 17 && mActivity.isDestroyed()) {
-            return;
-        }
-        if (mActivity.findViewById(R.id.video_surface) != null) {
+        if (isActivityInvalid() || mBackgroundManager == null || mIsPlayerActivity) {
             return;
         }
 
-        Glide.with(mActivity.getApplicationContext())
+        clearAmbientTarget();
+        SimpleTarget<Bitmap> target = new SimpleTarget<Bitmap>(160, 90) {
+            @Override
+            public void onResourceReady(@NonNull Bitmap resource, @Nullable Transition<? super Bitmap> transition) {
+                if (mBackgroundManager == null || isActivityInvalid() || mAmbientTarget != this) {
+                    return;
+                }
+                if (!TextUtils.equals(imageUrl, mPendingAmbientUrl)) {
+                    return;
+                }
+                mCurrentAmbientUrl = imageUrl;
+                int accentColor = extractAmbientColor(resource);
+                mBackgroundManager.setDrawable(buildAmbientDrawable(accentColor));
+            }
+        };
+        mAmbientTarget = target;
+        Glide.with(mAppContext)
                 .asBitmap()
                 .load(imageUrl)
                 .apply(AMBIENT_GLIDE_OPTIONS)
-                .into(new SimpleTarget<Bitmap>(160, 90) {
-                    @Override
-                    public void onResourceReady(@NonNull Bitmap resource, @Nullable Transition<? super Bitmap> transition) {
-                        if (mBackgroundManager == null || mActivity == null || mActivity.isFinishing()) {
-                            return;
-                        }
-                        if (Build.VERSION.SDK_INT >= 17 && mActivity.isDestroyed()) {
-                            return;
-                        }
-                        if (!TextUtils.equals(imageUrl, mPendingAmbientUrl)) {
-                            return;
-                        }
-                        mCurrentAmbientUrl = imageUrl;
-                        int accentColor = extractAmbientColor(resource);
-                        mBackgroundManager.setDrawable(buildAmbientDrawable(accentColor));
-                    }
-                });
+                .into(target);
     }
 
     private void ensureAmbientThemeTokens() {
@@ -201,18 +224,28 @@ public class UriBackgroundManager {
         if (width <= 0 || height <= 0) {
             return mThemePrimaryColor;
         }
+        if (Build.VERSION.SDK_INT >= 26 && bitmap.getConfig() == Bitmap.Config.HARDWARE) {
+            return mThemePrimaryColor;
+        }
+
+        int totalPixels = width * height;
+        if (mAmbientPixelBuffer == null || mAmbientPixelBuffer.length < totalPixels) {
+            mAmbientPixelBuffer = new int[totalPixels];
+        }
+        bitmap.getPixels(mAmbientPixelBuffer, 0, width, 0, 0, width, height);
 
         long sumR = 0;
         long sumG = 0;
         long sumB = 0;
         long weightSum = 0;
-        float[] hsl = new float[3];
+        float[] hsl = mHslBuffer;
 
         int stepX = Math.max(1, width / 16);
         int stepY = Math.max(1, height / 9);
         for (int y = 0; y < height; y += stepY) {
+            int rowOffset = y * width;
             for (int x = 0; x < width; x += stepX) {
-                int px = bitmap.getPixel(x, y);
+                int px = mAmbientPixelBuffer[rowOffset + x];
                 ColorUtils.colorToHSL(px, hsl);
                 // Prefer colorful mid-tone pixels over pure shadows or blown highlights
                 if (hsl[2] < 0.08f || hsl[2] > 0.92f) {
@@ -270,30 +303,42 @@ public class UriBackgroundManager {
     }
 
     public void onStop() {
-        mBackgroundManager.release();
+        if (mBackgroundManager != null) {
+            mBackgroundManager.release();
+        }
     }
 
     public void onDestroy() {
         mHandler.removeCallbacks(mBackgroundTask);
         if (mAmbientTask != null) {
             mHandler.removeCallbacks(mAmbientTask);
+            mAmbientTask = null;
         }
+        clearAmbientTarget();
+        clearBackgroundTarget();
+        mAmbientPixelBuffer = null;
         mAmbientSlots[0] = null;
         mAmbientSlots[1] = null;
         mBackgroundManager = null;
     }
 
     public void removeBackground() {
-        mBackgroundManager.setDrawable(null);
+        if (mBackgroundManager != null) {
+            mBackgroundManager.setDrawable(null);
+        }
     }
 
     public void setDefaultBackground() {
-        mBackgroundManager.setDrawable(mDefaultBackground);
+        if (mBackgroundManager != null) {
+            mBackgroundManager.setDrawable(mDefaultBackground);
+        }
     }
 
     public void setBackgroundColor(int color) {
         mBackgroundColor = color;
-        mBackgroundManager.setColor(color);
+        if (mBackgroundManager != null) {
+            mBackgroundManager.setColor(color);
+        }
     }
 
     private class UpdateBackgroundTask implements Runnable {
@@ -310,34 +355,46 @@ public class UriBackgroundManager {
     }
 
     public void showBackground(String uri) {
-        View videoView = mActivity.findViewById(R.id.video_surface);
+        if (isActivityInvalid() || mBackgroundManager == null) {
+            return;
+        }
+
+        View videoView = mIsPlayerActivity ? mActivity.findViewById(R.id.video_surface) : null;
 
         if (videoView != null) {
             videoView.setVisibility(uri == null ? View.VISIBLE : View.INVISIBLE);
         }
+
+        clearBackgroundTarget();
 
         if (uri == null) {
             removeBackground();
             return;
         }
 
-        int width = mMetrics.widthPixels;
-        int height = mMetrics.heightPixels;
+        int width = Math.min(Math.max(1, mMetrics.widthPixels), 1280);
+        int height = Math.min(Math.max(1, mMetrics.heightPixels), 720);
 
-        Glide.with(mActivity)
+        SimpleTarget<Bitmap> target = new SimpleTarget<Bitmap>(width, height) {
+            @Override
+            public void onResourceReady(
+                    @NonNull Bitmap resource,
+                    Transition<? super Bitmap> transition) {
+                if (mBackgroundManager == null || isActivityInvalid() || mBackgroundTarget != this) {
+                    return;
+                }
+                mBackgroundManager.setBitmap(resource);
+            }
+        };
+        mBackgroundTarget = target;
+        Glide.with(mAppContext)
                 .asBitmap()
                 .load(uri)
                 .apply(ViewUtil.glideStaticOptions())
+                .override(width, height)
                 .centerCrop()
                 .error(mDefaultBackground)
-                .into(new SimpleTarget<Bitmap>(width, height) {
-                    @Override
-                    public void onResourceReady(
-                            @NonNull Bitmap resource,
-                            Transition<? super Bitmap> transition) {
-                        mBackgroundManager.setBitmap(resource);
-                    }
-                });
+                .into(target);
     }
 
     public void showBackgroundColor(int colorResId) {
@@ -350,7 +407,10 @@ public class UriBackgroundManager {
     }
 
     private void showBackgroundColorInternal(int colorResId) {
-        View videoView = mActivity.findViewById(R.id.video_surface);
+        if (isActivityInvalid()) {
+            return;
+        }
+        View videoView = mIsPlayerActivity ? mActivity.findViewById(R.id.video_surface) : null;
 
         if (videoView != null) {
             videoView.setVisibility(colorResId == -1 ? View.VISIBLE : View.INVISIBLE);

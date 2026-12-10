@@ -736,8 +736,8 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
         String nextThumb = !TextUtils.isEmpty(mNextVideo.bgImageUrl)
                 ? mNextVideo.bgImageUrl
                 : ClickbaitRemover.updateThumbnail(mNextVideo, thumbQuality);
-        if (!TextUtils.isEmpty(nextThumb)) {
-            Glide.with(mAppContext).load(nextThumb).preload();
+        if (Build.VERSION.SDK_INT > 21 && !TextUtils.isEmpty(nextThumb)) {
+            Glide.with(mAppContext).downloadOnly().load(nextThumb).preload();
         }
 
         if (!canStartVideoPreview(mNextVideo)) {

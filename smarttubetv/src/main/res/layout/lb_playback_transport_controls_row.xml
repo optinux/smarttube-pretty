@@ -15,7 +15,9 @@
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent" >
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false" >
         <LinearLayout
             android:id="@+id/controls_card"
             android:layout_width="match_parent"
@@ -50,6 +52,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:orientation="vertical"
             android:layout_marginBottom="@dimen/lb_playback_transport_thumbs_bottom_margin" >
             <com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.seekpreview.ThumbsBar
@@ -113,22 +117,25 @@
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:layout_alignParentStart="true"
+                android:layout_toStartOf="@+id/additional_info"
+                android:layout_alignWithParentIfMissing="true"
+                android:layout_marginEnd="12dp"
                 android:layout_centerVertical="true"
             />
 
-            <RelativeLayout android:id="@+id/additional_info"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layoutDirection="ltr"
-                            android:layout_gravity="bottom"
-                            android:layout_alignParentEnd="true"
-                            android:layout_centerVertical="true"
-                            android:focusable="false" >
+            <LinearLayout android:id="@+id/additional_info"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:orientation="vertical"
+                          android:gravity="end"
+                          android:layoutDirection="ltr"
+                          android:layout_alignParentEnd="true"
+                          android:layout_centerVertical="true"
+                          android:focusable="false" >
                 <TextView
                     android:id="@+id/quality_info"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_alignParentEnd="true"
                     android:textColor="?attr/m3OnSurfaceVariant"
                     android:textSize="13sp"
                     style="?attr/playbackControlsTimeStyle" />
@@ -136,12 +143,10 @@
                     android:id="@+id/date_time"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_alignParentEnd="true"
-                    android:layout_below="@+id/quality_info"
                     android:textColor="?attr/m3OnSurfaceVariant"
                     android:textSize="13sp"
                     style="?attr/playbackControlsTimeStyle" />
-            </RelativeLayout>
+            </LinearLayout>
         </RelativeLayout>
 
         <com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.SeekBar
@@ -167,38 +172,39 @@
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:layout_alignParentStart="true"
+                android:layout_toStartOf="@+id/time_info"
+                android:layout_alignWithParentIfMissing="true"
+                android:layout_marginEnd="12dp"
                 android:layout_centerVertical="true" >
             </FrameLayout>
 
-            <RelativeLayout android:id="@+id/time_info"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layoutDirection="ltr"
-                            android:layout_gravity="bottom"
-                            android:layout_alignParentEnd="true"
-                            android:layout_centerVertical="true"
-                            android:focusable="false" >
+            <LinearLayout android:id="@+id/time_info"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:orientation="vertical"
+                          android:gravity="end"
+                          android:layoutDirection="ltr"
+                          android:layout_alignParentEnd="true"
+                          android:layout_centerVertical="true"
+                          android:focusable="false" >
                 <TextView
                     android:id="@+id/ending_time"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_alignParentEnd="true"
                     android:textColor="?attr/m3OnSurfaceVariant"
                     android:textSize="13sp"
                     style="?attr/playbackControlsTimeStyle" />
 
-                <RelativeLayout android:id="@+id/current_time_wrapper"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layoutDirection="ltr"
-                                android:layout_alignParentEnd="true"
-                                android:layout_below="@+id/ending_time"
-                                android:focusable="false" >
+                <LinearLayout android:id="@+id/current_time_wrapper"
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:orientation="horizontal"
+                              android:layoutDirection="ltr"
+                              android:focusable="false" >
                     <TextView
                         android:id="@+id/current_time"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_toStartOf="@+id/separate_time"
                         android:layout_marginStart="@dimen/lb_playback_transport_time_margin"
                         android:textColor="?attr/m3OnSurface"
                         style="?attr/playbackControlsTimeStyle" />
@@ -208,7 +214,6 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/lb_playback_time_separator"
-                        android:layout_toStartOf="@+id/total_time"
                         android:layout_marginStart="@dimen/lb_playback_transport_time_margin"
                         android:textColor="?attr/m3OnSurfaceVariant"
                         style="?attr/playbackControlsTimeStyle" />
@@ -217,12 +222,11 @@
                         android:id="@+id/total_time"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
                         android:layout_marginStart="@dimen/lb_playback_transport_time_margin"
                         android:textColor="?attr/m3OnSurface"
                         style="?attr/playbackControlsTimeStyle" />
-                </RelativeLayout>
-            </RelativeLayout>
+                </LinearLayout>
+            </LinearLayout>
         </RelativeLayout>
 
 

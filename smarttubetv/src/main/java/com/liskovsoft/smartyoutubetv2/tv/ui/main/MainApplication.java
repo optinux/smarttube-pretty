@@ -39,7 +39,6 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.webbrowser.WebBrowserActivity;
 import org.conscrypt.Conscrypt;
 
 import java.lang.Thread.UncaughtExceptionHandler;
-import java.security.Provider;
 import java.security.Security;
 
 public class MainApplication extends MultiDexApplication implements Configuration.Provider { // fix: Didn't find class "com.google.firebase.provider.FirebaseInitProvider"
@@ -67,18 +66,9 @@ public class MainApplication extends MultiDexApplication implements Configuratio
         //    Security.insertProviderAt(Conscrypt.newProvider(), 1);
         //}
 
-        // Important: Initialize the native Conscrypt provider BEFORE reading any configs/SharedPreferences.
-        // Otherwise, early disk I/O shifts the ClassLoader on some Android TV devices, causing silent JNI linking errors.
-        Provider conscryptProvider = null;
-        try {
-            conscryptProvider = Conscrypt.newProvider();
-        } catch (Throwable e) {
-            // UnsatisfiedLinkError
-        }
-
-        if (conscryptProvider != null && NetworkData.instance(this).isConscryptEnabled()) {
+        if (NetworkData.instance(this).isConscryptEnabled()) {
             try {
-                Security.insertProviderAt(conscryptProvider, 1);
+                Security.insertProviderAt(Conscrypt.newProvider(), 1);
             } catch (Throwable e) {
                 // UnsatisfiedLinkError
             }

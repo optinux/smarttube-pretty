@@ -88,6 +88,14 @@ public class ChatPreferenceDialogFragment extends LeanbackPreferenceDialogFragme
         return view;
     }
 
+    @Override
+    public void onDestroyView() {
+        if (mChatReceiver != null) {
+            mChatReceiver.setCallback(null);
+        }
+        super.onDestroyView();
+    }
+
     public void enableTransparent(boolean enable) {
         mIsTransparent = enable;
     }

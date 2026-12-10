@@ -25,11 +25,4 @@ public class AddDeviceActivity extends LeanbackActivity {
             GuidedStepSupportFragment.addAsRoot(this, new AddDeviceFragment(), android.R.id.content);
         }
     }
-
-    @Override
-    public void finish() {
-        super.finish();
-
-        finishReally();
-    }
 }

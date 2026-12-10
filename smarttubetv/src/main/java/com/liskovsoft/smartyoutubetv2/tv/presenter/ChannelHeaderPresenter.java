@@ -4,9 +4,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Color;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.text.TextUtils;
@@ -96,6 +94,14 @@ public class ChannelHeaderPresenter extends RowPresenter {
         }
     }
 
+    private static class ChannelHeaderViewHolder extends RowPresenter.ViewHolder {
+        SpeechRecognizer speechRecognizer;
+
+        ChannelHeaderViewHolder(View view) {
+            super(view);
+        }
+    }
+
     @Override
     protected ViewHolder createRowViewHolder(ViewGroup parent) {
         Context context = parent.getContext();
@@ -108,7 +114,7 @@ public class ChannelHeaderPresenter extends RowPresenter {
 
         setSelectEffectEnabled(ViewUtil.ROW_SELECT_EFFECT_ENABLED);
 
-        return new ViewHolder(channelHeader);
+        return new ChannelHeaderViewHolder(channelHeader);
     }
 
     private void init(View header) {
@@ -133,8 +139,6 @@ public class ChannelHeaderPresenter extends RowPresenter {
         int onSurface = ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface);
         float pillRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
 
-        // Default recognizer. Used when there's no speech callbacks specified.
-        searchBar.setSpeechRecognizer(SpeechRecognizer.createSpeechRecognizer(context));
         searchBar.setOnFocusChangeListener((v, focused) -> {
             Log.d(TAG, "search bar focused");
         });
@@ -472,32 +476,10 @@ public class ChannelHeaderPresenter extends RowPresenter {
         } else {
             orb.setOrbColors(orbColors);
         }
+        orb.setFocusedZoom(M3Motion.FOCUS_SCALE_ICON);
+        orb.setFocusedStrokeWidthPx(focusStrokePx);
         orb.setFocusedStrokeColor(outlineColor);
-        applyOrbFocusRing(orb, orb.hasFocus(), outlineColor, focusStrokePx);
-
-        chainFocusListener(orb, (v, focused) -> applyOrbFocusRing(orb, focused, outlineColor, focusStrokePx));
         M3Motion.attachPressFeedback(orb, M3Motion.FOCUS_SCALE_ICON);
-    }
-
-    private static void applyOrbFocusRing(SearchOrbView orb, boolean focused, int outlineColor, int focusStrokePx) {
-        Drawable existing = orb.getForeground();
-        GradientDrawable ring;
-        if (existing instanceof GradientDrawable) {
-            ring = (GradientDrawable) existing;
-        } else {
-            if (!focused) {
-                return;
-            }
-            ring = new GradientDrawable();
-            ring.setShape(GradientDrawable.OVAL);
-            ring.setColor(Color.TRANSPARENT);
-            orb.setForeground(ring);
-        }
-        if (focused) {
-            ring.setStroke(focusStrokePx, outlineColor);
-        } else {
-            ring.setStroke(0, Color.TRANSPARENT);
-        }
     }
 
     /**
@@ -534,9 +516,15 @@ public class ChannelHeaderPresenter extends RowPresenter {
             String channelName = provider.getChannelTitle();
             searchBar.setTitle(channelName != null ? channelName : context.getString(R.string.content_type_channel));
         }
+        releaseSpeechRecognizer(vh, searchBar);
         switch (SearchData.instance(context).getSpeechRecognizerType()) {
             case SearchData.SPEECH_RECOGNIZER_SYSTEM:
-                // NOP
+                searchBar.setSpeechRecognitionCallback(null);
+                SpeechRecognizer recognizer = SpeechRecognizer.createSpeechRecognizer(context);
+                if (vh instanceof ChannelHeaderViewHolder) {
+                    ((ChannelHeaderViewHolder) vh).speechRecognizer = recognizer;
+                }
+                searchBar.setSpeechRecognizer(recognizer);
                 break;
             case SearchData.SPEECH_RECOGNIZER_INTENT:
                 searchBar.setSpeechRecognizer(null);
@@ -580,6 +568,34 @@ public class ChannelHeaderPresenter extends RowPresenter {
 
         if (null != mTitle) {
             setTitle(searchBar, mTitle);
+        }
+    }
+
+    @Override
+    protected void onUnbindRowViewHolder(ViewHolder vh) {
+        SearchBar searchBar = vh.view.findViewById(R.id.lb_search_bar);
+        releaseSpeechRecognizer(vh, searchBar);
+        if (searchBar != null) {
+            searchBar.setSpeechRecognitionCallback(null);
+            searchBar.setSearchBarListener(null);
+        }
+        super.onUnbindRowViewHolder(vh);
+    }
+
+    private void releaseSpeechRecognizer(ViewHolder vh, SearchBar searchBar) {
+        if (searchBar != null) {
+            searchBar.setSpeechRecognizer(null);
+        }
+        if (vh instanceof ChannelHeaderViewHolder) {
+            ChannelHeaderViewHolder headerVh = (ChannelHeaderViewHolder) vh;
+            if (headerVh.speechRecognizer != null) {
+                try {
+                    headerVh.speechRecognizer.destroy();
+                } catch (Exception e) {
+                    Log.w(TAG, "Error destroying SpeechRecognizer", e);
+                }
+                headerVh.speechRecognizer = null;
+            }
         }
     }
 

@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.View.OnLayoutChangeListener;
+import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.leanback.app.HeadersSupportFragment;
@@ -17,6 +18,10 @@ import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class ExtendedHeadersSupportFragment extends HeadersSupportFragment {
+    private static final float TOP_BAR_CLEARANCE_DP = 88f;
+    private static final float TV_HEADER_TOP_PADDING_DP = 8f;
+    private static final float CLASSIC_HEADER_TOP_PADDING_DP = 4f;
+
     public interface OnHeaderLongPressedListener {
         /**
          * Called when a header item has been long pressed.
@@ -28,6 +33,8 @@ public class ExtendedHeadersSupportFragment extends HeadersSupportFragment {
     }
 
     private OnHeaderLongPressedListener mOnHeaderLongPressedListener;
+    private int mHeaderTopMarginPx;
+    private boolean mTvRedesign;
 
     public ExtendedHeadersSupportFragment() {
         Helpers.setField(this, "mAdapterListener", mCustomAdapterListener);
@@ -40,22 +47,57 @@ public class ExtendedHeadersSupportFragment extends HeadersSupportFragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        if (!ViewUtil.isTvRedesignEnabled(view.getContext())) {
-            return;
+        mTvRedesign = ViewUtil.isTvRedesignEnabled(view.getContext());
+        float density = view.getResources().getDisplayMetrics().density;
+        mHeaderTopMarginPx = Math.round(TOP_BAR_CLEARANCE_DP * density);
+
+        if (view instanceof ViewGroup) {
+            // Clip browse_headers to its own bounds (y >= mHeaderTopMarginPx) so scrolled items
+            // never slide behind or over NavigateTitleView's top bar orbs while keeping horizontal
+            // focus scale unclipped inside browse_headers' own start/end padding.
+            ((ViewGroup) view).setClipChildren(true);
         }
+
         VerticalGridView listView = getVerticalGridView();
         if (listView != null) {
+            ViewGroup.LayoutParams lp = listView.getLayoutParams();
+            if (lp instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) lp;
+                if (mlp.topMargin != mHeaderTopMarginPx) {
+                    mlp.topMargin = mHeaderTopMarginPx;
+                    listView.setLayoutParams(mlp);
+                }
+            }
             listView.setClipChildren(false);
             listView.setClipToPadding(false);
-            int safeBottomPx = view.getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
-            if (listView.getPaddingBottom() < safeBottomPx) {
-                listView.setPaddingRelative(
-                        listView.getPaddingStart(),
-                        listView.getPaddingTop(),
-                        listView.getPaddingEnd(),
-                        safeBottomPx);
-            }
+
+            int topPadPx = Math.round((mTvRedesign ? TV_HEADER_TOP_PADDING_DP : CLASSIC_HEADER_TOP_PADDING_DP) * density);
+            int bottomPadPx = mTvRedesign
+                    ? Math.max(listView.getPaddingBottom(), view.getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical))
+                    : listView.getPaddingBottom();
+            listView.setPaddingRelative(
+                    listView.getPaddingStart(),
+                    Math.max(listView.getPaddingTop(), topPadPx),
+                    listView.getPaddingEnd(),
+                    bottomPadPx);
         }
+    }
+
+    @Override
+    public void setAlignment(int windowAlignOffsetTop) {
+        VerticalGridView listView = getVerticalGridView();
+        if (listView != null && mHeaderTopMarginPx > 0) {
+            int minLocalOffset = listView.getPaddingTop();
+            int adjustedOffset = mTvRedesign
+                    ? minLocalOffset
+                    : Math.max(minLocalOffset, windowAlignOffsetTop - mHeaderTopMarginPx);
+            super.setAlignment(adjustedOffset);
+            if (mTvRedesign) {
+                listView.setWindowAlignment(VerticalGridView.WINDOW_ALIGN_BOTH_EDGE);
+            }
+            return;
+        }
+        super.setAlignment(windowAlignOffsetTop);
     }
 
     private final ItemBridgeAdapter.AdapterListener mCustomAdapterListener =

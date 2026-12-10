@@ -19,9 +19,8 @@ import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.HeaderItem;
 import androidx.leanback.widget.ListRowPresenter;
 import androidx.leanback.widget.PageRow;
-import androidx.leanback.widget.Presenter;
-import androidx.leanback.widget.PresenterSelector;
 import androidx.leanback.widget.SearchOrbView;
+import androidx.leanback.widget.SinglePresenterSelector;
 import androidx.leanback.widget.TitleHelper;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.BrowseSection;
@@ -261,37 +260,7 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
         int orbIconColor = ViewUtil.getThemeColor(getContext(), R.attr.m3OrbIconColor, R.color.m3_on_surface);
         setSearchAffordanceColors(new SearchOrbView.Colors(orbBg, orbFocusedBg, orbIconColor));
 
-        setHeaderPresenterSelector(new PresenterSelector() {
-            private final Map<Integer, Presenter> mPresenterMap = new HashMap<>();
-
-            @Override
-            public Presenter getPresenter(Object o) {
-                Presenter presenter = mPresenterMap.get(o.hashCode());
-
-                if (presenter == null) {
-                    presenter = new IconHeaderItemPresenter(getHeaderResId(o), getIconUrl(o));
-                    mPresenterMap.put(o.hashCode(), presenter);
-                }
-
-                return presenter;
-            }
-
-            private int getHeaderResId(Object o) {
-                if (o instanceof PageRow) {
-                    return ((SectionHeaderItem) ((PageRow) o).getHeaderItem()).getResId();
-                }
-
-                return -1;
-            }
-
-            private String getIconUrl(Object o) {
-                if (o instanceof PageRow) {
-                    return ((SectionHeaderItem) ((PageRow) o).getHeaderItem()).getIconUrl();
-                }
-
-                return null;
-            }
-        });
+        setHeaderPresenterSelector(new SinglePresenterSelector(new IconHeaderItemPresenter()));
     }
 
     private int getSelectedHeaderId() {

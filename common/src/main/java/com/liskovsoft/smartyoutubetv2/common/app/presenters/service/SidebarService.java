@@ -10,6 +10,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListener;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
+import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -27,6 +28,8 @@ public class SidebarService implements ProfileChangeListener {
     private boolean mIsSettingsSectionEnabled;
     private int mBootSectionId;
     private final static int RESERVED_ID = 100;
+    private static final long PERSIST_DELAY_MS = 5_000;
+    private final Runnable mPersistStateInt = this::persistStateInt;
 
     private SidebarService(Context context) {
         mContext = context.getApplicationContext();
@@ -71,22 +74,21 @@ public class SidebarService implements ProfileChangeListener {
     }
 
     public void enableSection(int sectionId, boolean enabled) {
+        if (enableSectionInternal(sectionId, enabled)) {
+            persistState();
+        }
+    }
+
+    private boolean enableSectionInternal(int sectionId, boolean enabled) {
         if (enabled) {
             if (sectionId == MediaGroup.TYPE_SETTINGS) {
                 mIsSettingsSectionEnabled = true; // prevent Settings lock
             }
 
-            //Video item = new Video();
-            //item.sectionId = sectionId;
-            //
-            //if (mPinnedItems.contains(item)) { // don't reorder if item already exists
-            //    return;
-            //}
-
             Video section = Helpers.findFirst(mPinnedItems, item -> item != null && item.sectionId == sectionId);
 
             if (section != null) { // don't reorder if item already exists
-                return;
+                return false;
             }
 
             Video item = new Video();
@@ -99,11 +101,11 @@ public class SidebarService implements ProfileChangeListener {
             } else {
                 mPinnedItems.add(index, item);
             }
+            return true;
         } else {
-            Helpers.removeIf(mPinnedItems, item -> item == null || item.sectionId == sectionId);
+            List<Video> removed = Helpers.removeIf(mPinnedItems, item -> item == null || item.sectionId == sectionId);
+            return removed != null && !removed.isEmpty();
         }
-
-        persistState();
     }
 
     public Map<Integer, Integer> getDefaultSections() {
@@ -259,13 +261,14 @@ public class SidebarService implements ProfileChangeListener {
     private void initPinnedItems() {
         for (int sectionId : mDefaultSections.values()) {
             // Hidden sections
-            enableSection(sectionId, !Helpers.equalsAny(sectionId, new int[] {
+            enableSectionInternal(sectionId, !Helpers.equalsAny(sectionId, new int[] {
                     MediaGroup.TYPE_NOTIFICATIONS,
                     MediaGroup.TYPE_PLAYBACK_QUEUE,
                     MediaGroup.TYPE_TRENDING,
                     MediaGroup.TYPE_BLOCKED_CHANNELS
             }));
         }
+        persistState();
     }
 
     private void cleanupPinnedItems() {
@@ -288,6 +291,7 @@ public class SidebarService implements ProfileChangeListener {
     }
 
     private void restoreState() {
+        Utils.removeCallbacks(mPersistStateInt);
         String data = mPrefs.getSidebarData();
 
         String[] split = Helpers.splitData(data);
@@ -298,14 +302,22 @@ public class SidebarService implements ProfileChangeListener {
 
         transferOldPinnedItems();
 
+        boolean changed = false;
         if (mPinnedItems.isEmpty()) {
             initPinnedItems();
+            changed = true;
         }
 
         // Backward compatibility
-        enableSection(MediaGroup.TYPE_SETTINGS, true);
+        if (enableSectionInternal(MediaGroup.TYPE_SETTINGS, true)) {
+            changed = true;
+        }
 
         cleanupPinnedItems();
+
+        if (changed) {
+            persistState();
+        }
     }
 
     private void transferOldPinnedItems() {
@@ -320,7 +332,15 @@ public class SidebarService implements ProfileChangeListener {
         }
     }
 
+    public void persistNow() {
+        Utils.post(mPersistStateInt);
+    }
+
     public void persistState() {
+        Utils.postDelayed(mPersistStateInt, PERSIST_DELAY_MS);
+    }
+
+    private void persistStateInt() {
         mPrefs.setSidebarData(Helpers.mergeData(mPinnedItems, mBootSectionId, mIsSettingsSectionEnabled));
     }
 

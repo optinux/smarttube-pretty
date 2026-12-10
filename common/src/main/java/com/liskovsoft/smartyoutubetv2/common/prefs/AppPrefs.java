@@ -5,11 +5,18 @@ import android.content.Context;
 import android.text.TextUtils;
 
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account;
+import com.liskovsoft.sharedutils.helpers.FileHelpers;
 import com.liskovsoft.sharedutils.misc.WeakHashSet;
 import com.liskovsoft.sharedutils.prefs.SharedPreferencesBase;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.service.SidebarService;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager.AccountChangeListener;
+
+import java.io.File;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 public class AppPrefs extends SharedPreferencesBase implements AccountChangeListener {
     private static final String TAG = AppPrefs.class.getSimpleName();
@@ -27,6 +34,17 @@ public class AppPrefs extends SharedPreferencesBase implements AccountChangeList
     private static final String LAST_PROFILE_NAME = "last_profile_name";
     private String mBootResolution;
     private final WeakHashSet<ProfileChangeListener> mListeners = new WeakHashSet<>();
+    private final ExecutorService mWriteExecutor = Executors.newSingleThreadExecutor();
+    private final ConcurrentHashMap<String, PendingWrite> mPendingData = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Integer> mAsyncDataHashes = new ConcurrentHashMap<>();
+
+    private static final class PendingWrite {
+        final String data;
+
+        PendingWrite(String data) {
+            this.data = data;
+        }
+    }
 
     public interface ProfileChangeListener {
         void onProfileChanged();
@@ -81,45 +99,110 @@ public class AppPrefs extends SharedPreferencesBase implements AccountChangeList
 
     public String getStateUpdaterData() {
         // Always use multiple profiles for the history
-        return getData(getProfileKey(STATE_UPDATER_DATA, true));
+        return getDataAsync(getProfileKey(STATE_UPDATER_DATA, true));
     }
 
     public void setStateUpdaterData(String data) {
         // Always use multiple profiles for the history
-        setData(getProfileKey(STATE_UPDATER_DATA, true), data);
+        setDataAsync(getProfileKey(STATE_UPDATER_DATA, true), data);
     }
 
     public String getChannelGroupData() {
         // Always use multiple profiles
-        return getData(getProfileKey(CHANNEL_GROUP_DATA,  true));
+        return getDataAsync(getProfileKey(CHANNEL_GROUP_DATA,  true));
     }
 
     public void setChannelGroupData(String data) {
         // Always use multiple profiles
-        setData(getProfileKey(CHANNEL_GROUP_DATA,  true), data);
+        setDataAsync(getProfileKey(CHANNEL_GROUP_DATA,  true), data);
     }
 
     public String getSidebarData() {
         // Always use multiple profiles
-        return getData(getProfileKey(SIDEBAR_DATA,  true));
+        return getDataAsync(getProfileKey(SIDEBAR_DATA,  true));
     }
 
     public void setSidebarData(String data) {
         // Always use multiple profiles
-        setData(getProfileKey(SIDEBAR_DATA,  true), data);
+        setDataAsync(getProfileKey(SIDEBAR_DATA,  true), data);
     }
 
     public String getProfileData(String key) {
-        //String data = getData(getProfileKey(key, isMultiProfilesEnabled()));
-
-        // Fallback to non-profile settings
-        //return data != null ? data : getData(key);
-
-        return getData(getProfileKey(key, isMultiProfilesEnabled()));
+        return getDataAsync(getProfileKey(key, isMultiProfilesEnabled()));
     }
 
     public void setProfileData(String key, String data) {
-        setData(getProfileKey(key, isMultiProfilesEnabled()), data);
+        setDataAsync(getProfileKey(key, isMultiProfilesEnabled()), data);
+    }
+
+    private File getStorageFileLocal(String key) {
+        if (key == null || getContext() == null) {
+            return null;
+        }
+
+        return new File(FileHelpers.getFilesDir(getContext()), PREFS_DIR + "/" + key);
+    }
+
+    private String getDataAsync(String key) {
+        if (key == null) {
+            return null;
+        }
+
+        PendingWrite pending = mPendingData.get(key);
+        if (pending != null) {
+            return pending.data;
+        }
+
+        File source = getStorageFileLocal(key);
+        String data = FileHelpers.getFileContents(source);
+
+        // Migrate from SharedPreferences to plain files
+        if (data == null) {
+            data = getString(key, null);
+            if (data != null) {
+                putString(key, null);
+                setDataAsync(key, data);
+            }
+        }
+
+        return data;
+    }
+
+    private void setDataAsync(String key, String data) {
+        if (key == null) {
+            return;
+        }
+
+        int newHash = data != null ? data.hashCode() : -1;
+        Integer oldHash = mAsyncDataHashes.put(key, newHash);
+        if (oldHash != null && oldHash == newHash) {
+            return;
+        }
+
+        final PendingWrite pending = new PendingWrite(data);
+        mPendingData.put(key, pending);
+
+        mWriteExecutor.execute(() -> {
+            try {
+                if (mPendingData.get(key) != pending) {
+                    return; // Superseded by a newer write for the same key
+                }
+                File destination = getStorageFileLocal(key);
+                if (destination != null) {
+                    FileHelpers.stringToFile(data, destination);
+                }
+            } finally {
+                mPendingData.remove(key, pending);
+            }
+        });
+    }
+
+    public void flush() {
+        try {
+            mWriteExecutor.submit(() -> {}).get(2, TimeUnit.SECONDS);
+        } catch (Exception ignored) {
+            // Best-effort flush before backup or exit
+        }
     }
 
     //public String getData(String key) {

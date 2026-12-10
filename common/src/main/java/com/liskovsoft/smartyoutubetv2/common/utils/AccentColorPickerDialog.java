@@ -62,6 +62,7 @@ public final class AccentColorPickerDialog {
 
         LinearLayout previewCard = contentView.findViewById(R.id.accent_preview_card);
         View previewSwatch = contentView.findViewById(R.id.accent_preview_swatch);
+        TextView previewTitle = contentView.findViewById(R.id.accent_preview_title);
         TextView previewHex = contentView.findViewById(R.id.accent_preview_hex);
         TextView previewPill = contentView.findViewById(R.id.accent_preview_pill);
 
@@ -109,6 +110,9 @@ public final class AccentColorPickerDialog {
             pillBg.setColor(derived.primary);
             previewPill.setBackground(pillBg);
             previewPill.setTextColor(derived.onPrimary);
+            if (previewTitle != null) {
+                previewTitle.setTextColor(derived.onSecondaryContainer);
+            }
             previewHex.setTextColor(tvRedesign
                     ? derived.onSecondaryContainer
                     : ColorUtils.setAlphaComponent(derived.onSecondaryContainer, 210));

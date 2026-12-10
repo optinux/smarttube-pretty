@@ -78,6 +78,16 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
         }
         itemView.setPaddingRelative(mPadH, mPadV, mPadH, mPadV);
         ViewUtil.applyRoundedOutline(itemView, mCornerRadius);
+        itemView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                M3Motion.resetOnUnbind(v);
+            }
+        });
     }
 
     @Override
@@ -139,7 +149,7 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
         }
 
         boolean initiallyFocused = itemView.hasFocus();
-        M3Motion.cancelFocusAnimations(itemView);
+        M3Motion.resetOnUnbind(itemView);
         applyActionColors(
                 itemView,
                 initiallyFocused,
@@ -154,7 +164,9 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
                 mFocusedTitleColor,
                 mDefaultDescColor,
                 mFocusedDescColor);
-        M3Motion.animateFocusScale(itemView, initiallyFocused, M3Motion.FOCUS_SCALE_SUBTLE);
+        float restScale = initiallyFocused ? M3Motion.FOCUS_SCALE_SUBTLE : 1.0f;
+        itemView.setScaleX(restScale);
+        itemView.setScaleY(restScale);
 
         // Preserve Leanback's own OnFocusChangeListener created before onBindViewHolder
         View.OnFocusChangeListener existing = itemView.getOnFocusChangeListener();
@@ -187,6 +199,17 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
                     mFocusedDescColor);
             M3Motion.animateFocusScale(v, hasFocus, M3Motion.FOCUS_SCALE_SUBTLE);
         });
+    }
+
+    @Override
+    public void onDestroyView() {
+        VerticalGridView grid = getActionsGridView();
+        if (grid != null) {
+            for (int i = 0; i < grid.getChildCount(); i++) {
+                M3Motion.resetOnUnbind(grid.getChildAt(i));
+            }
+        }
+        super.onDestroyView();
     }
 
     private static void applyActionColors(

@@ -2,14 +2,19 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.marqueetextviewcompat;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
+import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.os.Build;
 import android.text.Layout;
 import android.text.TextUtils.TruncateAt;
 import android.util.AttributeSet;
+import android.util.TypedValue;
 import android.view.Choreographer;
 import android.view.Choreographer.FrameCallback;
+import android.view.Display;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -34,18 +39,20 @@ public class MarqueeTextViewCompat extends TextView {
     private static final float ORIGINAL_SPEED = 0.5f; // Don't change. The original marquee speed.
     private static final float DEFAULT_SPEED = ORIGINAL_SPEED * 2;
     private static final float BASE_FPS = 60f;
+    private static volatile int sCachedFps;
 
     private int mFps = 60;
 
     private boolean mIsTextFullyVisible = true;
 
     /*
-     * Create an internal TextView to ensure the actual text occupies the same space
-     * as displayed in TextView. Calculating text length using paint may not match
-     * the actual width when rendered in TextView, which can cause the text to be
-     * truncated by a few pixels and stop scrolling.
+     * Lazily instantiated internal TextView used only while marquee scrolling is active
+     * so static cards do not pay extra View, measurement, layout, or hardware layer costs.
      */
     private TextView mTextView;
+    private boolean mTextViewDirty = true;
+    private boolean mHasBackgroundColor;
+    private int mBackgroundColor;
 
     private final FrameCallback mFrameCallback = new FrameCallback() {
         @Override
@@ -78,6 +85,7 @@ public class MarqueeTextViewCompat extends TextView {
     private boolean mAttached;
     private boolean mLaidOut;
     private boolean mIsMarqueeEnabled;
+    private boolean mIsScrolling;
 
     public MarqueeTextViewCompat(Context context) {
         super(context);
@@ -116,28 +124,79 @@ public class MarqueeTextViewCompat extends TextView {
             mSpeed = dpToPx(DEFAULT_SPEED, getContext());
         }
 
-        mTextView = new TextView(getContext(), attrs);
-        mTextView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        super.setEllipsize(TruncateAt.END); // Important: disable marquee on the container view
+
+        ViewUtil.fixApi28BrokenGridNavigation(this);
+    }
+
+    private void ensureMarqueeTextView() {
+        if (mTextView != null) {
+            return;
+        }
+        mTextView = new TextView(getContext());
         mTextView.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
         mTextView.setMaxLines(1);
         mTextView.setMaxWidth(Integer.MAX_VALUE);
-        mTextView.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         mTextView.setEllipsize(TruncateAt.END);
+        mTextViewDirty = true;
+    }
 
-        super.setEllipsize(TruncateAt.END); // Important: disable marquee on the container view
+    private void syncMarqueeTextView() {
+        if (mTextView == null) {
+            return;
+        }
+        mTextView.setText(getText());
+        mTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, getTextSize());
+        mTextView.setTypeface(getTypeface());
+        ColorStateList colors = getTextColors();
+        if (colors != null) {
+            mTextView.setTextColor(colors);
+        } else {
+            mTextView.setTextColor(getCurrentTextColor());
+        }
+        mTextView.setPaintFlags(getPaintFlags());
+        if (Build.VERSION.SDK_INT >= 21) {
+            mTextView.setLetterSpacing(getLetterSpacing());
+            mTextView.setFontFeatureSettings(getFontFeatureSettings());
+        }
+        if (Build.VERSION.SDK_INT >= 28) {
+            mTextView.setFallbackLineSpacing(isFallbackLineSpacing());
+        }
+        mTextView.setIncludeFontPadding(getIncludeFontPadding());
+        mTextView.setGravity(getGravity());
+        mTextView.setLayoutDirection(getLayoutDirection());
+        mTextView.setTextDirection(getTextDirection());
+        mTextView.setTextAlignment(getTextAlignment());
+        mTextView.setPadding(getPaddingLeft(), getPaddingTop(), getPaddingRight(), getPaddingBottom());
+        if (getShadowRadius() > 0f) {
+            mTextView.setShadowLayer(getShadowRadius(), getShadowDx(), getShadowDy(), getShadowColor());
+        }
+        if (mHasBackgroundColor) {
+            mTextView.setBackgroundColor(mBackgroundColor);
+        }
+    }
 
-        ViewUtil.fixApi28BrokenGridNavigation(this);
+    private void layoutMarqueeTextView() {
+        if (mTextView == null) {
+            return;
+        }
+        int height = getHeight();
+        if (height <= 0) {
+            height = getMeasuredHeight();
+        }
+        int heightSpec = MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY);
+        mTextView.measure(MeasureSpec.UNSPECIFIED, heightSpec);
+        mTextView.layout(0, 0, mTextView.getMeasuredWidth(), height);
     }
 
     @Override
     public void setText(CharSequence text, BufferType type) {
         super.setText(text, type);
-        // When executing the parent constructor, if AttributeSet contains text,
-        // setText will be called first, and mTextView is not initialized yet
-        if (mTextView != null) {
+        mTextViewDirty = true;
+        if (mTextView != null && !isStaticMode()) {
             mTextView.setText(text);
             if (!isLayoutRequested()) {
                 requestLayout();
@@ -148,10 +207,9 @@ public class MarqueeTextViewCompat extends TextView {
     @Override
     public void setTextSize(int unit, float size) {
         super.setTextSize(unit, size);
-        // When executing the parent constructor, if AttributeSet contains textSize,
-        // setTextSize will be called first, and mTextView is not initialized yet
-        if (mTextView != null) {
-            mTextView.setTextSize(size);
+        mTextViewDirty = true;
+        if (mTextView != null && !isStaticMode()) {
+            mTextView.setTextSize(unit, size);
             if (!isLayoutRequested()) {
                 requestLayout();
             }
@@ -159,9 +217,18 @@ public class MarqueeTextViewCompat extends TextView {
     }
 
     @Override
+    public void setTypeface(@Nullable Typeface tf) {
+        super.setTypeface(tf);
+        mTextViewDirty = true;
+        if (mTextView != null && !isStaticMode()) {
+            mTextView.setTypeface(tf);
+        }
+    }
+
+    @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-        if (mTextView != null) {
+        if (mTextView != null && !isStaticMode()) {
             mTextView.measure(MeasureSpec.UNSPECIFIED, heightMeasureSpec);
         }
     }
@@ -169,20 +236,28 @@ public class MarqueeTextViewCompat extends TextView {
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        if (mTextView != null) {
-            mTextView.layout(left, top, left + mTextView.getMeasuredWidth(), bottom);
-
-            mLaidOut = true;
-
-            updateFps();
-            updateTextFullyVisible();
-            updateMarquee();
+        if (Build.VERSION.SDK_INT <= 19) {
+            return;
         }
+        mLaidOut = true;
+        updateTextFullyVisible();
+        if (changed) {
+            mTextViewDirty = true;
+        }
+        if (!isStaticMode()) {
+            ensureMarqueeTextView();
+            if (mTextViewDirty) {
+                syncMarqueeTextView();
+                mTextViewDirty = false;
+            }
+            layoutMarqueeTextView();
+        }
+        updateMarquee();
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (isStaticMode()) {
+        if (isStaticMode() || mTextView == null) {
             // When text width is smaller than view width, do not scroll
             super.onDraw(canvas);
         } else if (getLayoutDirection() == LAYOUT_DIRECTION_RTL) {
@@ -238,13 +313,37 @@ public class MarqueeTextViewCompat extends TextView {
     }
 
     private void updateFps() {
-        if (Build.VERSION.SDK_INT >= 30) {
-            mFps = (int) getContext().getDisplay().getRefreshRate();
-        } else {
-            WindowManager windowManager =
-                    (WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE);
-            mFps = (int) windowManager.getDefaultDisplay().getRefreshRate();
+        int cached = sCachedFps;
+        if (cached > 0) {
+            mFps = cached;
+            return;
         }
+        int fps = 60;
+        try {
+            float refreshRate = 0f;
+            if (Build.VERSION.SDK_INT >= 30) {
+                Display display = getDisplay();
+                if (display == null) {
+                    display = getContext().getDisplay();
+                }
+                if (display != null) {
+                    refreshRate = display.getRefreshRate();
+                }
+            } else {
+                WindowManager windowManager =
+                        (WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE);
+                if (windowManager != null && windowManager.getDefaultDisplay() != null) {
+                    refreshRate = windowManager.getDefaultDisplay().getRefreshRate();
+                }
+            }
+            if (refreshRate >= 15f) {
+                fps = Math.round(refreshRate);
+            }
+        } catch (Exception ignored) {
+            // Fallback to 60fps
+        }
+        sCachedFps = fps;
+        mFps = fps;
     }
 
     private void updateTextFullyVisible() {
@@ -271,11 +370,16 @@ public class MarqueeTextViewCompat extends TextView {
 
         mAttached = false;
         stopScroll();
+        if (mTextView != null && mTextView.getLayerType() != View.LAYER_TYPE_NONE) {
+            mTextView.setLayerType(View.LAYER_TYPE_NONE, null);
+        }
     }
     
     @Override
     public void setBackgroundColor(int color) {
         super.setBackgroundColor(color);
+        mHasBackgroundColor = true;
+        mBackgroundColor = color;
         if (mTextView != null) {
             mTextView.setBackgroundColor(color);
         }
@@ -290,8 +394,17 @@ public class MarqueeTextViewCompat extends TextView {
     }
 
     @Override
+    public void setTextColor(ColorStateList colors) {
+        super.setTextColor(colors);
+        if (mTextView != null && colors != null) {
+            mTextView.setTextColor(colors);
+        }
+    }
+
+    @Override
     public void setLayoutDirection(int layoutDirection) {
         super.setLayoutDirection(layoutDirection);
+        mTextViewDirty = true;
         if (mTextView != null) {
             mTextView.setLayoutDirection(layoutDirection);
         }
@@ -300,6 +413,7 @@ public class MarqueeTextViewCompat extends TextView {
     @Override
     public void setTextDirection(int textDirection) {
         super.setTextDirection(textDirection);
+        mTextViewDirty = true;
         if (mTextView != null) {
             mTextView.setTextDirection(textDirection);
         }
@@ -308,6 +422,7 @@ public class MarqueeTextViewCompat extends TextView {
     @Override
     public void setTextAlignment(int textAlignment) {
         super.setTextAlignment(textAlignment);
+        mTextViewDirty = true;
         if (mTextView != null) {
             mTextView.setTextAlignment(textAlignment);
         }
@@ -316,6 +431,7 @@ public class MarqueeTextViewCompat extends TextView {
     @Override
     public void setGravity(int gravity) {
         super.setGravity(gravity);
+        mTextViewDirty = true;
         if (mTextView != null) {
             mTextView.setGravity(gravity);
         }
@@ -325,6 +441,7 @@ public class MarqueeTextViewCompat extends TextView {
     @Override
     public void setFallbackLineSpacing(boolean enabled) {
         super.setFallbackLineSpacing(enabled);
+        mTextViewDirty = true;
         if (mTextView != null) {
             mTextView.setFallbackLineSpacing(enabled);
         }
@@ -333,6 +450,7 @@ public class MarqueeTextViewCompat extends TextView {
     @Override
     public void setIncludeFontPadding(boolean includepad) {
         super.setIncludeFontPadding(includepad);
+        mTextViewDirty = true;
         if (mTextView != null) {
             mTextView.setIncludeFontPadding(includepad);
         }
@@ -341,6 +459,7 @@ public class MarqueeTextViewCompat extends TextView {
     @Override
     public void setPadding(int left, int top, int right, int bottom) {
         super.setPadding(left, top, right, bottom);
+        mTextViewDirty = true;
         if (mTextView != null) {
             mTextView.setPadding(left, top, right, bottom);
         }
@@ -374,15 +493,15 @@ public class MarqueeTextViewCompat extends TextView {
     }
 
     private void stopScroll() {
-        if (mFrameCallback != null) {
+        if (mIsScrolling) {
+            mIsScrolling = false;
             Choreographer.getInstance().removeFrameCallback(mFrameCallback);
         }
     }
 
     private void startScroll() {
-        if (mFrameCallback != null) {
-            Choreographer.getInstance().postFrameCallback(mFrameCallback);
-        }
+        mIsScrolling = true;
+        Choreographer.getInstance().postFrameCallback(mFrameCallback);
     }
 
     private void restartScroll() {
@@ -408,10 +527,30 @@ public class MarqueeTextViewCompat extends TextView {
     }
 
     protected void updateMarquee() {
+        if (Build.VERSION.SDK_INT <= 19) {
+            return;
+        }
         if (isStaticMode()) {
+            boolean wasScrolling = mIsScrolling || mLeftX != 0f;
             mLeftX = 0f;
             stopScroll();
+            if (mTextView != null && mTextView.getLayerType() != View.LAYER_TYPE_NONE) {
+                mTextView.setLayerType(View.LAYER_TYPE_NONE, null);
+            }
+            if (wasScrolling) {
+                invalidate();
+            }
         } else {
+            ensureMarqueeTextView();
+            if (mTextViewDirty || mTextView.getMeasuredWidth() == 0) {
+                syncMarqueeTextView();
+                layoutMarqueeTextView();
+                mTextViewDirty = false;
+            }
+            if (mTextView.getLayerType() != View.LAYER_TYPE_HARDWARE) {
+                mTextView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            }
+            updateFps();
             restartScroll();
         }
     }
@@ -420,6 +559,15 @@ public class MarqueeTextViewCompat extends TextView {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         mAttached = true;
+        if (mLaidOut) {
+            updateMarquee();
+        }
+    }
+
+    @Override
+    protected void onFocusChanged(boolean focused, int direction, Rect previouslyFocusedRect) {
+        super.onFocusChanged(focused, direction, previouslyFocusedRect);
+        updateMarquee();
     }
 
     @Override

@@ -6,6 +6,8 @@ import android.graphics.PorterDuff;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -88,6 +90,10 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
     private TextView mRailTitle;
 
     private static final String STATE_SELECTED_RAIL_POS = "state_selected_rail_pos";
+    private static final long DETAIL_RENDER_DEBOUNCE_MS = 120L;
+    private final Handler mUiHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mDebouncedDetailRenderRunnable = () -> renderSelectedDetail(true);
+    private boolean mDetailRenderPending;
     private int mSelectedRailPosition = 0;
     private int mLastLayoutWidth = -1;
     private int mLastLayoutHeight = -1;
@@ -310,9 +316,10 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
                 mDetailPane.setLayoutParams(detLp);
 
                 int outerPad = Math.round(10 * density);
-                int innerPad = Math.round(4 * density);
+                int innerPadH = Math.round(8 * density);
+                int innerPadV = Math.round(4 * density);
                 mDetailPane.setPadding(outerPad, outerPad, outerPad, outerPad);
-                mDetailContainer.setPadding(innerPad, innerPad, innerPad, innerPad);
+                mDetailContainer.setPaddingRelative(innerPadH, innerPadV, innerPadH, innerPadV);
             }
         } else {
             int railWidthPx = Math.round((medium ? 216 : 260) * density);
@@ -347,9 +354,10 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
                 mDetailPane.setLayoutParams(detLp);
 
                 int outerPad = Math.round((medium ? 12 : 16) * density);
-                int innerPad = Math.round(4 * density);
+                int innerPadH = Math.round(8 * density);
+                int innerPadV = Math.round(4 * density);
                 mDetailPane.setPadding(outerPad, outerPad, outerPad, outerPad);
-                mDetailContainer.setPadding(innerPad, innerPad, innerPad, innerPad);
+                mDetailContainer.setPaddingRelative(innerPadH, innerPadV, innerPadH, innerPadV);
             }
         }
 
@@ -463,6 +471,8 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
 
     @Override
     public void onDestroyView() {
+        mDetailRenderPending = false;
+        mUiHandler.removeCallbacks(mDebouncedDetailRenderRunnable);
         if (mGlobalFocusListener != null && mRootLayout != null && mRootLayout.getViewTreeObserver().isAlive()) {
             mRootLayout.getViewTreeObserver().removeOnGlobalFocusChangeListener(mGlobalFocusListener);
             mGlobalFocusListener = null;
@@ -504,7 +514,7 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
     }
 
     private void setupRailList() {
-        mRailAdapter = new RailAdapter();
+        mRailAdapter = new RailAdapter(requireContext());
         mRailList.setLayoutManager(new LinearLayoutManager(requireContext(), RecyclerView.VERTICAL, false));
         mRailList.setItemAnimator(null);
         mRailList.setAdapter(mRailAdapter);
@@ -576,7 +586,9 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         boolean changed = mSelectedRailPosition != position;
         mSelectedRailPosition = position;
         if (changed) {
-            renderSelectedDetail(true);
+            mDetailRenderPending = true;
+            mUiHandler.removeCallbacks(mDebouncedDetailRenderRunnable);
+            mUiHandler.postDelayed(mDebouncedDetailRenderRunnable, DETAIL_RENDER_DEBOUNCE_MS);
         }
     }
 
@@ -584,13 +596,20 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         if (position < 0 || position >= mRailEntries.size()) {
             return;
         }
+        mSelectedRailPosition = position;
         RailEntry entry = mRailEntries.get(position);
         if (entry.type == RailEntry.TYPE_QUICK_CONTROLS) {
+            if (mDetailRenderPending) {
+                renderSelectedDetail(false);
+            }
             focusDetailPane();
         } else if (entry.type == RailEntry.TYPE_CATEGORY && entry.settingsItem != null) {
             if (isPasswordProtected()) {
                 promptPasswordAndUnlock(true);
             } else {
+                if (mDetailRenderPending) {
+                    renderSelectedDetail(false);
+                }
                 focusDetailPane();
             }
         }
@@ -599,6 +618,9 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
     private void focusDetailPane() {
         if (mDetailContainer == null) {
             return;
+        }
+        if (mDetailRenderPending) {
+            renderSelectedDetail(false);
         }
         View target = findFirstFocusable(mDetailContainer);
         if (target != null) {
@@ -683,6 +705,8 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
     }
 
     private void renderSelectedDetail(boolean animate) {
+        mDetailRenderPending = false;
+        mUiHandler.removeCallbacks(mDebouncedDetailRenderRunnable);
         if (!isAdded() || getContext() == null || mDetailContainer == null) {
             return;
         }
@@ -760,7 +784,7 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         schemeRow.setIcon(R.drawable.ic_m3_palette);
         schemeRow.setTitle(getString(R.string.settings_cycle_scheme));
         schemeRow.setSubtitle(getString(R.string.settings_main_ui));
-        schemeRow.setSegmentedPosition(true, false);
+        schemeRow.setSegmentedPosition(true, true);
         Runnable syncSchemeLabel = () -> {
             ColorScheme active = uiData.getColorScheme();
             schemeRow.bindValuePill(active != null ? getString(active.nameResId) : "");
@@ -829,15 +853,21 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         if (firstAccentChip != null) {
             attachReturnToRailOnLeft(firstAccentChip);
         }
+        int chipSideMarginPx = Math.round(3 * density);
+        int chipVertMarginPx = Math.round(4 * density);
+        accentChips.setPaddingRelative(0, chipVertMarginPx, 0, chipVertMarginPx);
         LinearLayout.LayoutParams chipBarLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        chipBarLp.setMarginStart(chipSideMarginPx);
+        chipBarLp.setMarginEnd(chipSideMarginPx);
+        chipBarLp.topMargin = chipVertMarginPx;
         chipBarLp.bottomMargin = Math.round(12 * density);
         mDetailContainer.addView(accentChips, chipBarLp);
 
         // 5. Card Previews segmented cycle (Off / Muted / Full)
         M3QuickToggleRow previewRow = new M3QuickToggleRow(ctx);
         previewRow.setTitle(getString(R.string.card_preview));
-        previewRow.setSegmentedPosition(false, false);
+        previewRow.setSegmentedPosition(true, false);
         Runnable syncPreviewLabel = () -> {
             int mode = uiData.getCardPreviewType();
             int res = mode == MainUIData.CARD_PREVIEW_FULL ? R.string.card_preview_full
@@ -1375,6 +1405,34 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
     // =========================================================================
 
     private final class RailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+        private final int mPrimaryColor;
+        private final int mRestingBg;
+        private final int mActiveBg;
+        private final int mFocusedBg;
+        private final int mOutline;
+        private final int mOnSurface;
+        private final int mOnSurfaceVariant;
+        private final int mOnSecondary;
+        private final int mOnPrimaryContainer;
+        private final float mOuterRadius;
+        private final float mInnerRadius;
+        private final int mFocusStrokePx;
+
+        RailAdapter(@NonNull Context ctx) {
+            mPrimaryColor = ViewUtil.getThemeColor(ctx, R.attr.m3Primary, R.color.m3_grey_primary);
+            mRestingBg = ViewUtil.getThemeColor(ctx, R.attr.m3SurfaceContainer, R.color.m3_grey_surface_container);
+            mActiveBg = ViewUtil.getThemeColor(ctx, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
+            mFocusedBg = ViewUtil.getThemeColor(ctx, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
+            mOutline = ViewUtil.getThemeColor(ctx, R.attr.m3Outline, R.color.m3_grey_outline);
+            mOnSurface = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
+            mOnSurfaceVariant = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
+            mOnSecondary = ViewUtil.getThemeColor(ctx, R.attr.m3OnSecondaryContainer, R.color.m3_grey_on_secondary_container);
+            mOnPrimaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnPrimaryContainer, R.color.m3_grey_on_primary_container);
+            mOuterRadius = ctx.getResources().getDimension(R.dimen.m3_card_corner_radius);
+            mInnerRadius = ctx.getResources().getDimension(R.dimen.m3_segment_inner_corner_radius);
+            mFocusStrokePx = ctx.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+        }
+
         @Override
         public int getItemViewType(int position) {
             return mRailEntries.get(position).type;
@@ -1395,12 +1453,11 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             RailEntry entry = mRailEntries.get(position);
-            Context ctx = holder.itemView.getContext();
 
             if (holder instanceof HeaderVH) {
                 TextView tv = (TextView) holder.itemView;
                 tv.setText(entry.headerTitle);
-                tv.setTextColor(ViewUtil.getThemeColor(ctx, R.attr.m3Primary, R.color.m3_grey_primary));
+                tv.setTextColor(mPrimaryColor);
                 return;
             }
 
@@ -1437,19 +1494,7 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
 
             void bind(RailEntry entry, int position) {
                 Context ctx = itemView.getContext();
-                int restingBg = ViewUtil.getThemeColor(ctx, R.attr.m3SurfaceContainer, R.color.m3_grey_surface_container);
-                int activeBg = ViewUtil.getThemeColor(ctx, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
-                int focusedBg = ViewUtil.getThemeColor(ctx, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
-                int outline = ViewUtil.getThemeColor(ctx, R.attr.m3Outline, R.color.m3_grey_outline);
-                int onSurface = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
-                int onSurfaceVariant = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
-                int onSecondary = ViewUtil.getThemeColor(ctx, R.attr.m3OnSecondaryContainer, R.color.m3_grey_on_secondary_container);
-                int onPrimaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnPrimaryContainer, R.color.m3_grey_on_primary_container);
-                float outerRadius = ctx.getResources().getDimension(R.dimen.m3_card_corner_radius);
-                float innerRadius = ctx.getResources().getDimension(R.dimen.m3_segment_inner_corner_radius);
-                int focusStrokePx = ctx.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
-
-                float[] radii = M3Motion.buildSegmentedRadii(outerRadius, innerRadius, entry.isFirstInGroup, entry.isLastInGroup);
+                float[] radii = M3Motion.buildSegmentedRadii(mOuterRadius, mInnerRadius, entry.isFirstInGroup, entry.isLastInGroup);
 
                 if (entry.type == RailEntry.TYPE_QUICK_CONTROLS) {
                     title.setText(R.string.settings_quick_controls);
@@ -1474,24 +1519,24 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
 
                 boolean isSelected = position == mSelectedRailPosition;
                 boolean hasFocus = itemView.hasFocus();
-                int baseFill = (entry.type == RailEntry.TYPE_QUICK_CONTROLS && !hasFocus && isSelected) ? activeBg : restingBg;
-                int baseTitle = (entry.type == RailEntry.TYPE_QUICK_CONTROLS && !hasFocus && isSelected) ? onPrimaryContainer : onSurface;
+                int baseFill = (entry.type == RailEntry.TYPE_QUICK_CONTROLS && !hasFocus && isSelected) ? mActiveBg : mRestingBg;
+                int baseTitle = (entry.type == RailEntry.TYPE_QUICK_CONTROLS && !hasFocus && isSelected) ? mOnPrimaryContainer : mOnSurface;
 
                 M3Motion.cancelFocusAnimations(itemView);
                 M3Motion.applyCardFocusTransition(
                         itemView,
                         hasFocus,
-                        hasFocus ? baseFill : focusedBg,
-                        hasFocus ? focusedBg : baseFill,
-                        hasFocus ? Color.TRANSPARENT : outline,
-                        hasFocus ? outline : Color.TRANSPARENT,
-                        hasFocus ? 0 : focusStrokePx,
-                        hasFocus ? focusStrokePx : 0,
-                        outerRadius,
+                        hasFocus ? baseFill : mFocusedBg,
+                        hasFocus ? mFocusedBg : baseFill,
+                        hasFocus ? Color.TRANSPARENT : mOutline,
+                        hasFocus ? mOutline : Color.TRANSPARENT,
+                        hasFocus ? 0 : mFocusStrokePx,
+                        hasFocus ? mFocusStrokePx : 0,
+                        mOuterRadius,
                         radii,
                         (fraction, currentFill) -> {
-                            int tColor = ColorUtils.blendARGB(baseTitle, onSecondary, hasFocus ? fraction : 1f - fraction);
-                            int sColor = ColorUtils.blendARGB(onSurfaceVariant, ColorUtils.setAlphaComponent(onSecondary, 200), hasFocus ? fraction : 1f - fraction);
+                            int tColor = ColorUtils.blendARGB(baseTitle, mOnSecondary, hasFocus ? fraction : 1f - fraction);
+                            int sColor = ColorUtils.blendARGB(mOnSurfaceVariant, ColorUtils.setAlphaComponent(mOnSecondary, 200), hasFocus ? fraction : 1f - fraction);
                             title.setTextColor(tColor);
                             subtitle.setTextColor(sColor);
                             M3Motion.setImageTint(icon, tColor);
@@ -1505,17 +1550,17 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
                     M3Motion.applyCardFocusTransition(
                             v,
                             focused,
-                            focused ? baseFill : focusedBg,
-                            focused ? focusedBg : baseFill,
-                            focused ? Color.TRANSPARENT : outline,
-                            focused ? outline : Color.TRANSPARENT,
-                            focused ? 0 : focusStrokePx,
-                            focused ? focusStrokePx : 0,
-                            outerRadius,
+                            focused ? baseFill : mFocusedBg,
+                            focused ? mFocusedBg : baseFill,
+                            focused ? Color.TRANSPARENT : mOutline,
+                            focused ? mOutline : Color.TRANSPARENT,
+                            focused ? 0 : mFocusStrokePx,
+                            focused ? mFocusStrokePx : 0,
+                            mOuterRadius,
                             radii,
                             (fraction, currentFill) -> {
-                                int tColor = ColorUtils.blendARGB(baseTitle, onSecondary, focused ? fraction : 1f - fraction);
-                                int sColor = ColorUtils.blendARGB(onSurfaceVariant, ColorUtils.setAlphaComponent(onSecondary, 200), focused ? fraction : 1f - fraction);
+                                int tColor = ColorUtils.blendARGB(baseTitle, mOnSecondary, focused ? fraction : 1f - fraction);
+                                int sColor = ColorUtils.blendARGB(mOnSurfaceVariant, ColorUtils.setAlphaComponent(mOnSecondary, 200), focused ? fraction : 1f - fraction);
                                 title.setTextColor(tColor);
                                 subtitle.setTextColor(sColor);
                                 M3Motion.setImageTint(icon, tColor);

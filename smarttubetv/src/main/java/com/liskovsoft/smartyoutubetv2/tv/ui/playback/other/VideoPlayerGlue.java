@@ -18,7 +18,8 @@ import androidx.leanback.widget.PlaybackControlsRow;
 import androidx.leanback.widget.PlaybackControlsRow.MultiAction;
 import androidx.leanback.widget.PlaybackRowPresenter;
 import com.bumptech.glide.Glide;
-import com.bumptech.glide.request.target.SimpleTarget;
+import com.bumptech.glide.request.target.CustomTarget;
+import com.bumptech.glide.request.target.Target;
 import com.bumptech.glide.request.transition.Transition;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
@@ -88,6 +89,7 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
     private final PlayerTweaksData mPlayerTweaksData;
     private final GeneralData mGeneralData;
     private int mPreviousAction = KeyEvent.ACTION_UP;
+    private CustomTarget<Drawable> mChannelIconTarget;
 
     public VideoPlayerGlue(
             Context context,
@@ -317,7 +319,19 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         setActionIndex(mActions.get(buttonId), buttonState);
     }
 
+    private void clearChannelIconTarget() {
+        if (mChannelIconTarget != null) {
+            Context appContext = getContext() != null ? getContext().getApplicationContext() : null;
+            if (appContext != null) {
+                Glide.with(appContext).clear(mChannelIconTarget);
+            }
+            mChannelIconTarget = null;
+        }
+    }
+
     public void setChannelIcon(String iconUrl) {
+        clearChannelIconTarget();
+
         ChannelAction channelAction = (ChannelAction) mActions.get(R.id.action_channel);
 
         if (channelAction == null) {
@@ -331,18 +345,36 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         }
 
         Drawable originIcon = channelAction.getIcon();
-        Glide.with(getContext())
+        int width = originIcon != null && originIcon.getIntrinsicWidth() > 0
+                ? originIcon.getIntrinsicWidth() : Target.SIZE_ORIGINAL;
+        int height = originIcon != null && originIcon.getIntrinsicHeight() > 0
+                ? originIcon.getIntrinsicHeight() : Target.SIZE_ORIGINAL;
+        Context appContext = getContext().getApplicationContext();
+        CustomTarget<Drawable> target = new CustomTarget<Drawable>(width, height) {
+            @Override
+            public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
+                if (mChannelIconTarget != this || getControlsRow() == null) {
+                    return;
+                }
+                mChannelIconTarget = null;
+                channelAction.setIcon(resource);
+                channelAction.setPadding(3);
+                invalidateUi(channelAction);
+            }
+
+            @Override
+            public void onLoadCleared(@Nullable Drawable placeholder) {
+                if (mChannelIconTarget == this) {
+                    mChannelIconTarget = null;
+                }
+            }
+        };
+        mChannelIconTarget = target;
+        Glide.with(appContext)
                 .load(iconUrl)
                 .apply(ViewUtil.glideOptions())
                 .circleCrop() // resize image
-                .into(new SimpleTarget<Drawable>(originIcon.getIntrinsicWidth(), originIcon.getIntrinsicHeight()) {
-                    @Override
-                    public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
-                        channelAction.setIcon(resource);
-                        channelAction.setPadding(3);
-                        invalidateUi(channelAction);
-                    }
-                });
+                .into(target);
     }
 
     public void setNextTitle(CharSequence title) {
@@ -570,6 +602,12 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         super.onAttachedToHost(host);
 
         Log.d(TAG, "On attached to host");
+    }
+
+    @Override
+    protected void onDetachedFromHost() {
+        clearChannelIconTarget();
+        super.onDetachedFromHost();
     }
 
     @Override

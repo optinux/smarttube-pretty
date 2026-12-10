@@ -5,7 +5,9 @@ import android.os.Build.VERSION;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
+import androidx.work.Constraints;
 import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.NetworkType;
 import androidx.work.PeriodicWorkRequest;
 import com.liskovsoft.leanbackassistant.utils.SafeWorkManager;
 import androidx.work.Worker;
@@ -46,14 +48,20 @@ public class UpdateChannelsWorker extends Worker {
 
             SafeWorkManager workManager = SafeWorkManager.getInstance(context);
 
+            Constraints constraints = new Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build();
+
             // https://stackoverflow.com/questions/50943056/avoiding-duplicating-periodicworkrequest-from-workmanager
             // Called after 15 minutes
             workManager.enqueueUniquePeriodicWork(
                     WORK_NAME,
                     //ExistingPeriodicWorkPolicy.UPDATE, // fix duplicates (when old worker is running)
-                    //ExistingPeriodicWorkPolicy.KEEP, // only enqueue if no work with this name exists
-                    ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, // called immediately!
-                    new PeriodicWorkRequest.Builder(UpdateChannelsWorker.class, REPEAT_INTERVAL_MINUTES, TimeUnit.MINUTES).addTag(WORK_NAME).build()
+                    ExistingPeriodicWorkPolicy.KEEP, // only enqueue if no work with this name exists
+                    new PeriodicWorkRequest.Builder(UpdateChannelsWorker.class, REPEAT_INTERVAL_MINUTES, TimeUnit.MINUTES)
+                            .setConstraints(constraints)
+                            .addTag(WORK_NAME)
+                            .build()
             );
         }
     }

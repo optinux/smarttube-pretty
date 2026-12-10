@@ -102,26 +102,35 @@ public final class SeekBar extends View {
     private int mLastHeight = -1;
     private int mLastKnobx = Integer.MIN_VALUE;
     private float mLastVerticalPadding = Float.NaN;
+    private float mLastTrackLeft = Float.NaN;
+    private float mLastTrackRight = Float.NaN;
     private float mLastFocusFraction = Float.NaN;
     private float mLastProgressRight = Float.NaN;
     private float mLastSecondRight = Float.NaN;
+    private float mClipPathLeft = Float.NaN;
+    private float mClipPathTop = Float.NaN;
+    private float mClipPathRight = Float.NaN;
+    private float mClipPathBottom = Float.NaN;
+    private float mClipPathRadius = Float.NaN;
 
     private int mActiveRadius;
     private int mBarHeight;
     private int mActiveBarHeight;
+    private final float mDensity;
+    private final float mHaloExpandMaxPx;
     private final float mShadowOffsetPx;
     private final float mShadowRadiusExtraPx;
     private final float mStopIndicatorRadiusPx;
     private final float mHandleWidthPx;
     private final float mHandleHeightPx;
     private final float mHandleGapPx;
-    private final float mRestingDotRadiusPx;
-    private final float mTrackHorizontalInsetPx;
+    private float mRestingDotRadiusPx;
+    private float mTrackHorizontalInsetPx;
     private final boolean mTvRedesignEnabled;
     private final int mFocusStrokePx;
     private final int mOutlineColor;
     private final int mUnfocusedKnobColor;
-    private final int mFocusedKnobColor;
+    private int mFocusedKnobColor;
     private int mHaloBaseColor;
     private float mFocusFraction;
     private ValueAnimator mFocusAnimator;
@@ -166,30 +175,47 @@ public final class SeekBar extends View {
         mFocusOutlinePaint.setStyle(Paint.Style.STROKE);
         mFocusOutlinePaint.setStrokeWidth(mFocusStrokePx);
         mFocusOutlinePaint.setColor(Color.TRANSPARENT);
-        float density = context.getResources().getDisplayMetrics().density;
+        mDensity = context.getResources().getDisplayMetrics().density;
+        mHaloExpandMaxPx = (mTvRedesignEnabled ? 3.5f : 3f) * mDensity;
         mScaledTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
-        mShadowOffsetPx = 0.75f * density;
-        mShadowRadiusExtraPx = 1.25f * density;
-        mStopIndicatorRadiusPx = 2f * density; // 4dp M3 Expressive end stop indicator
-        mHandleWidthPx = 4.5f * density;
-        mHandleHeightPx = 22f * density;
-        mHandleGapPx = 3.5f * density;
+        mShadowOffsetPx = 0.75f * mDensity;
+        mShadowRadiusExtraPx = 1.25f * mDensity;
+        mStopIndicatorRadiusPx = 2f * mDensity; // 4dp M3 Expressive end stop indicator
+        mHandleWidthPx = 4.5f * mDensity;
+        mHandleHeightPx = 22f * mDensity;
+        mHandleGapPx = 3.5f * mDensity;
         int dimenBarHeight = context.getResources().getDimensionPixelSize(
                 R.dimen.lb_playback_transport_progressbar_bar_height);
         int dimenActiveBarHeight = context.getResources().getDimensionPixelSize(
                 R.dimen.lb_playback_transport_progressbar_active_bar_height);
         mBarHeight = mTvRedesignEnabled
-                ? Math.max(dimenBarHeight, Math.round(6f * density))
+                ? Math.max(dimenBarHeight, Math.round(6f * mDensity))
                 : dimenBarHeight;
         mActiveBarHeight = mTvRedesignEnabled
-                ? Math.max(dimenActiveBarHeight, Math.round(10f * density))
+                ? Math.max(dimenActiveBarHeight, Math.round(10f * mDensity))
                 : dimenActiveBarHeight;
         mActiveRadius = context.getResources().getDimensionPixelSize(
                 R.dimen.lb_playback_transport_progressbar_active_radius);
-        mTrackHorizontalInsetPx = mTvRedesignEnabled
-                ? Math.max(mBarHeight / 2f, mFocusStrokePx + 4f * density)
-                : mBarHeight / 2f;
-        mRestingDotRadiusPx = mBarHeight / 2f + 1.5f * density;
+        mRestingDotRadiusPx = mBarHeight / 2f + 1.5f * mDensity;
+        mTrackHorizontalInsetPx = computeTrackHorizontalInsetPx();
+    }
+
+    private float computeTrackHorizontalInsetPx() {
+        float haloPadMax = (mHandleWidthPx / 2f + mHaloExpandMaxPx) + mShadowRadiusExtraPx;
+        float baseInset = Math.max(Math.max(mBarHeight / 2f, mRestingDotRadiusPx), haloPadMax);
+        if (mTvRedesignEnabled) {
+            float tvMinInset = Math.max(12f * mDensity, mFocusStrokePx + haloPadMax + 2f * mDensity);
+            return Math.max(Math.max(baseInset, mActiveRadius + mHaloExpandMaxPx), tvMinInset);
+        }
+        return Math.max(baseInset, mActiveRadius);
+    }
+
+    private float getTrackLeft() {
+        return getPaddingLeft() + mTrackHorizontalInsetPx;
+    }
+
+    private float getTrackRight(int width) {
+        return Math.max(getTrackLeft(), width - getPaddingRight() - mTrackHorizontalInsetPx);
     }
 
     /**
@@ -197,7 +223,11 @@ public final class SeekBar extends View {
      */
     public void setActiveRadius(int radius) {
         mActiveRadius = radius;
+        mTrackHorizontalInsetPx = computeTrackHorizontalInsetPx();
         calculate();
+        if (mSegments != null) {
+            calculateSegments(mSegments);
+        }
     }
 
     /**
@@ -205,7 +235,12 @@ public final class SeekBar extends View {
      */
     public void setBarHeight(int barHeight) {
         mBarHeight = barHeight;
+        mRestingDotRadiusPx = mBarHeight / 2f + 1.5f * mDensity;
+        mTrackHorizontalInsetPx = computeTrackHorizontalInsetPx();
         calculate();
+        if (mSegments != null) {
+            calculateSegments(mSegments);
+        }
     }
 
     /**
@@ -285,8 +320,19 @@ public final class SeekBar extends View {
         final float gapRight = mKnobx + halfW + gapSize;
 
         final int trackSave = canvas.save();
-        mTrackClipPath.reset();
-        mTrackClipPath.addRoundRect(mBackgroundRect, barRadius, barRadius, Path.Direction.CW);
+        if (mClipPathLeft != mBackgroundRect.left
+                || mClipPathTop != mBackgroundRect.top
+                || mClipPathRight != mBackgroundRect.right
+                || mClipPathBottom != mBackgroundRect.bottom
+                || mClipPathRadius != barRadius) {
+            mTrackClipPath.reset();
+            mTrackClipPath.addRoundRect(mBackgroundRect, barRadius, barRadius, Path.Direction.CW);
+            mClipPathLeft = mBackgroundRect.left;
+            mClipPathTop = mBackgroundRect.top;
+            mClipPathRight = mBackgroundRect.right;
+            mClipPathBottom = mBackgroundRect.bottom;
+            mClipPathRadius = barRadius;
+        }
         canvas.clipPath(mTrackClipPath);
         if (gapSize > 0.5f) {
             // Draw track layers, carving a transparent cutout gap around the focused vertical pill handle
@@ -329,7 +375,7 @@ public final class SeekBar extends View {
                 canvas.drawRoundRect(mFocusOutlineRect, outlineRadius, outlineRadius, mFocusOutlinePaint);
             }
 
-            float haloExpand = (mTvRedesignEnabled ? 3.5f : 3f) * clampedFraction;
+            float haloExpand = mHaloExpandMaxPx * clampedFraction;
             float haloPad = (halfW + haloExpand) + mShadowRadiusExtraPx;
             float haloHalfH = Math.min(centerY - mFocusStrokePx, halfH + haloExpand);
             mHaloRect.set(mKnobx - haloPad, centerY - haloHalfH, mKnobx + haloPad, centerY + haloHalfH);
@@ -366,7 +412,11 @@ public final class SeekBar extends View {
         if (mProgressRect.right > mProgressRect.left) {
             canvas.drawRoundRect(mProgressRect, barRadius, barRadius, mProgressPaint);
         }
-        for (SeekBarRectangle rectangle : mSeekBarRectangles) {
+        for (int i = 0, size = mSeekBarRectangles.size(); i < size; i++) {
+            SeekBarRectangle rectangle = mSeekBarRectangles.get(i);
+            if (rectangle.rect.right <= sliceLeft || rectangle.rect.left >= sliceRight) {
+                continue;
+            }
             canvas.drawRect(rectangle.rect, rectangle.paint);
         }
         canvas.restoreToCount(sliceSave);
@@ -434,6 +484,10 @@ public final class SeekBar extends View {
         mProgressPaint.setColor(color);
         mStopIndicatorPaint.setColor(color);
         mHaloBaseColor = color;
+        if (mTvRedesignEnabled) {
+            mFocusedKnobColor = color;
+        }
+        invalidate();
     }
 
     /**
@@ -458,24 +512,25 @@ public final class SeekBar extends View {
         final int height = getHeight();
         final float verticalPadding = (height - barHeight) / 2f;
 
-        final float radius = Math.max(mTrackHorizontalInsetPx,
-                (mBarHeight / 2f) + (mActiveRadius - mBarHeight / 2f) * clampedFraction);
-        final float progressWidth = Math.max(0f, width - radius * 2f);
-        final float progressPixels = mMax > 0 ? mProgress / (float) mMax * progressWidth : 0f;
-        final int newKnobx = Math.round(radius + progressPixels);
-        final float bgRight = width - mTrackHorizontalInsetPx;
+        final float trackLeft = getTrackLeft();
+        final float trackRight = getTrackRight(width);
+        final float trackWidth = Math.max(0f, trackRight - trackLeft);
+        final float progressPixels = mMax > 0 ? mProgress / (float) mMax * trackWidth : 0f;
+        final int newKnobx = Math.round(trackLeft + progressPixels);
         final float progressRight = mProgress > 0
-                ? (mProgress >= mMax && mMax > 0 ? bgRight : Math.max(mTrackHorizontalInsetPx, newKnobx))
-                : mTrackHorizontalInsetPx;
-        final float secondProgressPixels = mMax > 0 ? mSecondProgress / (float) mMax * progressWidth : 0f;
+                ? (mProgress >= mMax && mMax > 0 ? trackRight : Math.max(trackLeft, newKnobx))
+                : trackLeft;
+        final float secondProgressPixels = mMax > 0 ? mSecondProgress / (float) mMax * trackWidth : 0f;
         final float secondRight = mSecondProgress > 0
-                ? Math.min(bgRight, radius + secondProgressPixels)
+                ? Math.min(trackRight, trackLeft + secondProgressPixels)
                 : progressRight;
         final float resolvedSecondRight = Math.max(progressRight, secondRight);
 
         final boolean boundsChanged = width != mLastWidth
                 || height != mLastHeight
-                || verticalPadding != mLastVerticalPadding;
+                || verticalPadding != mLastVerticalPadding
+                || trackLeft != mLastTrackLeft
+                || trackRight != mLastTrackRight;
         final boolean progressChanged = newKnobx != mLastKnobx
                 || progressRight != mLastProgressRight
                 || resolvedSecondRight != mLastSecondRight
@@ -487,15 +542,17 @@ public final class SeekBar extends View {
 
         mKnobx = newKnobx;
         if (boundsChanged) {
-            mBackgroundRect.set(mTrackHorizontalInsetPx, verticalPadding, bgRight, height - verticalPadding);
+            mBackgroundRect.set(trackLeft, verticalPadding, trackRight, height - verticalPadding);
             for (SeekBarRectangle seekBarRectangle : mSeekBarRectangles) {
                 seekBarRectangle.rect.set(seekBarRectangle.rect.left, verticalPadding, seekBarRectangle.rect.right, height - verticalPadding);
             }
             mLastWidth = width;
             mLastHeight = height;
             mLastVerticalPadding = verticalPadding;
+            mLastTrackLeft = trackLeft;
+            mLastTrackRight = trackRight;
         }
-        mProgressRect.set(mTrackHorizontalInsetPx, verticalPadding, progressRight, height - verticalPadding);
+        mProgressRect.set(trackLeft, verticalPadding, progressRight, height - verticalPadding);
         mSecondProgressRect.set(progressRight, verticalPadding, resolvedSecondRight, height - verticalPadding);
 
         mLastKnobx = newKnobx;
@@ -547,11 +604,9 @@ public final class SeekBar extends View {
         final int height = getHeight();
         final float verticalPadding = (height - barHeight) / 2f;
 
-        //final int radius = isFocused() ? mActiveRadius : mBarHeight / 2;
-        //final int progressWidth = width - radius * 2;
-
-        final float trackLeft = mTvRedesignEnabled ? mTrackHorizontalInsetPx : 0f;
-        final float trackWidth = mTvRedesignEnabled ? Math.max(0f, width - mTrackHorizontalInsetPx * 2f) : width;
+        final float trackLeft = getTrackLeft();
+        final float trackRight = getTrackRight(width);
+        final float trackWidth = Math.max(0f, trackRight - trackLeft);
 
         for (SeekBarSegment segment : segments) {
             if (segment.endProgress < 0 || segment.startProgress < 0 || segment.startProgress >= 1) {
@@ -568,9 +623,7 @@ public final class SeekBar extends View {
             // Bookmark segment (1px width) fix
             float bookmarkWidth = mBarHeight / 2f;
             if (rightPixels - leftPixels < bookmarkWidth) {
-                rightPixels = mTvRedesignEnabled
-                        ? Math.min(trackLeft + trackWidth, leftPixels + bookmarkWidth)
-                        : rightPixels + bookmarkWidth;
+                rightPixels = Math.min(trackRight, leftPixels + bookmarkWidth);
             }
 
             SeekBarRectangle rect = new SeekBarRectangle();
@@ -662,11 +715,9 @@ public final class SeekBar extends View {
         final int x = Math.round(event.getX());
         final int y = Math.round(event.getY());
         final int width = getWidth();
-        final float trackLeft = mTvRedesignEnabled ? Math.max(mPaddingLeft, mTrackHorizontalInsetPx) : mPaddingLeft;
-        final float trackRight = mTvRedesignEnabled
-                ? Math.max(trackLeft + 1f, width - Math.max(mPaddingRight, mTrackHorizontalInsetPx))
-                : width - mPaddingRight;
-        final float availableWidth = mTvRedesignEnabled ? (trackRight - trackLeft) : width;
+        final float trackLeft = getTrackLeft();
+        final float trackRight = getTrackRight(width);
+        final float availableWidth = Math.max(1f, trackRight - trackLeft);
 
         final float scale;
         float progress = 0.0f;

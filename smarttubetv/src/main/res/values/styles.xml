@@ -127,6 +127,7 @@
         <item name="android:paddingStart">20dp</item>
         <item name="android:paddingEnd">16dp</item>
         <item name="android:clipToPadding">false</item>
+        <item name="android:clipChildren">false</item>
     </style>
 
     <!-- ============================================================ -->
@@ -631,6 +632,9 @@
     </style>
 
     <style name="App.Theme.DarkGrey.OLED.Player" parent="App.Theme.DarkGrey.Player">
+        <item name="playbackProgressPrimaryColor">@color/m3_oled_grey_primary</item>
+        <item name="playbackControlsIconHighlightColor">@color/m3_oled_grey_primary</item>
+        <item name="android:colorAccent" tools:targetApi="21">@color/m3_oled_grey_primary</item>
         <item name="shelfBackground">@color/m3_oled_surface</item>
         <item name="cardDefaultBackground">@color/m3_oled_grey_surface_container</item>
         <item name="cardSelectedBackground">@color/m3_oled_grey_secondary_container</item>

@@ -7,6 +7,7 @@ import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 
@@ -179,6 +180,8 @@ public class WebProxyDialog {
         if (com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData.instance(mContext).isTvRedesignEnabled()) {
             TextView typeLabel = contentView.findViewById(R.id.proxy_type_label);
             TextView statusMsg = contentView.findViewById(R.id.proxy_config_message);
+            RadioButton httpRadio = contentView.findViewById(R.id.proxy_type_http);
+            RadioButton socksRadio = contentView.findViewById(R.id.proxy_type_socks);
             ThemePaletteHelper.M3Palette palette = ThemePaletteHelper.getActivePalette(mContext);
             int textColor = palette != null && palette.overrideSurfaces
                     ? palette.onSurface
@@ -193,6 +196,12 @@ public class WebProxyDialog {
             }
             typeLabel.setTextColor(textColor);
             typeLabel.setTextSize(14f);
+            if (httpRadio != null) {
+                httpRadio.setTextColor(textColor);
+            }
+            if (socksRadio != null) {
+                socksRadio.setTextColor(textColor);
+            }
             statusMsg.setTextColor(hintColor);
             statusMsg.setTextSize(14f);
         }

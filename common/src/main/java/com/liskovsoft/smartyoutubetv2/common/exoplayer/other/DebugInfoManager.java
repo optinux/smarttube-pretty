@@ -14,6 +14,7 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.util.Pair;
+import androidx.core.view.MarginLayoutParamsCompat;
 import com.google.android.exoplayer2.C;
 import com.google.android.exoplayer2.ExoPlaybackException;
 import com.google.android.exoplayer2.Format;
@@ -62,6 +63,8 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
     private static final int REFRESH_INTERVAL_MS = 1000;
     private static final String NOT_AVAILABLE = "none";
     private final float mTextSize;
+    private final int mLabelColumnWidthPx;
+    private final int mColumnGapPx;
 
     private final SimpleExoPlayer mPlayer;
     private final ViewGroup mDebugViewGroup;
@@ -69,8 +72,7 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
     private final Context mContext;
 
     private boolean mStarted;
-    private LinearLayout column1;
-    private LinearLayout column2;
+    private LinearLayout mRowsContainer;
     private UhdHelper mUhdHelper;
     private final List<Pair<String, String>> mVideoInfo = new ArrayList<>();
     private final List<Pair<String, String>> mDisplayModeId = new ArrayList<>();
@@ -88,6 +90,8 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
         mPlayer = player;
         mPlayerInitializer = playerInitializer;
         mTextSize = mContext.getResources().getDimension(R.dimen.debug_text_size);
+        mLabelColumnWidthPx = Math.round(mTextSize * 14f);
+        mColumnGapPx = Math.round(6f * mContext.getResources().getDisplayMetrics().density);
         mAppVersion = String.format("%s version", mContext.getString(R.string.app_name));
         inflate();
     }
@@ -96,8 +100,7 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
         mDebugViewGroup.removeAllViews();
         LayoutInflater inflater = LayoutInflater.from(mContext);
         inflater.inflate(R.layout.debug_view, mDebugViewGroup, true);
-        column1 = mDebugViewGroup.findViewById(R.id.debug_view_column1);
-        column2 = mDebugViewGroup.findViewById(R.id.debug_view_column2);
+        mRowsContainer = mDebugViewGroup.findViewById(R.id.debug_view_rows);
     }
 
     public void show(boolean show) {
@@ -197,8 +200,9 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
 
     @SuppressLint("SetTextI18n")
     private void updateAndPost() {
-        column1.removeAllViews();
-        column2.removeAllViews();
+        if (mRowsContainer != null) {
+            mRowsContainer.removeAllViews();
+        }
 
         updateRareChangedValues();
 
@@ -436,27 +440,37 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
     }
 
     private void appendRow(String name, boolean val) {
-        appendNameColumn(createTextView(name));
-        appendValueColumn(createTextView(val));
+        appendRowViews(createTextView(name), createTextView(val));
     }
 
     private void appendRow(String name, CharSequence val) {
-        appendNameColumn(createTextView(name));
-        appendValueColumn(createTextView(val));
+        appendRowViews(createTextView(name), createTextView(val));
     }
 
     private void appendRow(String name, int val) {
-        appendNameColumn(createTextView(name));
-        appendValueColumn(createTextView(val));
+        appendRowViews(createTextView(name), createTextView(val));
     }
 
-    private void appendNameColumn(TextView content) {
-        content.setGravity(Gravity.END);
-        column1.addView(content);
-    }
+    private void appendRowViews(TextView nameView, TextView valueView) {
+        if (mRowsContainer == null) {
+            return;
+        }
+        LinearLayout row = new LinearLayout(mContext);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-    private void appendValueColumn(TextView content) {
-        column2.addView(content);
+        nameView.setGravity(Gravity.END);
+        LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(
+                mLabelColumnWidthPx, ViewGroup.LayoutParams.WRAP_CONTENT);
+        MarginLayoutParamsCompat.setMarginEnd(nameLp, mColumnGapPx);
+        row.addView(nameView, nameLp);
+
+        LinearLayout.LayoutParams valueLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        row.addView(valueView, valueLp);
+
+        mRowsContainer.addView(row);
     }
 
     private TextView createTextView(CharSequence name) {

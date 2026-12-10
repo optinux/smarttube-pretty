@@ -242,6 +242,9 @@ public final class Video {
      */
     @Override
     public boolean equals(@Nullable Object obj) {
+        if (this == obj) {
+            return true;
+        }
         if (obj instanceof Video) {
             Video video = (Video) obj;
 
@@ -257,8 +260,27 @@ public final class Video {
     @Override
     public int hashCode() {
         // NOTE: With full hash code won't jump to last known position
-        int hashCode = Helpers.hashCodeAny(videoId, playlistId, reloadPageKey, playlistParams, channelId, sectionId, channelGroupId, mediaItem);
-        return hashCode != -1 ? hashCode : super.hashCode();
+        int itemHash = firstValidHash();
+        if (itemHash != -1) {
+            int hash = -31 + itemHash;
+            if (hash != -1) {
+                return Math.abs(hash);
+            }
+        }
+        return super.hashCode();
+    }
+
+    private int firstValidHash() {
+        int h;
+        if (videoId != null && (h = videoId.hashCode()) != -1) return h;
+        if (playlistId != null && (h = playlistId.hashCode()) != -1) return h;
+        if (reloadPageKey != null && (h = reloadPageKey.hashCode()) != -1) return h;
+        if (playlistParams != null && (h = playlistParams.hashCode()) != -1) return h;
+        if (channelId != null && (h = channelId.hashCode()) != -1) return h;
+        if (sectionId != -1) return sectionId;
+        if (channelGroupId != null && (h = channelGroupId.hashCode()) != -1) return h;
+        if (mediaItem != null && (h = mediaItem.hashCode()) != -1) return h;
+        return -1;
     }
 
     public static void printDebugInfo(Context context, Video item) {
@@ -554,8 +576,21 @@ public final class Video {
 
     public boolean isMix() {
         // NOTE: don't check for 'mediaItem != null'. some objects are lightweight
-        return !isLive && !isLiveEnd && Helpers.hasWords(badge) &&
-                (durationMs <= 0 || isSynced) && (hasPlaylist() || hasChannel() || hasNestedItems());
+        return !isLive && !isLiveEnd && (durationMs <= 0 || isSynced) &&
+                (hasPlaylist() || hasChannel() || hasNestedItems()) && hasWords(badge);
+    }
+
+    private static boolean hasWords(String s) {
+        if (s == null) {
+            return false;
+        }
+        for (int i = 0, len = s.length(); i < len; i++) {
+            char c = s.charAt(i);
+            if (Character.isLetter(c) || c == '_') {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -180,7 +180,7 @@ public class VideoGroupObjectAdapter extends ObjectAdapter {
             while (true) { // remove all occurrences of the same element (if present)
                 int index = mVideoItems.indexOf(video);
                 if (index != -1) {
-                    mVideoItems.remove(video);
+                    mVideoItems.remove(index);
                     notifyItemRangeRemoved(index, 1);
                     removeFromGroup(video);
                 } else {

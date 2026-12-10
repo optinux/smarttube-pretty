@@ -55,6 +55,7 @@ public class PlayerUIController extends BasePlayerController {
     private final MediaItemService mMediaItemService;
     private SuggestionsController mSuggestionsController;
     private List<PlaylistInfo> mPlaylistInfos;
+    private Disposable mPlaylistsInfoAction;
     private FormatItem mAudioFormat = FormatItem.AUDIO_HQ_MP4A;
     private boolean mEngineReady;
     private boolean mDebugViewEnabled;
@@ -110,6 +111,8 @@ public class PlayerUIController extends BasePlayerController {
         enableUiAutoHideTimeout();
 
         if (item != null && !item.equals(getVideo())) {
+            RxHelper.disposeActions(mPlaylistsInfoAction);
+            mPlaylistInfos = null;
             mIsMetadataLoaded = false; // metadata isn't loaded yet at this point
             resetButtonStates();
         }
@@ -360,6 +363,7 @@ public class PlayerUIController extends BasePlayerController {
         Log.d(TAG, "Engine released. Disabling all callbacks...");
         mEngineReady = false;
 
+        RxHelper.disposeActions(mPlaylistsInfoAction);
         disposeTimeouts();
     }
 
@@ -847,16 +851,22 @@ public class PlayerUIController extends BasePlayerController {
     }
 
     private void setPlaylistAddButtonStateCached() {
-        if (getVideo() == null) {
+        Video video = getVideo();
+        if (video == null || video.videoId == null) {
             return;
         }
 
-        String videoId = getVideo().videoId;
+        RxHelper.disposeActions(mPlaylistsInfoAction);
+
+        String videoId = video.videoId;
         mPlaylistInfos = null;
-        Disposable playlistsInfoAction =
+        mPlaylistsInfoAction =
                 YouTubeServiceManager.instance().getMediaItemService().getPlaylistsInfoObserve(videoId)
                         .subscribe(
                                 videoPlaylistInfos -> {
+                                    if (getVideo() == null || !videoId.equals(getVideo().videoId)) {
+                                        return;
+                                    }
                                     mPlaylistInfos = videoPlaylistInfos;
                                     setPlaylistAddButtonState();
                                 },

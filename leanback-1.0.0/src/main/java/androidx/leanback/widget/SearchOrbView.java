@@ -54,7 +54,7 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
     private ImageView mIcon;
     private Drawable mIconDrawable;
     private Colors mColors;
-    private final float mFocusedZoom;
+    private float mFocusedZoom;
     private final int mPulseDurationMs;
     private final int mScaleDurationMs;
     private final float mUnfocusedZ;
@@ -64,7 +64,7 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
     private boolean mAttachedToWindow;
     private int mCurrentOrbColor;
     private final int mUnfocusedStrokePx;
-    private final int mFocusedStrokePx;
+    private int mFocusedStrokePx;
     private int mFocusedStrokeColor;
     private final Interpolator mSpatialInterpolator;
     private final Interpolator mEffectsInterpolator;
@@ -242,6 +242,18 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
         return mFocusedZoom;
     }
 
+    public void setFocusedZoom(float focusedZoom) {
+        mFocusedZoom = focusedZoom;
+        if (hasFocus()) {
+            animateOnFocus(true);
+        }
+    }
+
+    public void setFocusedStrokeWidthPx(int strokeWidthPx) {
+        mFocusedStrokePx = Math.max(0, strokeWidthPx);
+        updateOrbStroke(hasFocus() ? 1f : 0f);
+    }
+
     @Override
     public void onClick(View view) {
         if (null != mListener) {
@@ -413,7 +425,7 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
 
     private void updateOrbStroke(float fraction) {
         if (mSearchOrbView != null && mSearchOrbView.getBackground() instanceof GradientDrawable && mColors != null) {
-            GradientDrawable bg = (GradientDrawable) mSearchOrbView.getBackground();
+            GradientDrawable bg = (GradientDrawable) mSearchOrbView.getBackground().mutate();
             float clamped = Math.max(0f, Math.min(1f, fraction));
             int alpha = Math.round(230f * clamped);
             if (alpha <= 0) {
@@ -447,8 +459,8 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
 
     void setOrbViewColor(int color) {
         mCurrentOrbColor = color;
-        if (mSearchOrbView.getBackground() instanceof GradientDrawable) {
-            ((GradientDrawable) mSearchOrbView.getBackground()).setColor(color);
+        if (mSearchOrbView != null && mSearchOrbView.getBackground() instanceof GradientDrawable) {
+            ((GradientDrawable) mSearchOrbView.getBackground().mutate()).setColor(color);
         }
     }
 

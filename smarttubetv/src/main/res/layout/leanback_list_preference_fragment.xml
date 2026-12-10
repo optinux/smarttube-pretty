@@ -64,19 +64,26 @@
             android:background="?attr/m3OutlineVariant" />
     </FrameLayout>
 
-    <TextView
-        android:id="@android:id/message"
+    <ScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:fontFamily="sans-serif"
-        android:textSize="15sp"
-        android:textColor="?attr/m3OnSurface"
-        android:lineSpacingMultiplier="1.25"
-        android:paddingTop="20dp"
-        android:paddingBottom="20dp"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
-        android:visibility="gone" />
+        android:focusable="false"
+        android:scrollbars="vertical">
+
+        <TextView
+            android:id="@android:id/message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif"
+            android:textSize="15sp"
+            android:textColor="?attr/m3OnSurface"
+            android:lineSpacingMultiplier="1.25"
+            android:paddingTop="20dp"
+            android:paddingBottom="20dp"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:visibility="gone" />
+    </ScrollView>
 
     <androidx.leanback.widget.VerticalGridView
         android:id="@android:id/list"

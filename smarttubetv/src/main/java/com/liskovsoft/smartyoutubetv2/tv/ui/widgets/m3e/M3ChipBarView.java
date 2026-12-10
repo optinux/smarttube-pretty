@@ -75,6 +75,7 @@ public class M3ChipBarView extends HorizontalScrollView {
     private int mOutlineVariant;
     private float mPillRadiusPx;
     private float mSelectedRadiusPx;
+    private int mChipMinHeightPx;
     private int mFocusStrokePx;
     private int mHairlineStrokePx;
 
@@ -227,6 +228,7 @@ public class M3ChipBarView extends HorizontalScrollView {
         int padH = Math.round(14 * density);
         int padV = Math.round(8 * density);
         int dotSize = Math.round(12 * density);
+        mChipMinHeightPx = Math.round((mTvRedesign ? 44 : 36) * density);
 
         for (int i = 0; i < mItems.size(); i++) {
             final int index = i;
@@ -238,7 +240,7 @@ public class M3ChipBarView extends HorizontalScrollView {
             chip.setFocusable(true);
             chip.setFocusableInTouchMode(true);
             chip.setClickable(true);
-            chip.setMinimumHeight(Math.round((mTvRedesign ? 44 : 36) * density));
+            chip.setMinimumHeight(mChipMinHeightPx);
             chip.setPaddingRelative(padH, padV, padH, padV);
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -372,7 +374,12 @@ public class M3ChipBarView extends HorizontalScrollView {
         int toStroke = focused ? focusedStroke : restingStroke;
         int toStrokePx = focused ? mFocusStrokePx : (selected ? 0 : mHairlineStrokePx);
         int toText = focused ? focusedText : restingText;
-        float radius = selected ? mSelectedRadiusPx : mPillRadiusPx;
+        float effectivePillRadius = Math.min(
+                mPillRadiusPx,
+                (chip.getHeight() > 0 ? chip.getHeight() : mChipMinHeightPx) / 2f);
+        float restingRadius = chip.getHeight() > 0 ? effectivePillRadius : mPillRadiusPx;
+        boolean canMorph = animate && selectionChanged && chip.getBackground() instanceof GradientDrawable;
+        float radius = selected ? mSelectedRadiusPx : (canMorph ? effectivePillRadius : restingRadius);
 
         TextView label = chip.findViewWithTag("label");
         if (label != null) {
@@ -382,8 +389,8 @@ public class M3ChipBarView extends HorizontalScrollView {
             }
         }
 
-        if (animate && selectionChanged && chip.getBackground() instanceof GradientDrawable) {
-            float prevRadius = selected ? mPillRadiusPx : mSelectedRadiusPx;
+        if (canMorph) {
+            float prevRadius = selected ? effectivePillRadius : mSelectedRadiusPx;
             M3Motion.animateCornerMorph(chip, (GradientDrawable) chip.getBackground(), prevRadius, radius);
         }
 
@@ -396,7 +403,7 @@ public class M3ChipBarView extends HorizontalScrollView {
                 toStroke,
                 fromStrokePx,
                 toStrokePx,
-                animate && selectionChanged && chip.getBackground() instanceof GradientDrawable ? -1f : radius,
+                canMorph ? -1f : radius,
                 (fraction, currentFill) -> {
                     if (label != null) {
                         label.setTextColor(ColorUtils.blendARGB(fromText, toText, fraction));

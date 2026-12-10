@@ -13,6 +13,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.ConcurrentModificationException;
+import java.util.HashSet;
 import java.util.List;
 
 public class VideoGroup {
@@ -35,6 +36,7 @@ public class VideoGroup {
     private int mId;
     private String mTitle;
     private List<Video> mVideos;
+    private HashSet<Video> mVideoSet;
     private MediaGroup mMediaGroup;
     private BrowseSection mSection;
     private int mPosition = -1;
@@ -83,6 +85,7 @@ public class VideoGroup {
             videoGroup.mTitle = topItem.getGroup().getTitle();
         }
         videoGroup.mVideos = items;
+        videoGroup.mVideoSet = items != null ? new HashSet<>(items) : null;
         videoGroup.mPosition = groupPosition;
         videoGroup.mSection = section;
 
@@ -101,6 +104,7 @@ public class VideoGroup {
         videoGroup.mSection = section;
         videoGroup.mPosition = groupPosition;
         videoGroup.mVideos = new ArrayList<>();
+        videoGroup.mVideoSet = new HashSet<>();
         videoGroup.mMediaGroup = mediaGroup;
         videoGroup.mTitle = mediaGroup != null && mediaGroup.getTitle() != null ?
                 mediaGroup.getTitle() : section != null ? section.getTitle() : null;
@@ -174,6 +178,7 @@ public class VideoGroup {
         VideoGroup videoGroup = new VideoGroup();
         videoGroup.mTitle = title;
         videoGroup.mVideos = new ArrayList<>();
+        videoGroup.mVideoSet = new HashSet<>();
 
         for (ChapterItem chapter : chapters) {
             Video video = Video.from(chapter);
@@ -344,6 +349,7 @@ public class VideoGroup {
         }
 
         mVideos = mVideos.subList(index, mVideos.size());
+        mVideoSet = new HashSet<>(mVideos);
     }
 
     /**
@@ -357,6 +363,10 @@ public class VideoGroup {
         for (Video video : mVideos) {
             video.playlistId = null;
             video.remotePlaylistId = null;
+        }
+
+        if (mVideoSet != null) {
+            mVideoSet = new HashSet<>(mVideos);
         }
     }
 
@@ -383,6 +393,9 @@ public class VideoGroup {
         }
 
         mVideos.clear();
+        if (mVideoSet != null) {
+            mVideoSet.clear();
+        }
     }
 
     public boolean contains(Video video) {
@@ -390,7 +403,7 @@ public class VideoGroup {
             return false;
         }
 
-        return mVideos.contains(video);
+        return mVideoSet != null ? mVideoSet.contains(video) : mVideos.contains(video);
     }
 
     public int getSize() {
@@ -424,7 +437,9 @@ public class VideoGroup {
 
         try {
             // ConcurrentModificationException fix?
-            mVideos.remove(video);
+            if (mVideos.remove(video) && mVideoSet != null && !mVideos.contains(video)) {
+                mVideoSet.remove(video);
+            }
         } catch (UnsupportedOperationException | ConcurrentModificationException e) { // read only collection
             e.printStackTrace();
         }
@@ -445,7 +460,7 @@ public class VideoGroup {
         // Dirty hack for avoiding group duplication.
         // Duplicated items suddenly appeared in Home, Subscriptions and History.
         // See: VideoGroupObjectAdapter.mVideoItems
-        if (mVideos != null && mVideos.contains(video)) {
+        if (mVideoSet != null ? mVideoSet.contains(video) : (mVideos != null && mVideos.contains(video))) {
             return;
         }
 
@@ -461,6 +476,9 @@ public class VideoGroup {
         if (mVideos == null) {
             mVideos = new ArrayList<>();
         }
+        if (mVideoSet == null) {
+            mVideoSet = new HashSet<>(mVideos);
+        }
 
         // Group position in multi-grid fragments
         video.groupPosition = mPosition;
@@ -474,6 +492,7 @@ public class VideoGroup {
         }
 
         mVideos.add(idx, video);
+        mVideoSet.add(video);
     }
 
     private boolean isChannelBlocked(Video video) {

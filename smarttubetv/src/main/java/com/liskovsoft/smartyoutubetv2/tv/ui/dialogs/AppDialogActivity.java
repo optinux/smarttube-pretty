@@ -19,6 +19,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.common.misc.MotherActivity;
 import com.liskovsoft.smartyoutubetv2.tv.ui.playback.PlaybackActivity;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class AppDialogActivity extends MotherActivity {
     private static final String TAG = AppDialogActivity.class.getSimpleName();
@@ -42,6 +43,7 @@ public class AppDialogActivity extends MotherActivity {
         if (settingsThemeResId > 0) {
             setTheme(settingsThemeResId);
         }
+        ViewUtil.applyTvRedesignThemeOverlay(this, false);
     }
 
     private void setupActivity() {

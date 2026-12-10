@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.dialogs;
 
 import android.app.Fragment;
+import android.app.FragmentManager;
 import android.app.FragmentTransaction;
 import android.content.Context;
 import android.content.res.ColorStateList;
@@ -54,6 +55,8 @@ import java.util.List;
 @SuppressWarnings("deprecation")
 public class AppDialogFragment extends LeanbackSettingsFragment implements AppDialogView {
     private static final String TAG = AppDialogFragment.class.getSimpleName();
+    private static final Typeface TYPEFACE_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface TYPEFACE_REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
     private AppDialogPresenter mPresenter;
     private AppPreferenceManager mManager;
     private boolean mIsTransparent;
@@ -64,6 +67,14 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
     private static final String PREFERENCE_FRAGMENT_TAG =
             "androidx.leanback.preference.LeanbackSettingsFragment.PREFERENCE_FRAGMENT";
 
+    private final FragmentManager.OnBackStackChangedListener mBackStackChangedListener = () -> {
+        Fragment top = getChildFragmentManager() != null
+                ? getChildFragmentManager().findFragmentByTag(PREFERENCE_FRAGMENT_TAG) : null;
+        if (!(top instanceof CommentsPreferenceDialogFragment)) {
+            restoreDefaultDialogGravity(getActivity(), getView(), mIsTransparent);
+        }
+    };
+
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -71,6 +82,22 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
         mPresenter = AppDialogPresenter.instance(getActivity());
         mPresenter.setView(this);
         mManager = new AppPreferenceManager(getActivity());
+    }
+
+    @Override
+    public void onViewCreated(View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        if (getChildFragmentManager() != null) {
+            getChildFragmentManager().addOnBackStackChangedListener(mBackStackChangedListener);
+        }
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (getChildFragmentManager() != null) {
+            getChildFragmentManager().removeOnBackStackChangedListener(mBackStackChangedListener);
+        }
+        super.onDestroyView();
     }
 
     @Override
@@ -421,7 +448,7 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
             int padTop = Math.round(12 * density);
             int padBottom = Math.round(16 * density);
             gridView.setPaddingRelative(padH, padTop, padH, padBottom);
-            gridView.setClipToPadding(true);
+            gridView.setClipToPadding(false);
             gridView.setClipChildren(false);
             gridView.setVerticalSpacing(Math.round(6 * density));
 
@@ -444,6 +471,9 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
 
                     boolean initiallyFocused = child.hasFocus();
                     M3Motion.cancelFocusAnimations(child);
+                    float restScale = initiallyFocused ? M3Motion.FOCUS_SCALE_SUBTLE : 1.0f;
+                    child.setScaleX(restScale);
+                    child.setScaleY(restScale);
                     M3Motion.applyCardFocusTransition(
                             child,
                             initiallyFocused,
@@ -554,8 +584,8 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
             int padTop = Math.round(10 * density);
             int padBottom = Math.round(16 * density);
             gridView.setPaddingRelative(padH, padTop, padH, padBottom);
-            gridView.setClipToPadding(true);
-            gridView.setClipChildren(true);
+            gridView.setClipToPadding(false);
+            gridView.setClipChildren(false);
             gridView.setVerticalSpacing(Math.round(3 * density));
 
             float outerItemRadius = context.getResources().getDimension(R.dimen.m3_card_small_corner_radius);
@@ -579,6 +609,9 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
 
                     boolean initiallyFocused = child.hasFocus();
                     M3Motion.cancelFocusAnimations(child);
+                    float restScale = initiallyFocused ? M3Motion.FOCUS_SCALE_SUBTLE : 1.0f;
+                    child.setScaleX(restScale);
+                    child.setScaleY(restScale);
                     M3Motion.applyCardFocusTransition(
                             child,
                             initiallyFocused,
@@ -649,17 +682,34 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
         }
     }
 
+    private static void restoreDefaultDialogGravity(Context context, @Nullable View parentRootView, boolean isTransparent) {
+        if (parentRootView == null || VERSION.SDK_INT <= 19) {
+            return;
+        }
+        View mainContainer = parentRootView.findViewById(R.id.settings_preference_fragment_container);
+        if (mainContainer instanceof FrameLayout && mainContainer.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mainContainer.getLayoutParams();
+            if (lp.gravity != Gravity.END) {
+                lp.gravity = Gravity.END;
+                mainContainer.setLayoutParams(lp);
+            }
+            if (!isTransparent && context != null && ViewUtil.isTvRedesignEnabled(context)) {
+                applySideSheetSafeMargins(context, mainContainer);
+            }
+        }
+    }
+
     private static void styleSideSheetRowTypography(View row, int titleColor, int summaryColor) {
         TextView titleView = row.findViewById(android.R.id.title);
         if (titleView != null) {
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            titleView.setTypeface(TYPEFACE_MEDIUM);
             titleView.setTextColor(titleColor);
         }
         TextView summaryView = row.findViewById(android.R.id.summary);
         if (summaryView != null) {
             summaryView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            summaryView.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+            summaryView.setTypeface(TYPEFACE_REGULAR);
             summaryView.setTextColor(summaryColor);
         }
     }
@@ -701,6 +751,7 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
 
             if (view != null) {
                 View parentView = getParentFragment() != null ? getParentFragment().getView() : null;
+                restoreDefaultDialogGravity(getActivity(), parentView, mIsTransparent);
                 if (mIsTransparent) {
                     // Enable transparent shadow outline on parent (R.id.settings_preference_fragment_container)
                     ViewUtil.enableTransparentDialog(getActivity(), parentView);
