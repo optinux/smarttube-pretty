@@ -59,8 +59,8 @@ def signingStoreFile = signingStoreFilePath != null ? rootProject.file(signingSt
 def hasSigningConfig = signingStoreFile != null && signingStoreFile.exists() &&
         signingStorePassword != null && signingKeyAlias != null && signingKeyPassword != null
 
-def baseVersionCode = 2477
-def baseVersionName = "32.87"
+def baseVersionCode = 2483
+def baseVersionName = "32.93"
 
 def deriveVersionCode = {
     def explicit = project.findProperty("VERSION_CODE")?.toString() ?: System.getenv("VERSION_CODE")

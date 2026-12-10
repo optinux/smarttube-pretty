@@ -108,6 +108,7 @@ public class SplashPresenter extends BasePresenter<SplashView> {
             mRunPerInstance = true;
             Utils.postDelayed(mRunBackgroundTasks, APP_INIT_DELAY_MS);
             initIntentChain();
+            YouTubeServiceManager.instance().warmUpCacheIfNeeded();
         }
     }
 
