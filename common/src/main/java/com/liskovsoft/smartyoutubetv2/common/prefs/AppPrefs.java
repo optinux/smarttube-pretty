@@ -168,7 +168,7 @@ public class AppPrefs extends SharedPreferencesBase implements AccountChangeList
         return data;
     }
 
-    private void setDataAsync(String key, String data) {
+    private synchronized void setDataAsync(String key, String data) {
         if (key == null) {
             return;
         }
