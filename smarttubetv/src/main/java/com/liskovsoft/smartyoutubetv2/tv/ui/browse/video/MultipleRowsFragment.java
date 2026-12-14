@@ -116,7 +116,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
                 @Override
                 public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
                     if (mHeroSpotlightPresenter != null && mHeroSpotlightRow != null) {
-                        mHeroSpotlightPresenter.onScrollDragging(newState == RecyclerView.SCROLL_STATE_DRAGGING);
+                        mHeroSpotlightPresenter.onScrollStateChanged(newState);
                     }
                 }
             });

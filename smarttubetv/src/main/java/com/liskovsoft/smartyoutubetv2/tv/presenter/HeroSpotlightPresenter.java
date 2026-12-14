@@ -48,6 +48,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.leanback.widget.RowPresenter;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.DataSource;
@@ -103,6 +104,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
     private boolean mShouldRestoreFocus = false;
 
     public HeroSpotlightPresenter() {
+        setHeaderPresenter(null);
         setSelectEffectEnabled(false);
     }
 
@@ -192,6 +194,16 @@ public class HeroSpotlightPresenter extends RowPresenter {
         HeroViewHolder vh = mActiveHolder.get();
         if (vh != null) {
             vh.setRecyclerDragging(dragging);
+        }
+    }
+
+    public void onScrollStateChanged(int newState) {
+        onScrollDragging(newState == RecyclerView.SCROLL_STATE_DRAGGING);
+        if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+            HeroViewHolder vh = mActiveHolder.get();
+            if (vh != null) {
+                vh.onHostScrollIdle();
+            }
         }
     }
 
@@ -644,6 +656,13 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 @Override
                 public void onViewAttachedToWindow(View v) {
                     attachScrollObserver();
+                    if (mPendingMediaWidth > 0 && !mMediaWidthUpdatePosted) {
+                        ViewGroup.LayoutParams mediaLp = mMediaContainer.getLayoutParams();
+                        if (mediaLp != null && mediaLp.width != mPendingMediaWidth) {
+                            mMediaWidthUpdatePosted = true;
+                            mMediaContainer.post(mMediaWidthRunnable);
+                        }
+                    }
                     scheduleGeometryUpdate();
                     updateViewportVisibility();
                 }
@@ -655,6 +674,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
                     mCard.removeCallbacks(mGeometryUpdateRunnable);
                     mMediaContainer.removeCallbacks(mMediaWidthRunnable);
                     mGeometryUpdatePosted = false;
+                    mGeometryMeasured = false;
                     mGeometryRetryCount = 0;
                     mMediaWidthUpdatePosted = false;
                     M3Motion.cancelFocusAnimations(mCard);
@@ -769,18 +789,25 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 return;
             }
 
-            ViewParent gridParent = mWrapper.getParent();
-            if (!(gridParent instanceof View) || ((View) gridParent).getHeight() <= 0) {
+            View gridView = findEnclosingGridView(mWrapper);
+            if (gridView == null || gridView.getHeight() <= 0) {
                 scheduleGeometryRetry();
                 return;
             }
-            View gridView = (View) gridParent;
             if (!ViewCompat.isLaidOut(gridView)
                     || gridView.getAlpha() < 0.99f
                     || Math.abs(gridView.getTranslationY()) >= 1f
                     || Math.abs(gridView.getScaleY() - 1f) >= 0.01f) {
                 scheduleGeometryRetry();
                 return;
+            }
+            if (gridView instanceof RecyclerView) {
+                RecyclerView recyclerView = (RecyclerView) gridView;
+                if (recyclerView.isComputingLayout()
+                        || recyclerView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
+                    scheduleGeometryRetry();
+                    return;
+                }
             }
 
             WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(mWrapper);
@@ -858,8 +885,8 @@ public class HeroSpotlightPresenter extends RowPresenter {
             // Top sits cleanly below top bar's lowest element with compact clearance;
             // bottom remains strictly anchored so rows below never move.
             int desiredCardTopInGrid = Math.max(
-                    (topBarBottomInWindow + topClearancePx) - gridTopInWindow,
-                    (topBarBottomInWindow - titleBarTopInWindow) + topClearancePx);
+                    topClearancePx,
+                    (topBarBottomInWindow + topClearancePx) - gridTopInWindow);
             int fixedCardBottomInGrid = mBrowseRowsMarginTopPx + mBaselineCardHeightPx;
             int targetCardHeight = Math.min(
                     maxCardHeightPx,
@@ -897,6 +924,20 @@ public class HeroSpotlightPresenter extends RowPresenter {
             if (changed) {
                 mWrapper.requestLayout();
             }
+        }
+
+        @Nullable
+        private static View findEnclosingGridView(@NonNull View view) {
+            ViewParent parent = view.getParent();
+            View fallback = parent instanceof View ? (View) parent : null;
+            while (parent instanceof View) {
+                View parentView = (View) parent;
+                if (parentView instanceof RecyclerView) {
+                    return parentView;
+                }
+                parent = parentView.getParent();
+            }
+            return fallback;
         }
 
         @Nullable
@@ -992,6 +1033,13 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 detachScrollObserver();
             }
             updateViewportVisibility();
+        }
+
+        void onHostScrollIdle() {
+            updateViewportVisibility();
+            if (!mGeometryMeasured && ViewCompat.isAttachedToWindow(mCard)) {
+                scheduleGeometryUpdate();
+            }
         }
 
         private void adaptResponsiveLayout(int cardWidth, int cardHeight) {
