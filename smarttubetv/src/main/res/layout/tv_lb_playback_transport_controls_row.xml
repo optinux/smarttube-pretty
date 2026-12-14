@@ -144,7 +144,7 @@
                     android:id="@+id/quality_info"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/tv_on_surface_variant"
+                    android:textColor="?attr/m3OnSurfaceVariant"
                     android:textSize="14sp"
                     android:fontFeatureSettings="tnum"
                     tools:targetApi="21"
@@ -153,7 +153,7 @@
                     android:id="@+id/date_time"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/tv_on_surface_variant"
+                    android:textColor="?attr/m3OnSurfaceVariant"
                     android:textSize="14sp"
                     android:fontFeatureSettings="tnum"
                     tools:targetApi="21"
@@ -203,7 +203,7 @@
                     android:id="@+id/ending_time"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/tv_on_surface_variant"
+                    android:textColor="?attr/m3OnSurfaceVariant"
                     android:textSize="14sp"
                     android:fontFeatureSettings="tnum"
                     tools:targetApi="21"
@@ -233,7 +233,7 @@
                         android:text="@string/lb_playback_time_separator"
                         android:layout_marginStart="@dimen/lb_playback_transport_time_margin"
                         android:textSize="@dimen/lb_playback_controls_time_text_size"
-                        android:textColor="@color/tv_on_surface_variant"
+                        android:textColor="?attr/m3OnSurfaceVariant"
                         style="?attr/playbackControlsTimeStyle" />
 
                     <TextView

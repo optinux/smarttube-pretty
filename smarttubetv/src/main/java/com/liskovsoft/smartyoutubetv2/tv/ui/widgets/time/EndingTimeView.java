@@ -110,11 +110,23 @@ public class EndingTimeView extends TextView implements TickleListener, OnDataCh
     }
 
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+
+        updateListener();
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
 
         // Player has been closed
-        mTickleManager.removeListener(this);
+        if (mTickleManager != null) {
+            mTickleManager.removeListener(this);
+        }
+        if (mPlayerData != null) {
+            mPlayerData.removeOnChange(this);
+        }
     }
 
     private String getEndingTime() {

@@ -72,8 +72,11 @@ public class FocusHighlightHelper {
         private float mSpatialLevelStart;
         private float mSpatialLevelDelta;
         private final TimeAnimator mAnimator = new TimeAnimator();
-        private final Interpolator mSpatialInterpolator = MotionSpec.standard();
-        private final Interpolator mEffectsInterpolator = MotionSpec.standard();
+        // M3 Expressive: scale rides the fast spatial spring (subtle bounce), shadow/dim ride the
+        // fast effects spring (never overshoots). Each has its own duration.
+        private final Interpolator mSpatialInterpolator = MotionSpec.fastSpatial();
+        private final Interpolator mEffectsInterpolator = MotionSpec.fastEffects();
+        private final int mSpatialDuration;
         private final ColorOverlayDimmer mDimmer;
 
         void animateFocus(boolean select, boolean immediate) {
@@ -93,6 +96,10 @@ public class FocusHighlightHelper {
         FocusAnimator(View view, float scale, boolean useDimmer, int duration) {
             mView = view;
             mDuration = duration;
+            // Headers keep their compact timing; zooming cards get the expressive spatial spring.
+            mSpatialDuration = scale > 1f
+                    ? Math.max(duration, (int) MotionSpec.SPRING_FAST_SPATIAL_MS)
+                    : duration;
             mScaleDiff = scale - 1f;
             mElevationLiftPx = 4f * view.getResources().getDisplayMetrics().density;
             if (view instanceof ShadowOverlayContainer) {
@@ -147,19 +154,17 @@ public class FocusHighlightHelper {
 
         @Override
         public void onTimeUpdate(TimeAnimator animation, long totalTime, long deltaTime) {
-            float fraction;
-            if (totalTime >= mDuration) {
-                fraction = 1f;
+            if (totalTime >= Math.max(mDuration, mSpatialDuration)) {
                 mAnimator.end();
                 setFocusLevels(mFocusLevelStart + mFocusLevelDelta, mSpatialLevelStart + mSpatialLevelDelta);
                 return;
-            } else {
-                fraction = (float) (totalTime / (double) mDuration);
             }
+            float effectsT = totalTime >= mDuration ? 1f : (float) (totalTime / (double) mDuration);
+            float spatialT = totalTime >= mSpatialDuration ? 1f : (float) (totalTime / (double) mSpatialDuration);
             float effectsFraction = mEffectsInterpolator != null
-                    ? mEffectsInterpolator.getInterpolation(fraction) : fraction;
+                    ? mEffectsInterpolator.getInterpolation(effectsT) : effectsT;
             float spatialFraction = mSpatialInterpolator != null
-                    ? mSpatialInterpolator.getInterpolation(fraction) : fraction;
+                    ? mSpatialInterpolator.getInterpolation(spatialT) : spatialT;
             setFocusLevels(
                     mFocusLevelStart + effectsFraction * mFocusLevelDelta,
                     mSpatialLevelStart + spatialFraction * mSpatialLevelDelta);

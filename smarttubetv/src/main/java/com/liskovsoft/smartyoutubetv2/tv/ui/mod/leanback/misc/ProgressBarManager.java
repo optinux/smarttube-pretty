@@ -1,5 +1,6 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc;
 
+import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.PorterDuff;
@@ -15,6 +16,7 @@ import androidx.leanback.app.VerticalGridFragment;
 
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.m3e.M3LoadingIndicatorView;
 import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
@@ -32,6 +34,7 @@ public final class ProgressBarManager {
     
     ViewGroup rootView;
     View mProgressBarView;
+    private ObjectAnimator mAlphaAnimator;
     boolean mEnableProgressBar = true;
     boolean mUserProvidedProgressBar;
     boolean mIsShowing;
@@ -62,6 +65,7 @@ public final class ProgressBarManager {
             if (mProgressBarView == null) {
                 return;
             }
+            cancelAlphaAnimator();
             if (!M3Motion.areAnimationsEnabled(mProgressBarView.getContext())) {
                 finishHide();
                 return;
@@ -69,8 +73,8 @@ public final class ProgressBarManager {
             mProgressBarView.animate().cancel();
             mProgressBarView.animate()
                     .alpha(0f)
-                    .scaleX(0.92f)
-                    .scaleY(0.92f)
+                    .scaleX(0.88f)
+                    .scaleY(0.88f)
                     .setDuration(M3Motion.DURATION_FAST_MS)
                     .setInterpolator(M3Motion.accelerate())
                     .withEndAction(() -> finishHide())
@@ -93,10 +97,18 @@ public final class ProgressBarManager {
         }
     };
 
-    private static void animateShow(View view) {
+    private void cancelAlphaAnimator() {
+        if (mAlphaAnimator != null) {
+            mAlphaAnimator.cancel();
+            mAlphaAnimator = null;
+        }
+    }
+
+    private void animateShow(View view) {
         if (view == null) {
             return;
         }
+        cancelAlphaAnimator();
         view.animate().cancel();
         if (!M3Motion.areAnimationsEnabled(view.getContext())) {
             view.setAlpha(1f);
@@ -105,23 +117,26 @@ public final class ProgressBarManager {
             return;
         }
         view.setAlpha(0f);
-        view.setScaleX(0.92f);
-        view.setScaleY(0.92f);
+        view.setScaleX(0.84f);
+        view.setScaleY(0.84f);
         view.animate()
-                .alpha(1f)
                 .scaleX(1f)
                 .scaleY(1f)
-                .setDuration(M3Motion.DURATION_FAST_MS)
-                .setInterpolator(M3Motion.emphasizedDecelerate())
+                .setDuration(M3Motion.SPRING_FAST_SPATIAL_MS)
+                .setInterpolator(M3Motion.fastSpatial())
                 .start();
+        mAlphaAnimator = ObjectAnimator.ofFloat(view, View.ALPHA, 0f, 1f);
+        mAlphaAnimator.setDuration(M3Motion.SPRING_FAST_EFFECTS_MS);
+        mAlphaAnimator.setInterpolator(M3Motion.fastEffects());
+        mAlphaAnimator.start();
     }
 
     private static View createProgressBar(ViewGroup rootView, int position) {
         Context context = rootView.getContext();
-        int primaryColor = ViewUtil.getThemeColor(
-                context, R.attr.m3Primary, R.color.m3_grey_primary);
 
         if (!ViewUtil.isTvRedesignEnabled(context)) {
+            int primaryColor = ViewUtil.getThemeColor(
+                    context, R.attr.m3Primary, R.color.m3_grey_primary);
             ProgressBar progressBarView = new ProgressBar(
                     context, null, android.R.attr.progressBarStyleLarge);
             progressBarView.setIndeterminate(true);
@@ -137,38 +152,18 @@ public final class ProgressBarManager {
         }
 
         float density = context.getResources().getDisplayMetrics().density;
-
-        FrameLayout container = new FrameLayout(context);
-        int containerPad = Math.round(20 * density);
-        container.setPadding(containerPad, containerPad, containerPad, containerPad);
-
-        int surfaceHigh = ViewUtil.getThemeColor(
-                context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
-        int outlineVariant = ViewUtil.getThemeColor(
-                context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
-        float cornerRadius = context.getResources().getDimension(R.dimen.m3_dialog_corner_radius);
-        int hairlinePx = context.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
-        container.setBackground(ViewUtil.createRoundedDrawable(surfaceHigh, outlineVariant, hairlinePx, cornerRadius));
+        M3LoadingIndicatorView indicatorView = new M3LoadingIndicatorView(context);
         if (Build.VERSION.SDK_INT >= 21) {
-            container.setElevation(M3Motion.ELEVATION_FOCUSED_DP * density);
+            indicatorView.setElevation(M3Motion.ELEVATION_FOCUSED_DP * density);
         }
 
-        ProgressBar progressBarView = new ProgressBar(
-                context, null, android.R.attr.progressBarStyle);
-        progressBarView.setIndeterminate(true);
-        applyProgressTint(progressBarView, primaryColor);
-
-        int spinnerSize = Math.round(48 * density);
-        FrameLayout.LayoutParams spinnerParams = new FrameLayout.LayoutParams(spinnerSize, spinnerSize, Gravity.CENTER);
-        container.addView(progressBarView, spinnerParams);
-
-        FrameLayout.LayoutParams containerParams = new FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams indicatorParams = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT);
-        containerParams.gravity = position;
-        rootView.addView(container, containerParams);
+        indicatorParams.gravity = position;
+        rootView.addView(indicatorView, indicatorParams);
 
-        return container;
+        return indicatorView;
     }
 
     private static void applyProgressTint(ProgressBar progressBarView, int color) {

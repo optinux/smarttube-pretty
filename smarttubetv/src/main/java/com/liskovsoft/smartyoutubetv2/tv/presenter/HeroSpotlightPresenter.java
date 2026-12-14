@@ -1,5 +1,8 @@
 package com.liskovsoft.smartyoutubetv2.tv.presenter;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -11,6 +14,8 @@ import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.BitmapDrawable;
@@ -217,25 +222,44 @@ public class HeroSpotlightPresenter extends RowPresenter {
     /**
      * Multi-stop cubic-eased horizontal scrim dissolving the media stage's start edge
      * into the derived banner tone without a linear 2-stop band or hard vertical edge.
+     * Builds the white+alpha LinearGradient only when bounds/fraction/RTL change and
+     * tints via SRC_IN ColorFilter so tone crossfades allocate zero shaders per frame.
      */
     private static final class EasedHorizontalScrimDrawable extends Drawable {
+        private static final int[] WHITE_STOP_COLORS = buildWhiteAlphaStops(SCRIM_STOP_ALPHAS);
+
         private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final int[] mColors = new int[SCRIM_STOP_OFFSETS.length];
         private final float[] mPositions = new float[SCRIM_STOP_OFFSETS.length];
-        private int mColor = Color.TRANSPARENT;
+        private int mTone = Color.TRANSPARENT;
         private float mMediaStartFraction = 0.35f;
         private boolean mIsRtl = false;
         private int mLastWidth = -1;
-        private int mLastColor = Color.TRANSPARENT;
         private float mLastStartFraction = -1f;
         private boolean mLastRtl = false;
 
-        void setScrimParams(int color, float mediaStartFraction, boolean isRtl) {
+        private static int[] buildWhiteAlphaStops(int[] alphas) {
+            int[] stops = new int[alphas.length];
+            for (int i = 0; i < alphas.length; i++) {
+                stops[i] = Color.argb(alphas[i], 255, 255, 255);
+            }
+            return stops;
+        }
+
+        void setScrimParams(int color, @Nullable ColorFilter toneFilter, float mediaStartFraction, boolean isRtl) {
             float clamped = Math.max(0f, Math.min(0.75f, mediaStartFraction));
-            if (mColor == color && Math.abs(mMediaStartFraction - clamped) < 0.005f && mIsRtl == isRtl) {
+            if (mTone == color && Math.abs(mMediaStartFraction - clamped) < 0.005f && mIsRtl == isRtl) {
                 return;
             }
-            mColor = color;
+            if (mTone != color) {
+                mTone = color;
+                if (Color.alpha(color) == 0) {
+                    mPaint.setColorFilter(null);
+                } else {
+                    mPaint.setColorFilter(toneFilter != null
+                            ? toneFilter
+                            : new PorterDuffColorFilter(color | 0xFF000000, PorterDuff.Mode.SRC_IN));
+                }
+            }
             mMediaStartFraction = clamped;
             mIsRtl = isRtl;
             invalidateSelf();
@@ -252,13 +276,11 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 return;
             }
             if (width == mLastWidth
-                    && mColor == mLastColor
                     && Math.abs(mMediaStartFraction - mLastStartFraction) < 0.005f
                     && mIsRtl == mLastRtl) {
                 return;
             }
             mLastWidth = width;
-            mLastColor = mColor;
             mLastStartFraction = mMediaStartFraction;
             mLastRtl = mIsRtl;
 
@@ -268,22 +290,101 @@ public class HeroSpotlightPresenter extends RowPresenter {
                     : 0.65f;
 
             for (int i = 0; i < SCRIM_STOP_OFFSETS.length; i++) {
-                mColors[i] = ColorUtils.setAlphaComponent(mColor, SCRIM_STOP_ALPHAS[i]);
                 mPositions[i] = Math.min(1f, fadeStart + fadeSpan * SCRIM_STOP_OFFSETS[i]);
             }
 
             float x0 = mIsRtl ? width : 0f;
             float x1 = mIsRtl ? 0f : width;
-            mPaint.setShader(new LinearGradient(x0, 0f, x1, 0f, mColors, mPositions, Shader.TileMode.CLAMP));
+            mPaint.setShader(new LinearGradient(x0, 0f, x1, 0f, WHITE_STOP_COLORS, mPositions, Shader.TileMode.CLAMP));
         }
 
         @Override
         public void draw(@NonNull Canvas canvas) {
             Rect bounds = getBounds();
-            if (bounds.isEmpty()) {
+            if (bounds.isEmpty() || Color.alpha(mTone) == 0) {
                 return;
             }
             ensureShader(bounds.width());
+            canvas.drawRect(bounds, mPaint);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            mPaint.setAlpha(alpha);
+            invalidateSelf();
+        }
+
+        @Override
+        public void setColorFilter(@Nullable ColorFilter colorFilter) {
+            mPaint.setColorFilter(colorFilter);
+            invalidateSelf();
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    /**
+     * Vertical alpha-mask gradient scrim tinted via SRC_IN ColorFilter so tone crossfades
+     * never rebuild native LinearGradient shaders.
+     */
+    private static final class TintedVerticalScrimDrawable extends Drawable {
+        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int[] mWhiteStopColors;
+        private final float[] mPositions;
+        private final boolean mBottomToTop;
+        private int mTone = Color.TRANSPARENT;
+        private int mLastTop = Integer.MIN_VALUE;
+        private int mLastBottom = Integer.MIN_VALUE;
+
+        TintedVerticalScrimDrawable(int[] whiteStopColors, float[] positions, boolean bottomToTop) {
+            mWhiteStopColors = whiteStopColors;
+            mPositions = positions;
+            mBottomToTop = bottomToTop;
+        }
+
+        void setTone(int tone, @Nullable ColorFilter toneFilter) {
+            if (mTone == tone) {
+                return;
+            }
+            mTone = tone;
+            if (Color.alpha(tone) == 0) {
+                mPaint.setColorFilter(null);
+            } else {
+                mPaint.setColorFilter(toneFilter != null
+                        ? toneFilter
+                        : new PorterDuffColorFilter(tone | 0xFF000000, PorterDuff.Mode.SRC_IN));
+            }
+            invalidateSelf();
+        }
+
+        @Override
+        protected void onBoundsChange(Rect bounds) {
+            super.onBoundsChange(bounds);
+            mLastTop = Integer.MIN_VALUE;
+            mLastBottom = Integer.MIN_VALUE;
+        }
+
+        private void ensureShader(Rect bounds) {
+            if (bounds.top == mLastTop && bounds.bottom == mLastBottom) {
+                return;
+            }
+            mLastTop = bounds.top;
+            mLastBottom = bounds.bottom;
+            float y0 = mBottomToTop ? bounds.bottom : bounds.top;
+            float y1 = mBottomToTop ? bounds.top : bounds.bottom;
+            mPaint.setShader(new LinearGradient(0f, y0, 0f, y1, mWhiteStopColors, mPositions, Shader.TileMode.CLAMP));
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            Rect bounds = getBounds();
+            if (bounds.isEmpty() || Color.alpha(mTone) == 0) {
+                return;
+            }
+            ensureShader(bounds);
             canvas.drawRect(bounds, mPaint);
         }
 
@@ -310,15 +411,21 @@ public class HeroSpotlightPresenter extends RowPresenter {
      * when {@code hero_scrim_top} is merged into {@code hero_scrim_vertical}.
      */
     private static final class CombinedVerticalScrimDrawable extends Drawable {
-        private final GradientDrawable mTopScrim;
-        private final GradientDrawable mBottomScrim;
+        private final TintedVerticalScrimDrawable mTopScrim;
+        private final TintedVerticalScrimDrawable mBottomScrim;
         private int mTopScrimHeightPx;
 
         CombinedVerticalScrimDrawable(
-                GradientDrawable topScrim, GradientDrawable bottomScrim, int initialTopHeightPx) {
+                TintedVerticalScrimDrawable topScrim, TintedVerticalScrimDrawable bottomScrim, int initialTopHeightPx) {
             mTopScrim = topScrim;
             mBottomScrim = bottomScrim;
             mTopScrimHeightPx = Math.max(0, initialTopHeightPx);
+        }
+
+        void setTone(int tone, @Nullable ColorFilter toneFilter) {
+            mTopScrim.setTone(tone, toneFilter);
+            mBottomScrim.setTone(tone, toneFilter);
+            invalidateSelf();
         }
 
         void setTopScrimHeight(int heightPx) {
@@ -396,15 +503,25 @@ public class HeroSpotlightPresenter extends RowPresenter {
         private final TextView mStats;
         private final LinearLayout mDotsContainer;
 
+        private static final int[] TOP_SCRIM_WHITE_COLORS = {
+                Color.argb(TOP_SCRIM_MAX_ALPHA, 255, 255, 255),
+                Color.TRANSPARENT
+        };
+        private static final float[] TOP_SCRIM_POSITIONS = {0f, 1f};
+        private static final int[] BOTTOM_SCRIM_WHITE_COLORS = {
+                Color.argb(BOTTOM_SCRIM_END_ALPHA, 255, 255, 255),
+                Color.argb(BOTTOM_SCRIM_MID_ALPHA, 255, 255, 255),
+                Color.TRANSPARENT
+        };
+        private static final float[] BOTTOM_SCRIM_POSITIONS = {0f, 0.5f, 1f};
+
         private final HeroPreviewController mPreviewController;
         private final Handler mMainHandler = new Handler(Looper.getMainLooper());
         private final EasedHorizontalScrimDrawable mHorizontalScrimDrawable = new EasedHorizontalScrimDrawable();
-        private final int[] mTopScrimColors = new int[]{Color.TRANSPARENT, Color.TRANSPARENT};
-        private final int[] mBottomScrimColors = new int[]{Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT};
-        private final GradientDrawable mTopScrimDrawable =
-                new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, mTopScrimColors);
-        private final GradientDrawable mBottomScrimDrawable =
-                new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, mBottomScrimColors);
+        private final TintedVerticalScrimDrawable mTopScrimDrawable =
+                new TintedVerticalScrimDrawable(TOP_SCRIM_WHITE_COLORS, TOP_SCRIM_POSITIONS, false);
+        private final TintedVerticalScrimDrawable mBottomScrimDrawable =
+                new TintedVerticalScrimDrawable(BOTTOM_SCRIM_WHITE_COLORS, BOTTOM_SCRIM_POSITIONS, true);
         private final CombinedVerticalScrimDrawable mCombinedVerticalScrimDrawable;
         private final LruCache<String, Integer> mToneCache = new LruCache<>(16);
         private final int[] mTempLoc = new int[2];
@@ -460,7 +577,12 @@ public class HeroSpotlightPresenter extends RowPresenter {
 
         private int mCurrentTone;
         private int mTargetTone;
+        private int mLastFilterTone = Color.TRANSPARENT;
+        private ColorFilter mCachedToneFilter;
         private ValueAnimator mToneAnimator;
+        private ObjectAnimator mTitleAlphaAnim;
+        private ObjectAnimator mChannelAlphaAnim;
+        private ObjectAnimator mStatsAlphaAnim;
         private String mActiveImageKey;
 
         private WeakReference<View> mObservedTitleBar = new WeakReference<>(null);
@@ -1096,7 +1218,20 @@ public class HeroSpotlightPresenter extends RowPresenter {
             }
 
             boolean isRtl = ViewCompat.getLayoutDirection(mCard) == ViewCompat.LAYOUT_DIRECTION_RTL;
-            mHorizontalScrimDrawable.setScrimParams(mCurrentTone, mMediaStartFraction, isRtl);
+            mHorizontalScrimDrawable.setScrimParams(mCurrentTone, getToneFilter(mCurrentTone), mMediaStartFraction, isRtl);
+        }
+
+        @Nullable
+        private ColorFilter getToneFilter(int tone) {
+            if (Color.alpha(tone) == 0) {
+                return null;
+            }
+            int opaqueTone = tone | 0xFF000000;
+            if (mCachedToneFilter == null || mLastFilterTone != opaqueTone) {
+                mLastFilterTone = opaqueTone;
+                mCachedToneFilter = new PorterDuffColorFilter(opaqueTone, PorterDuff.Mode.SRC_IN);
+            }
+            return mCachedToneFilter;
         }
 
         private void animateToBannerTone(int targetTone) {
@@ -1111,17 +1246,40 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 return;
             }
             final int startTone = mCurrentTone;
-            mToneAnimator = ValueAnimator.ofFloat(0f, 1f);
-            mToneAnimator.setDuration(M3Motion.DURATION_SLOW_MS);
-            mToneAnimator.setInterpolator(M3Motion.standard());
-            mToneAnimator.addUpdateListener(anim -> {
+            ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+            // Color crossfade = effects: M3E slow effects spring (never overshoots).
+            animator.setDuration(M3Motion.SPRING_SLOW_EFFECTS_MS);
+            animator.setInterpolator(M3Motion.slowEffects());
+            animator.addUpdateListener(anim -> {
                 float t = (float) anim.getAnimatedValue();
-                applyToneImmediate(ColorUtils.blendARGB(startTone, targetTone, t));
+                applyToneVisuals(ColorUtils.blendARGB(startTone, targetTone, t));
             });
-            mToneAnimator.start();
+            animator.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    if (mToneAnimator == animation) {
+                        mToneAnimator = null;
+                        applyToneImmediate(targetTone);
+                    }
+                }
+
+                @Override
+                public void onAnimationCancel(Animator animation) {
+                    if (mToneAnimator == animation) {
+                        mToneAnimator = null;
+                    }
+                }
+            });
+            mToneAnimator = animator;
+            animator.start();
         }
 
         private void applyToneImmediate(int tone) {
+            applyToneVisuals(tone);
+            mPlayerView.setShutterBackgroundColor(tone);
+        }
+
+        private void applyToneVisuals(int tone) {
             mCurrentTone = tone;
 
             Drawable bg = mCard.getBackground();
@@ -1131,24 +1289,18 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 mCard.setBackground(ViewUtil.createRoundedDrawable(tone, 0, 0, mCornerRadius));
             }
 
-            // Keep PlayerView shutter & media backdrop synced with banner tone for seamless crossfades
+            // Keep media backdrop synced with banner tone for seamless crossfades
             mMediaContainer.setBackgroundColor(tone);
-            mPlayerView.setShutterBackgroundColor(tone);
 
+            ColorFilter toneFilter = getToneFilter(tone);
             boolean isRtl = ViewCompat.getLayoutDirection(mCard) == ViewCompat.LAYOUT_DIRECTION_RTL;
-            mHorizontalScrimDrawable.setScrimParams(tone, mMediaStartFraction, isRtl);
-
-            mTopScrimColors[0] = ColorUtils.setAlphaComponent(tone, TOP_SCRIM_MAX_ALPHA);
-            mTopScrimColors[1] = Color.TRANSPARENT;
-            mTopScrimDrawable.setColors(mTopScrimColors);
-
-            mBottomScrimColors[0] = ColorUtils.setAlphaComponent(tone, BOTTOM_SCRIM_END_ALPHA);
-            mBottomScrimColors[1] = ColorUtils.setAlphaComponent(tone, BOTTOM_SCRIM_MID_ALPHA);
-            mBottomScrimColors[2] = Color.TRANSPARENT;
-            mBottomScrimDrawable.setColors(mBottomScrimColors);
+            mHorizontalScrimDrawable.setScrimParams(tone, toneFilter, mMediaStartFraction, isRtl);
 
             if (mCombinedVerticalScrimDrawable != null) {
-                mCombinedVerticalScrimDrawable.invalidateSelf();
+                mCombinedVerticalScrimDrawable.setTone(tone, toneFilter);
+            } else {
+                mTopScrimDrawable.setTone(tone, toneFilter);
+                mBottomScrimDrawable.setTone(tone, toneFilter);
             }
         }
 
@@ -1161,11 +1313,12 @@ public class HeroSpotlightPresenter extends RowPresenter {
 
         void bind(@NonNull HeroSpotlightRow row) {
             mRow = row;
+            mPlayerView.setShutterBackgroundColor(mTargetTone);
             if (ViewCompat.isAttachedToWindow(mCard)) {
                 attachScrollObserver();
             }
             updateViewportVisibility();
-            renderCurrentSlide(false);
+            renderCurrentSlide(false, 0);
         }
 
         void refreshPlaylist() {
@@ -1195,6 +1348,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
             mGeometryRetryCount = 0;
             mMediaWidthUpdatePosted = false;
             cancelToneAnimation();
+            cancelTextSlideAnimations();
             M3Motion.cancelFocusAnimations(mCard);
             mPreviewController.release();
             Context ctx = mCard.getContext().getApplicationContext();
@@ -1225,6 +1379,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
             mMediaWidthUpdatePosted = false;
             ViewCompat.setOnApplyWindowInsetsListener(mWrapper, null);
             cancelToneAnimation();
+            cancelTextSlideAnimations();
             M3Motion.cancelFocusAnimations(mCard);
             mPreviewController.release();
         }
@@ -1295,18 +1450,75 @@ public class HeroSpotlightPresenter extends RowPresenter {
             mActiveDotProgressFill.setScaleX(clamped);
         }
 
+        private void cancelTextSlideAnimations() {
+            if (mTitleAlphaAnim != null) {
+                mTitleAlphaAnim.cancel();
+                mTitleAlphaAnim = null;
+            }
+            if (mChannelAlphaAnim != null) {
+                mChannelAlphaAnim.cancel();
+                mChannelAlphaAnim = null;
+            }
+            if (mStatsAlphaAnim != null) {
+                mStatsAlphaAnim.cancel();
+                mStatsAlphaAnim = null;
+            }
+            mTitle.animate().cancel();
+            mChannel.animate().cancel();
+            mStats.animate().cancel();
+            mTitle.setAlpha(1f);
+            mTitle.setTranslationX(0f);
+            mChannel.setAlpha(1f);
+            mChannel.setTranslationX(0f);
+            mStats.setAlpha(1f);
+            mStats.setTranslationX(0f);
+        }
+
+        @Nullable
+        private ObjectAnimator animateHeroTextEnter(
+                @Nullable View view,
+                float startTranslationX,
+                @Nullable ObjectAnimator prevAlphaAnim) {
+            if (prevAlphaAnim != null) {
+                prevAlphaAnim.cancel();
+            }
+            if (view == null) {
+                return null;
+            }
+            view.animate().cancel();
+            if (view.getVisibility() != View.VISIBLE
+                    || !M3Motion.areAnimationsEnabled(view.getContext())
+                    || !ViewCompat.isAttachedToWindow(view)) {
+                view.setAlpha(1f);
+                view.setTranslationX(0f);
+                return null;
+            }
+            view.setAlpha(0f);
+            view.setTranslationX(startTranslationX);
+            view.animate()
+                    .translationX(0f)
+                    .setDuration(M3Motion.SPRING_DEFAULT_SPATIAL_MS)
+                    .setInterpolator(M3Motion.defaultSpatial())
+                    .start();
+            ObjectAnimator alphaAnim = ObjectAnimator.ofFloat(view, View.ALPHA, 0f, 1f);
+            alphaAnim.setDuration(M3Motion.SPRING_DEFAULT_EFFECTS_MS);
+            alphaAnim.setInterpolator(M3Motion.defaultEffects());
+            alphaAnim.start();
+            return alphaAnim;
+        }
+
         private void advanceSlide(int delta, boolean animate) {
             if (mRow == null || mRow.getVideos().isEmpty()) {
                 return;
             }
             mRow.setSelectedIndex(mRow.getSelectedIndex() + delta);
-            renderCurrentSlide(animate);
+            renderCurrentSlide(animate, delta);
             if (mRow.getListener() != null && mRow.getCurrentVideo() != null) {
                 mRow.getListener().onVideoHighlighted(mRow.getCurrentVideo());
             }
         }
 
-        private void renderCurrentSlide(boolean animate) {
+        private void renderCurrentSlide(boolean animate, int slideDirection) {
             if (mRow == null) {
                 return;
             }
@@ -1316,6 +1528,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 return;
             }
             Context ctx = mCard.getContext();
+            final boolean isRtl = ViewCompat.getLayoutDirection(mCard) == ViewCompat.LAYOUT_DIRECTION_RTL;
 
             String title = video.getTitleFull() != null ? video.getTitleFull() : video.getTitle();
             String channel = video.getAuthor();
@@ -1335,10 +1548,17 @@ public class HeroSpotlightPresenter extends RowPresenter {
             }
 
             if (animate) {
-                float slidePx = M3Motion.SLIDE_OFFSET_DP * ctx.getResources().getDisplayMetrics().density;
-                M3Motion.animateEnter(mTitle, slidePx, 0f);
-                M3Motion.animateEnter(mChannel, slidePx, 0f);
-                M3Motion.animateEnter(mStats, slidePx, 0f);
+                int dir = slideDirection < 0 ? -1 : 1;
+                float rtlSign = isRtl ? -1f : 1f;
+                float slidePx = M3Motion.SLIDE_OFFSET_DP
+                        * ctx.getResources().getDisplayMetrics().density
+                        * dir
+                        * rtlSign;
+                mTitleAlphaAnim = animateHeroTextEnter(mTitle, slidePx, mTitleAlphaAnim);
+                mChannelAlphaAnim = animateHeroTextEnter(mChannel, slidePx, mChannelAlphaAnim);
+                mStatsAlphaAnim = animateHeroTextEnter(mStats, slidePx, mStatsAlphaAnim);
+            } else {
+                cancelTextSlideAnimations();
             }
 
             // Apply cached swatch immediately if available; otherwise load bitmap & sample swatch
@@ -1346,7 +1566,6 @@ public class HeroSpotlightPresenter extends RowPresenter {
             final String primaryUrl = !TextUtils.isEmpty(video.bgImageUrl)
                     ? video.bgImageUrl
                     : ClickbaitRemover.updateThumbnail(video, thumbQuality);
-            final boolean isRtl = ViewCompat.getLayoutDirection(mCard) == ViewCompat.LAYOUT_DIRECTION_RTL;
             final String baseCacheKey = !TextUtils.isEmpty(video.videoId) ? video.videoId : primaryUrl;
             final String cacheKey = !TextUtils.isEmpty(baseCacheKey)
                     ? baseCacheKey + (isRtl ? "_rtl" : "_ltr")
@@ -1389,14 +1608,15 @@ public class HeroSpotlightPresenter extends RowPresenter {
                                 if (cachedTone == null) {
                                     if (resource instanceof BitmapDrawable) {
                                         final Bitmap bitmap = ((BitmapDrawable) resource).getBitmap();
-                                        if (bitmap != null && !bitmap.isRecycled()) {
+                                        final int[] sampledPixels = extractEdgeStripSample(bitmap, isRtl);
+                                        if (sampledPixels != null && sampledPixels.length > 0) {
                                             final WeakReference<HeroViewHolder> holderRef =
                                                     new WeakReference<>(HeroViewHolder.this);
                                             final int screenBg = mScreenBg;
                                             final int fallbackTone = mFallbackTone;
                                             sToneExecutor.execute(() -> {
                                                 int derived = extractMutedBannerTone(
-                                                        bitmap, screenBg, fallbackTone, isRtl);
+                                                        sampledPixels, screenBg, fallbackTone);
                                                 HeroViewHolder vh = holderRef.get();
                                                 if (vh == null) {
                                                     return;
@@ -1463,21 +1683,47 @@ public class HeroSpotlightPresenter extends RowPresenter {
             return TextUtils.join("  " + Video.TERTIARY_TEXT_DELIM + "  ", kept);
         }
 
-        private static int extractMutedBannerTone(
-                @Nullable Bitmap bitmap, int screenBg, int fallbackTone, boolean sampleEndEdge) {
+        @Nullable
+        private static int[] extractEdgeStripSample(@Nullable Bitmap bitmap, boolean sampleEndEdge) {
             if (bitmap == null || bitmap.isRecycled()) {
-                return fallbackTone;
+                return null;
             }
             int width = bitmap.getWidth();
             int height = bitmap.getHeight();
             if (width <= 0 || height <= 0) {
-                return fallbackTone;
+                return null;
             }
 
-            // Sample only the downscaled edge strip adjacent to the horizontal fade
+            // Copy a compact immutable edge-strip sample on the main thread so background
+            // HSL extraction is 100% immune to Glide BitmapPool recycling.
             int stripWidth = Math.max(1, Math.round(width * TONE_EDGE_STRIP_FRACTION));
             int startX = sampleEndEdge ? Math.max(0, width - stripWidth) : 0;
             int endX = Math.min(width, startX + stripWidth);
+            int spanX = Math.max(1, endX - startX);
+            int cols = Math.min(8, spanX);
+            int rows = Math.min(16, height);
+            int[] pixels = new int[cols * rows];
+            int idx = 0;
+
+            try {
+                for (int r = 0; r < rows; r++) {
+                    int y = Math.min(height - 1, (int) (((r + 0.5f) * height) / rows));
+                    for (int c = 0; c < cols; c++) {
+                        int x = Math.min(endX - 1, startX + (int) (((c + 0.5f) * spanX) / cols));
+                        pixels[idx++] = bitmap.getPixel(x, y);
+                    }
+                }
+                return pixels;
+            } catch (RuntimeException ignored) {
+                return null;
+            }
+        }
+
+        private static int extractMutedBannerTone(
+                @Nullable int[] sampledPixels, int screenBg, int fallbackTone) {
+            if (sampledPixels == null || sampledPixels.length == 0) {
+                return fallbackTone;
+            }
 
             long mutedSumR = 0;
             long mutedSumG = 0;
@@ -1490,40 +1736,28 @@ public class HeroSpotlightPresenter extends RowPresenter {
             long allCount = 0;
 
             float[] hsl = new float[3];
-            int stepX = Math.max(2, stripWidth / 6);
-            int stepY = Math.max(2, height / 8);
 
-            try {
-                for (int y = 0; y < height; y += stepY) {
-                    if (bitmap.isRecycled()) {
-                        return fallbackTone;
-                    }
-                    for (int x = startX; x < endX; x += stepX) {
-                        int px = bitmap.getPixel(x, y);
-                        if (Color.alpha(px) < 128) {
-                            continue;
-                        }
-                        int r = Color.red(px);
-                        int g = Color.green(px);
-                        int b = Color.blue(px);
-                        allSumR += r;
-                        allSumG += g;
-                        allSumB += b;
-                        allCount++;
-
-                        ColorUtils.colorToHSL(px, hsl);
-                        // Prefer dark/muted edge mid-tones and avoid neon highlights
-                        if (hsl[1] >= 0.08f && hsl[2] >= 0.05f && hsl[2] <= 0.72f) {
-                            int weight = Math.max(1, Math.round((1f - hsl[2]) * 10f));
-                            mutedSumR += (long) r * weight;
-                            mutedSumG += (long) g * weight;
-                            mutedSumB += (long) b * weight;
-                            mutedWeight += weight;
-                        }
-                    }
+            for (int px : sampledPixels) {
+                if (Color.alpha(px) < 128) {
+                    continue;
                 }
-            } catch (RuntimeException ignored) {
-                return fallbackTone;
+                int r = Color.red(px);
+                int g = Color.green(px);
+                int b = Color.blue(px);
+                allSumR += r;
+                allSumG += g;
+                allSumB += b;
+                allCount++;
+
+                ColorUtils.colorToHSL(px, hsl);
+                // Prefer dark/muted edge mid-tones and avoid neon highlights
+                if (hsl[1] >= 0.08f && hsl[2] >= 0.05f && hsl[2] <= 0.72f) {
+                    int weight = Math.max(1, Math.round((1f - hsl[2]) * 10f));
+                    mutedSumR += (long) r * weight;
+                    mutedSumG += (long) g * weight;
+                    mutedSumB += (long) b * weight;
+                    mutedWeight += weight;
+                }
             }
 
             int baseColor;
@@ -1646,8 +1880,9 @@ public class HeroSpotlightPresenter extends RowPresenter {
                     pillTrack.setContentDescription(ctx.getString(R.string.hero_page_indicator, idx + 1, count));
                     pillTrack.setOnClickListener(v -> {
                         if (mRow != null) {
+                            int prevIdx = mRow.getSelectedIndex();
                             mRow.setSelectedIndex(idx);
-                            renderCurrentSlide(true);
+                            renderCurrentSlide(true, idx >= prevIdx ? 1 : -1);
                             if (mRow.getListener() != null && mRow.getCurrentVideo() != null) {
                                 mRow.getListener().onVideoHighlighted(mRow.getCurrentVideo());
                             }

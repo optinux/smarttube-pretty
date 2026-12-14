@@ -33,6 +33,7 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.LinearInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -529,6 +530,15 @@ public class PlaybackSupportFragment extends Fragment {
         return animator;
     }
 
+    private static final long OVERLAY_SHOW_SPATIAL_MS = 320L;
+    private static final float OVERLAY_SHOW_ALPHA_RATIO =
+            (float) MotionSpec.SPRING_DEFAULT_EFFECTS_MS / (float) OVERLAY_SHOW_SPATIAL_MS;
+
+    private final TimeInterpolator mLinearInterpolator = new LinearInterpolator();
+    private final TimeInterpolator mSpatialInterpolator = MotionSpec.defaultSpatial();
+    private final TimeInterpolator mEffectsInInterpolator = MotionSpec.defaultEffects();
+    private final TimeInterpolator mEffectsOutInterpolator = MotionSpec.fastEffects();
+
     private void loadBgAnimator() {
         AnimatorUpdateListener listener = new AnimatorUpdateListener() {
             @Override
@@ -539,19 +549,36 @@ public class PlaybackSupportFragment extends Fragment {
 
         Context context = getContext();
         mBgFadeInAnimator = loadAnimator(context, R.animator.lb_playback_bg_fade_in);
+        mBgFadeInAnimator.setDuration(MotionSpec.SPRING_DEFAULT_EFFECTS_MS * ANIMATION_MULTIPLIER);
+        mBgFadeInAnimator.setInterpolator(mEffectsInInterpolator);
         mBgFadeInAnimator.addUpdateListener(listener);
         mBgFadeInAnimator.addListener(mFadeListener);
 
         mBgFadeOutAnimator = loadAnimator(context, R.animator.lb_playback_bg_fade_out);
+        mBgFadeOutAnimator.setDuration(MotionSpec.SPRING_FAST_EFFECTS_MS * ANIMATION_MULTIPLIER);
+        mBgFadeOutAnimator.setInterpolator(mEffectsOutInterpolator);
         mBgFadeOutAnimator.addUpdateListener(listener);
         mBgFadeOutAnimator.addListener(mFadeListener);
     }
 
-    private TimeInterpolator mLogDecelerateInterpolator = MotionSpec.emphasizedDecelerate();
-    private TimeInterpolator mLogAccelerateInterpolator = MotionSpec.accelerate();
+    private void applyOverlayRowFrame(View view, float linearFraction, boolean fadeIn) {
+        if (fadeIn) {
+            float clamped = Math.max(0f, Math.min(1f, linearFraction));
+            float spatialProgress = mSpatialInterpolator.getInterpolation(clamped);
+            float alphaTime = Math.min(1f, clamped / OVERLAY_SHOW_ALPHA_RATIO);
+            float alphaProgress = mEffectsInInterpolator.getInterpolation(alphaTime);
+            view.setAlpha(Math.max(0f, Math.min(1f, alphaProgress)));
+            view.setTranslationY((float) mAnimationTranslateY * (1f - spatialProgress));
+        } else {
+            float exitTime = Math.max(0f, Math.min(1f, 1f - linearFraction));
+            float remaining = 1f - mEffectsOutInterpolator.getInterpolation(exitTime);
+            view.setAlpha(Math.max(0f, Math.min(1f, remaining)));
+            view.setTranslationY((float) mAnimationTranslateY * (1f - remaining));
+        }
+    }
 
     private void loadControlRowAnimator() {
-        final AnimatorUpdateListener updateListener = new AnimatorUpdateListener() {
+        final AnimatorUpdateListener fadeInListener = new AnimatorUpdateListener() {
             @Override
             public void onAnimationUpdate(ValueAnimator arg0) {
                 if (getVerticalGridView() == null) {
@@ -566,25 +593,46 @@ public class PlaybackSupportFragment extends Fragment {
                 if (view != null) {
                     final float fraction = (Float) arg0.getAnimatedValue();
                     if (DEBUG) Log.v(TAG, "fraction " + fraction);
-                    view.setAlpha(fraction);
-                    view.setTranslationY((float) mAnimationTranslateY * (1f - fraction));
+                    applyOverlayRowFrame(view, fraction, true);
+                }
+            }
+        };
+        final AnimatorUpdateListener fadeOutListener = new AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator arg0) {
+                if (getVerticalGridView() == null) {
+                    return;
+                }
+                RecyclerView.ViewHolder vh = getVerticalGridView()
+                        .findViewHolderForAdapterPosition(0);
+                if (vh == null) {
+                    return;
+                }
+                View view = vh.itemView;
+                if (view != null) {
+                    final float fraction = (Float) arg0.getAnimatedValue();
+                    if (DEBUG) Log.v(TAG, "fraction " + fraction);
+                    applyOverlayRowFrame(view, fraction, false);
                 }
             }
         };
 
         Context context = getContext();
         mControlRowFadeInAnimator = loadAnimator(context, R.animator.lb_playback_controls_fade_in);
-        mControlRowFadeInAnimator.addUpdateListener(updateListener);
-        mControlRowFadeInAnimator.setInterpolator(mLogDecelerateInterpolator);
+        mControlRowFadeInAnimator.setDuration(OVERLAY_SHOW_SPATIAL_MS * ANIMATION_MULTIPLIER);
+        mControlRowFadeInAnimator.addUpdateListener(fadeInListener);
+        mControlRowFadeInAnimator.setInterpolator(mLinearInterpolator);
 
         mControlRowFadeOutAnimator = loadAnimator(context,
                 R.animator.lb_playback_controls_fade_out);
-        mControlRowFadeOutAnimator.addUpdateListener(updateListener);
-        mControlRowFadeOutAnimator.setInterpolator(mLogAccelerateInterpolator);
+        mControlRowFadeOutAnimator.setDuration(
+                MotionSpec.SPRING_FAST_EFFECTS_MS * ANIMATION_MULTIPLIER);
+        mControlRowFadeOutAnimator.addUpdateListener(fadeOutListener);
+        mControlRowFadeOutAnimator.setInterpolator(mLinearInterpolator);
     }
 
     private void loadOtherRowAnimator() {
-        final AnimatorUpdateListener updateListener = new AnimatorUpdateListener() {
+        final AnimatorUpdateListener fadeInListener = new AnimatorUpdateListener() {
             @Override
             public void onAnimationUpdate(ValueAnimator arg0) {
                 if (getVerticalGridView() == null) {
@@ -595,8 +643,23 @@ public class PlaybackSupportFragment extends Fragment {
                 for (int i = 0; i < count; i++) {
                     View view = getVerticalGridView().getChildAt(i);
                     if (getVerticalGridView().getChildAdapterPosition(view) > 0) {
-                        view.setAlpha(fraction);
-                        view.setTranslationY((float) mAnimationTranslateY * (1f - fraction));
+                        applyOverlayRowFrame(view, fraction, true);
+                    }
+                }
+            }
+        };
+        final AnimatorUpdateListener fadeOutListener = new AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator arg0) {
+                if (getVerticalGridView() == null) {
+                    return;
+                }
+                final float fraction = (Float) arg0.getAnimatedValue();
+                final int count = getVerticalGridView().getChildCount();
+                for (int i = 0; i < count; i++) {
+                    View view = getVerticalGridView().getChildAt(i);
+                    if (getVerticalGridView().getChildAdapterPosition(view) > 0) {
+                        applyOverlayRowFrame(view, fraction, false);
                     }
                 }
             }
@@ -604,12 +667,15 @@ public class PlaybackSupportFragment extends Fragment {
 
         Context context = getContext();
         mOtherRowFadeInAnimator = loadAnimator(context, R.animator.lb_playback_controls_fade_in);
-        mOtherRowFadeInAnimator.addUpdateListener(updateListener);
-        mOtherRowFadeInAnimator.setInterpolator(mLogDecelerateInterpolator);
+        mOtherRowFadeInAnimator.setDuration(OVERLAY_SHOW_SPATIAL_MS * ANIMATION_MULTIPLIER);
+        mOtherRowFadeInAnimator.addUpdateListener(fadeInListener);
+        mOtherRowFadeInAnimator.setInterpolator(mLinearInterpolator);
 
         mOtherRowFadeOutAnimator = loadAnimator(context, R.animator.lb_playback_controls_fade_out);
-        mOtherRowFadeOutAnimator.addUpdateListener(updateListener);
-        mOtherRowFadeOutAnimator.setInterpolator(mLogAccelerateInterpolator);
+        mOtherRowFadeOutAnimator.setDuration(
+                MotionSpec.SPRING_FAST_EFFECTS_MS * ANIMATION_MULTIPLIER);
+        mOtherRowFadeOutAnimator.addUpdateListener(fadeOutListener);
+        mOtherRowFadeOutAnimator.setInterpolator(mLinearInterpolator);
     }
 
     /**
@@ -691,8 +757,8 @@ public class PlaybackSupportFragment extends Fragment {
             mControlVisibleBeforeOnCreateView = show;
             return;
         }
-        // force no animation when fragment is not resumed
-        if (!isResumed()) {
+        // force no animation when fragment is not resumed or system animations are disabled
+        if (!isResumed() || !MotionSpec.areAnimationsEnabled(getContext())) {
             animation = false;
         }
         if (show == mControlVisible) {

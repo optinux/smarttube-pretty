@@ -74,8 +74,11 @@
     <!-- Shared text / scrim / badge tokens -->
     <color name="m3_on_surface">#ECEDF2</color>
     <color name="m3_on_surface_variant">#A4ACBE</color>
-    <color name="m3_on_surface_muted">#7E879B</color>
+    <!-- Upgraded from #7E879B for >=4.5:1 WCAG AA legibility on surfaceContainerHigh/Highest -->
+    <color name="m3_on_surface_muted">#96A0B5</color>
     <color name="tv_on_surface_variant">#B3BACB</color>
+    <color name="m3_inverse_surface">#E6E8EE</color>
+    <color name="m3_inverse_on_surface">#1A1D24</color>
     <color name="m3_oled_surface">#000000</color>
     <color name="m3_error">#FFB4AB</color>
     <color name="m3_on_error">#690005</color>
@@ -122,6 +125,11 @@
     <color name="m3_grey_on_primary_container">#FFDAD6</color>
     <color name="m3_grey_secondary_container">#2D3340</color>
     <color name="m3_grey_on_secondary_container">#F2F4F8</color>
+    <color name="m3_grey_tertiary">#E5C185</color>
+    <color name="m3_grey_on_tertiary">#422C00</color>
+    <color name="m3_grey_tertiary_container">#5C4110</color>
+    <color name="m3_grey_on_tertiary_container">#FFDFAA</color>
+    <color name="m3_grey_inverse_primary">#B42723</color>
     <color name="m3_grey_outline">#F4C2BD</color>
     <color name="m3_grey_outline_variant">#343A48</color>
     <color name="m3_grey_accent_red">#FF4E45</color>
@@ -138,6 +146,11 @@
     <color name="m3_teal_on_primary_container">#B8F2FA</color>
     <color name="m3_teal_secondary_container">#213B40</color>
     <color name="m3_teal_on_secondary_container">#DCEFF2</color>
+    <color name="m3_teal_tertiary">#BAC6EA</color>
+    <color name="m3_teal_on_tertiary">#24304D</color>
+    <color name="m3_teal_tertiary_container">#3B4664</color>
+    <color name="m3_teal_on_tertiary_container">#DAE2FF</color>
+    <color name="m3_teal_inverse_primary">#006874</color>
     <color name="m3_teal_outline">#A8E3EE</color>
     <color name="m3_teal_outline_variant">#2D4147</color>
 
@@ -153,6 +166,11 @@
     <color name="m3_red_on_primary_container">#FFDAD6</color>
     <color name="m3_red_secondary_container">#4A2529</color>
     <color name="m3_red_on_secondary_container">#FCE8E6</color>
+    <color name="m3_red_tertiary">#E6C18D</color>
+    <color name="m3_red_on_tertiary">#432C06</color>
+    <color name="m3_red_tertiary_container">#5C4219</color>
+    <color name="m3_red_on_tertiary_container">#FFDEA8</color>
+    <color name="m3_red_inverse_primary">#A62028</color>
     <color name="m3_red_outline">#F4C7C3</color>
     <color name="m3_red_outline_variant">#4D3237</color>
 
@@ -188,6 +206,11 @@
     <color name="m3_mono_on_primary_container">#FFFFFF</color>
     <color name="m3_mono_secondary_container">#2D2D35</color>
     <color name="m3_mono_on_secondary_container">#F2F2F7</color>
+    <color name="m3_mono_tertiary">#C8C8D4</color>
+    <color name="m3_mono_on_tertiary">#26262E</color>
+    <color name="m3_mono_tertiary_container">#3E3E4A</color>
+    <color name="m3_mono_on_tertiary_container">#ECECF5</color>
+    <color name="m3_mono_inverse_primary">#484852</color>
     <color name="m3_mono_outline">#D4D4DD</color>
     <color name="m3_mono_outline_variant">#33333D</color>
 
@@ -203,6 +226,11 @@
     <color name="m3_blue_on_primary_container">#D6E7FF</color>
     <color name="m3_blue_secondary_container">#233654</color>
     <color name="m3_blue_on_secondary_container">#E4EEFF</color>
+    <color name="m3_blue_tertiary">#D6BCE6</color>
+    <color name="m3_blue_on_tertiary">#3B2649</color>
+    <color name="m3_blue_tertiary_container">#533C61</color>
+    <color name="m3_blue_on_tertiary_container">#F3DAFF</color>
+    <color name="m3_blue_inverse_primary">#285EA7</color>
     <color name="m3_blue_outline">#C7DEF8</color>
     <color name="m3_blue_outline_variant">#303E58</color>
 

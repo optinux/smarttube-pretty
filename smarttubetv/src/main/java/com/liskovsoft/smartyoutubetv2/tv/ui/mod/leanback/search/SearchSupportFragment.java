@@ -357,12 +357,13 @@ public class SearchSupportFragment extends Fragment {
         float pillRadius = context.getResources().getDimension(com.liskovsoft.smartyoutubetv2.tv.R.dimen.m3_pill_corner_radius);
         int focusStrokePx = context.getResources().getDimensionPixelSize(com.liskovsoft.smartyoutubetv2.tv.R.dimen.m3_focus_stroke_width);
 
+        boolean delegateSearchBarFocus = handlesSearchBarFocusInSubclass(context);
         mSearchTextEditor = mSearchBar.findViewById(R.id.lb_search_text_editor);
         if (mSearchTextEditor != null) {
             mSearchTextEditor.setTextColor(onSurface);
             mSearchTextEditor.setHintTextColor(onSurfaceVariant);
         }
-        if (searchBarItems != null) {
+        if (searchBarItems != null && !delegateSearchBarFocus) {
             boolean initiallyFocused = mSearchTextEditor.hasFocus();
             applySearchBarFocus(searchBarItems, initiallyFocused, surfaceHigh, surfaceHighest,
                     outline, focusStrokePx, pillRadius, false);
@@ -371,7 +372,7 @@ public class SearchSupportFragment extends Fragment {
         mSearchTextEditor.setOnFocusChangeListener((v, focused) -> {
             Log.d(TAG, "on search field focused");
 
-            if (searchBarItems != null) {
+            if (searchBarItems != null && !delegateSearchBarFocus) {
                 applySearchBarFocus(searchBarItems, focused, surfaceHigh, surfaceHighest,
                         outline, focusStrokePx, pillRadius, true);
             }
@@ -493,6 +494,14 @@ public class SearchSupportFragment extends Fragment {
             onSetSearchResultProvider();
         }
         return root;
+    }
+
+    /**
+     * Subclasses that drive their own redesigned search pill focus transition return {@code true}
+     * so only a single focus animation runs on {@code mSearchTextEditor} focus changes.
+     */
+    protected boolean handlesSearchBarFocusInSubclass(Context context) {
+        return false;
     }
 
     private static void applySearchBarFocus(

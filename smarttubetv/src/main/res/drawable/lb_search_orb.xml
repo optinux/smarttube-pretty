@@ -16,7 +16,8 @@
 -->
 
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="oval">
-    <!-- M3 Expressive clean tonal orb at rest; focus stroke applied dynamically -->
+    android:shape="rectangle">
+    <!-- M3 Expressive clean tonal orb at rest; focus stroke and corner morph (24dp <-> 12dp) applied dynamically -->
+    <corners android:radius="24dp"/>
     <solid android:color="@android:color/transparent"/>
 </shape>

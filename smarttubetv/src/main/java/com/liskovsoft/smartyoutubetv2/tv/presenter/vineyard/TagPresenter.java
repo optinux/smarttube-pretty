@@ -91,6 +91,8 @@ public class TagPresenter extends LongClickPresenter {
             M3Motion.cancelFocusAnimations(view);
         }
 
+        view.setTextEmphasized(selected);
+
         int fromBg = selected ? mDefaultBackgroundColor : mSelectedBackgroundColor;
         int toBg = selected ? mSelectedBackgroundColor : mDefaultBackgroundColor;
         int fromStroke = selected ? (mTvRedesign ? mHairlineColor : 0) : mOutlineColor;

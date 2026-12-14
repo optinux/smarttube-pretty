@@ -422,6 +422,17 @@ class MessagesListStyle extends Style {
                              @ColorInt int focusStrokeColor,
                              @ColorInt int textColor,
                              @ColorInt int linkColor) {
+        int defaultFocusStrokePx = Math.max(1, Math.round(3f * context.getResources().getDisplayMetrics().density));
+        setIncomingM3Colors(context, normalBg, selectedBg, focusStrokeColor, defaultFocusStrokePx, textColor, linkColor);
+    }
+
+    void setIncomingM3Colors(Context context,
+                             @ColorInt int normalBg,
+                             @ColorInt int selectedBg,
+                             @ColorInt int focusStrokeColor,
+                             int focusStrokePx,
+                             @ColorInt int textColor,
+                             @ColorInt int linkColor) {
         this.incomingDefaultBubbleColor = normalBg;
         this.incomingDefaultBubblePressedColor = selectedBg;
         this.incomingDefaultBubbleSelectedColor = selectedBg;
@@ -429,15 +440,35 @@ class MessagesListStyle extends Style {
         this.incomingTextColor = textColor;
         this.incomingTextLinkColor = linkColor;
         this.incomingBubbleRadiusPx = context.getResources().getDimension(R.dimen.message_bubble_corners_radius);
-        this.incomingFocusStrokePx = Math.max(1, Math.round(2f * context.getResources().getDisplayMetrics().density));
+        this.incomingFocusStrokePx = Math.max(0, focusStrokePx);
         this.hasCustomM3Theme = true;
+    }
+
+    void setIncomingFocusStrokePx(int focusStrokePx) {
+        this.incomingFocusStrokePx = Math.max(0, focusStrokePx);
     }
 
     boolean hasCustomM3Theme() {
         return hasCustomM3Theme;
     }
 
-    private Drawable createM3BubbleDrawable(@ColorInt int fillColor, @ColorInt int strokeColor, int strokeWidthPx) {
+    int getIncomingDefaultBubbleColor() {
+        return incomingDefaultBubbleColor;
+    }
+
+    int getIncomingDefaultBubbleSelectedColor() {
+        return incomingDefaultBubbleSelectedColor;
+    }
+
+    int getIncomingFocusStrokeColor() {
+        return incomingFocusStrokeColor;
+    }
+
+    int getIncomingFocusStrokePx() {
+        return incomingFocusStrokePx;
+    }
+
+    GradientDrawable createM3BubbleDrawable(@ColorInt int fillColor, @ColorInt int strokeColor, int strokeWidthPx) {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setShape(GradientDrawable.RECTANGLE);
         drawable.setCornerRadius(incomingBubbleRadiusPx);

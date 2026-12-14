@@ -25,6 +25,7 @@ import com.stfalcon.chatkit.commons.models.IMessage;
 import com.stfalcon.chatkit.messages.MessagesList;
 import com.stfalcon.chatkit.messages.MessagesListAdapter;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class CommentsPreferenceDialogFragment extends LeanbackPreferenceDialogFragment {
@@ -129,15 +130,29 @@ public class CommentsPreferenceDialogFragment extends LeanbackPreferenceDialogFr
                     return;
                 }
 
-                for (CommentItem commentItem : commentGroup.getComments()) {
+                List<CommentItem> comments = commentGroup.getComments();
+                List<ChatItemMessage> batch = new ArrayList<>(comments.size());
+                for (CommentItem commentItem : comments) {
                     if (ChatItemMessage.shouldSplit(commentItem)) {
                         List<ChatItemMessage> split = ChatItemMessage.fromSplit(view.getContext(), commentItem);
                         for (ChatItemMessage splitItem : split) {
-                            appendMessage(adapter, splitItem);
+                            if (IMessage.checkMessage(splitItem)) {
+                                batch.add(splitItem);
+                            }
                         }
                     } else {
-                        appendMessage(adapter, ChatItemMessage.from(view.getContext(), commentItem));
+                        ChatItemMessage message = ChatItemMessage.from(view.getContext(), commentItem);
+                        if (IMessage.checkMessage(message)) {
+                            batch.add(message);
+                        }
                     }
+                }
+                if (!batch.isEmpty()) {
+                    if (mFocusedMessage == null) {
+                        mFocusedMessage = batch.get(0);
+                        adapter.setFocusedMessage(mFocusedMessage);
+                    }
+                    adapter.addBatchToStart(batch, false);
                 }
                 if (adapter.getMessagesCount() == 0) { // No comments under the video
                     adapter.setLoadingMessage(mCommentsReceiver.getErrorMessage());
@@ -181,15 +196,6 @@ public class CommentsPreferenceDialogFragment extends LeanbackPreferenceDialogFr
         }
 
         return view;
-    }
-
-    private void appendMessage(MessagesListAdapter<ChatItemMessage> adapter, ChatItemMessage message) {
-        adapter.addToStart(message, false);
-
-        if (mFocusedMessage == null && IMessage.checkMessage(message)) {
-            mFocusedMessage = message;
-            adapter.setFocusedMessage(message);
-        }
     }
 
     private void syncMessage(MessagesListAdapter<ChatItemMessage> adapter, ChatItemMessage message) {

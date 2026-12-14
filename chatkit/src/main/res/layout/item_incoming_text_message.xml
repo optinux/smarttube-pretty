@@ -5,7 +5,6 @@
 <!-- Margins: android:layout_marginBottom="3dp"->"7dp" -->
 <com.stfalcon.chatkit.commons.widgets.FocusFixRelativeLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="11dp"
@@ -24,9 +23,8 @@
         android:layout_marginEnd="10dp"
         android:layout_marginRight="10dp" />
 
-    <!-- Stretch bubble: android:layout_width="wrap_content"->"match_parent" -->
-    <!-- Stretch bubble: app:justifyContent="flex_end"->"flex_start" -->
-    <com.google.android.flexbox.FlexboxLayout
+    <!-- Flat vertical LinearLayout replaces heavyweight FlexboxLayout for crisp live-chat measure performance -->
+    <LinearLayout
         android:id="@id/bubble"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -34,11 +32,7 @@
         android:layout_marginRight="@dimen/message_incoming_bubble_margin_right"
         android:layout_toEndOf="@id/messageUserAvatar"
         android:layout_toRightOf="@id/messageUserAvatar"
-        android:orientation="vertical"
-        app:alignContent="stretch"
-        app:alignItems="stretch"
-        app:flexWrap="wrap"
-        app:justifyContent="flex_start">
+        android:orientation="vertical">
 
         <!-- Tweaks from video info dialog: leanback_list_preference_fragment.xml:26 -->
         <!-- More info: com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.LeanbackListPreferenceDialogFragment -->
@@ -46,7 +40,7 @@
         <!-- add android:maxLines="130" (max 130, optimal for reading 50) -->
         <TextView
             android:id="@id/messageText"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif"
             android:lineSpacingMultiplier="1.22"
@@ -56,11 +50,11 @@
             android:id="@id/messageTime"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_below="@id/messageText"
+            android:layout_gravity="end"
+            android:layout_marginTop="2dp"
             android:layout_marginLeft="8dp"
-            android:layout_marginStart="8dp"
-            app:layout_alignSelf="center" />
+            android:layout_marginStart="8dp" />
 
-    </com.google.android.flexbox.FlexboxLayout>
+    </LinearLayout>
 
 </com.stfalcon.chatkit.commons.widgets.FocusFixRelativeLayout>

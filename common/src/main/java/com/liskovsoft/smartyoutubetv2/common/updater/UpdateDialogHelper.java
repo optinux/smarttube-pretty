@@ -3,7 +3,9 @@ package com.liskovsoft.smartyoutubetv2.common.updater;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.PorterDuff;
 import android.os.Build;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
@@ -144,15 +146,11 @@ public final class UpdateDialogHelper {
         bodyView.setPadding(padH, padV, padH, padV);
         bodyView.setTextSize(tvRedesign ? 16f : 15f);
         bodyView.setLineSpacing(0f, tvRedesign ? 1.25f : 1.2f);
-        if (tvRedesign) {
-            ThemePaletteHelper.M3Palette activePalette = ThemePaletteHelper.getActivePalette(activity);
-            int bodyColor = activePalette != null && activePalette.overrideSurfaces
-                    ? activePalette.onSurface
-                    : ContextCompat.getColor(activity, R.color.dialog_text_color);
-            bodyView.setTextColor(bodyColor);
-        } else {
-            bodyView.setTextColor(0xFFECEDF2);
-        }
+        ThemePaletteHelper.M3Palette activePalette = ThemePaletteHelper.getActivePalette(activity);
+        int bodyColor = activePalette != null && activePalette.overrideSurfaces
+                ? activePalette.onSurface
+                : resolveThemeColor(activity, "m3OnSurface", ContextCompat.getColor(activity, R.color.dialog_text_color));
+        bodyView.setTextColor(bodyColor);
         bodyView.setText(buildUpdateSummary(activity, manifest, requiresUpgrade));
         scrollView.addView(bodyView);
 
@@ -198,10 +196,28 @@ public final class UpdateDialogHelper {
         TextView detailView = view.findViewById(R.id.update_progress_detail);
 
         ThemePaletteHelper.M3Palette palette = ThemePaletteHelper.getActivePalette(activity);
-        if (palette != null && Build.VERSION.SDK_INT >= 21) {
-            ColorStateList tint = ColorStateList.valueOf(palette.progressPrimary);
+        int statusColor = palette != null && palette.overrideSurfaces
+                ? palette.onSurface
+                : resolveThemeColor(activity, "m3OnSurface", ContextCompat.getColor(activity, R.color.dialog_text_color));
+        int detailColor = palette != null && palette.overrideSurfaces
+                ? palette.onSurfaceVariant
+                : resolveThemeColor(activity, "m3OnSurfaceVariant", ContextCompat.getColor(activity, R.color.dialog_text_variant_color));
+        statusView.setTextColor(statusColor);
+        detailView.setTextColor(detailColor);
+
+        int progressColor = palette != null
+                ? palette.progressPrimary
+                : resolveThemeColor(activity, "m3Primary", ContextCompat.getColor(activity, R.color.dialog_text_color));
+        int trackColor = palette != null && palette.overrideSurfaces
+                ? palette.surfaceContainerHighest
+                : resolveThemeColor(activity, "m3SurfaceContainerHighest", 0xFF282E3A);
+        if (Build.VERSION.SDK_INT >= 21) {
+            ColorStateList tint = ColorStateList.valueOf(progressColor);
             progressBar.setProgressTintList(tint);
             progressBar.setIndeterminateTintList(tint);
+            progressBar.setProgressBackgroundTintList(ColorStateList.valueOf(trackColor));
+        } else if (progressBar.getProgressDrawable() != null) {
+            progressBar.getProgressDrawable().setColorFilter(progressColor, PorterDuff.Mode.SRC_IN);
         }
 
         if (manifest.getSizeBytes() > 0) {
@@ -264,6 +280,23 @@ public final class UpdateDialogHelper {
         if (positive != null) {
             positive.requestFocus();
         }
+    }
+
+    private static int resolveThemeColor(Context context, String attrName, int fallback) {
+        if (context == null) {
+            return fallback;
+        }
+        int attrId = context.getResources().getIdentifier(attrName, "attr", context.getPackageName());
+        if (attrId != 0) {
+            TypedValue out = new TypedValue();
+            if (context.getTheme().resolveAttribute(attrId, out, true)) {
+                if (out.resourceId != 0) {
+                    return ContextCompat.getColor(context, out.resourceId);
+                }
+                return out.data;
+            }
+        }
+        return fallback;
     }
 
     private static String buildUpdateSummary(Context context, UpdateManifest manifest, boolean requiresUpgrade) {

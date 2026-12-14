@@ -51,12 +51,15 @@ import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 import java.util.List;
+import java.util.WeakHashMap;
 
 @SuppressWarnings("deprecation")
 public class AppDialogFragment extends LeanbackSettingsFragment implements AppDialogView {
     private static final String TAG = AppDialogFragment.class.getSimpleName();
+    private static final Typeface TYPEFACE_BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD);
     private static final Typeface TYPEFACE_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private static final Typeface TYPEFACE_REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
+    private static final WeakHashMap<View, ColorStateList> TINTED_ROW_VIEWS = new WeakHashMap<>();
     private AppDialogPresenter mPresenter;
     private AppPreferenceManager mManager;
     private boolean mIsTransparent;
@@ -374,6 +377,10 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
                 context, R.attr.m3OnSurface, R.color.m3_on_surface);
         int onSecondaryContainer = ViewUtil.getThemeColor(
                 context, R.attr.m3OnSecondaryContainer, R.color.m3_grey_on_secondary_container);
+        int primaryContainer = ViewUtil.getThemeColor(
+                context, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
+        int onPrimaryContainer = ViewUtil.getThemeColor(
+                context, R.attr.m3OnPrimaryContainer, R.color.m3_grey_on_primary_container);
         int tvOnSurfaceVariant = ViewUtil.getTvOnSurfaceVariantColor(context);
         int primaryColor = ViewUtil.getThemeColor(
                 context, R.attr.m3Primary, R.color.m3_grey_primary);
@@ -450,10 +457,14 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
             gridView.setPaddingRelative(padH, padTop, padH, padBottom);
             gridView.setClipToPadding(false);
             gridView.setClipChildren(false);
-            gridView.setVerticalSpacing(Math.round(6 * density));
+            gridView.setVerticalSpacing(Math.round(2 * density));
 
-            float outerItemRadius = context.getResources().getDimension(R.dimen.m3_card_small_corner_radius);
+            float outerItemRadius = context.getResources().getDimension(R.dimen.m3_card_corner_radius);
             float innerItemRadius = context.getResources().getDimension(R.dimen.m3_segment_inner_corner_radius);
+            final float[] mRadiiSingle = M3Motion.buildSegmentedRadii(outerItemRadius, innerItemRadius, true, true);
+            final float[] mRadiiFirst = M3Motion.buildSegmentedRadii(outerItemRadius, innerItemRadius, true, false);
+            final float[] mRadiiMiddle = M3Motion.buildSegmentedRadii(outerItemRadius, innerItemRadius, false, false);
+            final float[] mRadiiLast = M3Motion.buildSegmentedRadii(outerItemRadius, innerItemRadius, false, true);
             int strokeWidthPx = ViewUtil.getTvFocusStrokePx(context);
             int restingFill = surfaceContainer;
             int focusedFill = ViewUtil.getThemeColor(
@@ -467,9 +478,13 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
                     int count = adapter != null ? adapter.getItemCount() : 0;
                     boolean isFirst = position == 0;
                     boolean isLast = count > 0 && position == count - 1;
-                    float[] radii = M3Motion.buildSegmentedRadii(outerItemRadius, innerItemRadius, isFirst, isLast);
+                    float[] radii = selectSegmentedRadii(
+                            mRadiiSingle, mRadiiFirst, mRadiiMiddle, mRadiiLast, isFirst, isLast);
 
                     boolean initiallyFocused = child.hasFocus();
+                    boolean isCheckedRow = child.isActivated();
+                    int rowRestFill = isCheckedRow ? primaryContainer : restingFill;
+                    int rowFocusedFill = isCheckedRow ? primaryContainer : focusedFill;
                     M3Motion.cancelFocusAnimations(child);
                     float restScale = initiallyFocused ? M3Motion.FOCUS_SCALE_SUBTLE : 1.0f;
                     child.setScaleX(restScale);
@@ -477,8 +492,8 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
                     M3Motion.applyCardFocusTransition(
                             child,
                             initiallyFocused,
-                            initiallyFocused ? restingFill : focusedFill,
-                            initiallyFocused ? focusedFill : restingFill,
+                            initiallyFocused ? rowRestFill : rowFocusedFill,
+                            initiallyFocused ? rowFocusedFill : rowRestFill,
                             initiallyFocused ? Color.TRANSPARENT : focusedStroke,
                             initiallyFocused ? focusedStroke : Color.TRANSPARENT,
                             initiallyFocused ? 0 : strokeWidthPx,
@@ -488,8 +503,9 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
                             null);
                     styleSideSheetRowTypography(
                             child,
-                            initiallyFocused ? onSecondaryContainer : onSurface,
-                            tvOnSurfaceVariant);
+                            isCheckedRow ? onPrimaryContainer : (initiallyFocused ? onSecondaryContainer : onSurface),
+                            tvOnSurfaceVariant,
+                            isCheckedRow ? TYPEFACE_BOLD : TYPEFACE_MEDIUM);
                     if (child.getTag(R.id.m3_focus_listener_attached) == null) {
                         // Store original listener once so recycled rows do not wrap listeners repeatedly
                         final View.OnFocusChangeListener prevListener = child.getOnFocusChangeListener();
@@ -498,11 +514,14 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
                             if (prevListener != null) {
                                 prevListener.onFocusChange(v, hasFocus);
                             }
+                            boolean checked = v.isActivated();
+                            int vRestFill = checked ? primaryContainer : restingFill;
+                            int vFocusedFill = checked ? primaryContainer : focusedFill;
                             M3Motion.applyCardFocusTransition(
                                     v,
                                     hasFocus,
-                                    hasFocus ? restingFill : focusedFill,
-                                    hasFocus ? focusedFill : restingFill,
+                                    hasFocus ? vRestFill : vFocusedFill,
+                                    hasFocus ? vFocusedFill : vRestFill,
                                     hasFocus ? Color.TRANSPARENT : focusedStroke,
                                     hasFocus ? focusedStroke : Color.TRANSPARENT,
                                     hasFocus ? 0 : strokeWidthPx,
@@ -512,12 +531,16 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
                                     null);
                             styleSideSheetRowTypography(
                                     v,
-                                    hasFocus ? onSecondaryContainer : onSurface,
-                                    tvOnSurfaceVariant);
+                                    checked ? onPrimaryContainer : (hasFocus ? onSecondaryContainer : onSurface),
+                                    tvOnSurfaceVariant,
+                                    checked ? TYPEFACE_BOLD : TYPEFACE_MEDIUM);
                             M3Motion.animateFocusScale(v, hasFocus, M3Motion.FOCUS_SCALE_SUBTLE);
                         });
                     }
-                    tintCompoundButtons(child, buttonTint);
+                    if (TINTED_ROW_VIEWS.get(child) != buttonTint) {
+                        tintCompoundButtons(child, buttonTint);
+                        TINTED_ROW_VIEWS.put(child, buttonTint);
+                    }
                 }
             });
         }
@@ -586,10 +609,14 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
             gridView.setPaddingRelative(padH, padTop, padH, padBottom);
             gridView.setClipToPadding(false);
             gridView.setClipChildren(false);
-            gridView.setVerticalSpacing(Math.round(3 * density));
+            gridView.setVerticalSpacing(Math.round(2 * density));
 
-            float outerItemRadius = context.getResources().getDimension(R.dimen.m3_card_small_corner_radius);
+            float outerItemRadius = context.getResources().getDimension(R.dimen.m3_card_corner_radius);
             float innerItemRadius = context.getResources().getDimension(R.dimen.m3_segment_inner_corner_radius);
+            final float[] mRadiiSingle = M3Motion.buildSegmentedRadii(outerItemRadius, innerItemRadius, true, true);
+            final float[] mRadiiFirst = M3Motion.buildSegmentedRadii(outerItemRadius, innerItemRadius, true, false);
+            final float[] mRadiiMiddle = M3Motion.buildSegmentedRadii(outerItemRadius, innerItemRadius, false, false);
+            final float[] mRadiiLast = M3Motion.buildSegmentedRadii(outerItemRadius, innerItemRadius, false, true);
             int strokeWidthPx = context.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
             int surfaceContainerHigh = ViewUtil.getThemeColor(
                     context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
@@ -605,7 +632,8 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
                     int count = adapter != null ? adapter.getItemCount() : 0;
                     boolean isFirst = position == 0;
                     boolean isLast = count > 0 && position == count - 1;
-                    float[] radii = M3Motion.buildSegmentedRadii(outerItemRadius, innerItemRadius, isFirst, isLast);
+                    float[] radii = selectSegmentedRadii(
+                            mRadiiSingle, mRadiiFirst, mRadiiMiddle, mRadiiLast, isFirst, isLast);
 
                     boolean initiallyFocused = child.hasFocus();
                     M3Motion.cancelFocusAnimations(child);
@@ -647,7 +675,10 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
                             M3Motion.animateFocusScale(v, hasFocus, M3Motion.FOCUS_SCALE_SUBTLE);
                         });
                     }
-                    tintCompoundButtons(child, buttonTint);
+                    if (TINTED_ROW_VIEWS.get(child) != buttonTint) {
+                        tintCompoundButtons(child, buttonTint);
+                        TINTED_ROW_VIEWS.put(child, buttonTint);
+                    }
                 }
             });
         }
@@ -699,11 +730,30 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
         }
     }
 
-    private static void styleSideSheetRowTypography(View row, int titleColor, int summaryColor) {
+    private static float[] selectSegmentedRadii(
+            float[] radiiSingle,
+            float[] radiiFirst,
+            float[] radiiMiddle,
+            float[] radiiLast,
+            boolean isFirst,
+            boolean isLast) {
+        if (isFirst && isLast) {
+            return radiiSingle;
+        }
+        if (isFirst) {
+            return radiiFirst;
+        }
+        if (isLast) {
+            return radiiLast;
+        }
+        return radiiMiddle;
+    }
+
+    private static void styleSideSheetRowTypography(View row, int titleColor, int summaryColor, Typeface titleTypeface) {
         TextView titleView = row.findViewById(android.R.id.title);
         if (titleView != null) {
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            titleView.setTypeface(TYPEFACE_MEDIUM);
+            titleView.setTypeface(titleTypeface);
             titleView.setTextColor(titleColor);
         }
         TextView summaryView = row.findViewById(android.R.id.summary);
@@ -716,7 +766,10 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
 
     public static void tintCompoundButtons(View view, ColorStateList tint) {
         if (view instanceof CompoundButton) {
-            CompoundButtonCompat.setButtonTintList((CompoundButton) view, tint);
+            CompoundButton cb = (CompoundButton) view;
+            if (CompoundButtonCompat.getButtonTintList(cb) != tint) {
+                CompoundButtonCompat.setButtonTintList(cb, tint);
+            }
         } else if (view instanceof ViewGroup) {
             ViewGroup vg = (ViewGroup) view;
             for (int i = 0; i < vg.getChildCount(); i++) {

@@ -6,6 +6,8 @@ import android.widget.FrameLayout;
 
 import androidx.leanback.widget.RowPresenter;
 
+import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
+import com.liskovsoft.smartyoutubetv2.common.utils.ThemePaletteHelper;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.m3e.M3ChipBarView;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
@@ -58,8 +60,23 @@ public class ShelfChipPresenter extends RowPresenter {
         ChipViewHolder chipVh = (ChipViewHolder) vh;
         ShelfChipRow row = (ShelfChipRow) item;
         chipVh.row = row;
-        chipVh.chipBar.refreshThemeColors();
+        int themeSignature = computeThemeSignature(chipVh.chipBar.getContext());
+        if (chipVh.lastThemeSignature != themeSignature) {
+            chipVh.lastThemeSignature = themeSignature;
+            chipVh.chipBar.refreshThemeColors();
+        }
         chipVh.chipBar.setChips(row.getChips(), row.getSelectedIndex());
+    }
+
+    private static int computeThemeSignature(Context ctx) {
+        MainUIData uiData = MainUIData.instance(ctx);
+        MainUIData.ColorScheme scheme = uiData.getColorScheme();
+        ThemePaletteHelper.M3Palette palette = ThemePaletteHelper.getActivePalette(ctx);
+        int sig = scheme != null ? scheme.hashCode() : 0;
+        sig = 31 * sig + uiData.getAccentColor();
+        sig = 31 * sig + System.identityHashCode(palette);
+        sig = 31 * sig + (ViewUtil.isTvRedesignEnabled(ctx) ? 1 : 0);
+        return sig;
     }
 
     @Override
@@ -73,10 +90,12 @@ public class ShelfChipPresenter extends RowPresenter {
     private static final class ChipViewHolder extends ViewHolder {
         final M3ChipBarView chipBar;
         ShelfChipRow row;
+        int lastThemeSignature;
 
         ChipViewHolder(FrameLayout wrapper, M3ChipBarView chipBar) {
             super(wrapper);
             this.chipBar = chipBar;
+            this.lastThemeSignature = computeThemeSignature(wrapper.getContext());
             this.chipBar.setOnChipSelectedListener((index, chipItem) -> {
                 if (row != null) {
                     row.setSelectedIndex(index);

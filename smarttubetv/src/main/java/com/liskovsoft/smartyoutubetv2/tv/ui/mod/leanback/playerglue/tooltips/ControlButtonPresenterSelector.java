@@ -17,6 +17,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -107,6 +108,7 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
         private int mActiveFocusedFill;
         private int mOutline;
         private int mOnSurface;
+        private int mActiveDefaultTint;
         private int mFocusedTint;
         private int mActiveFocusedTint;
         private int mHeroDefaultFill;
@@ -116,6 +118,8 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
         private int mFocusedStrokePx;
         private float mPillRadius;
         private float mSquircleRadius;
+        private float mToggleRadius;
+        private float mPressedRadius;
 
         ControlButtonPresenter(int layoutResourceId) {
             mLayoutResourceId = layoutResourceId;
@@ -167,21 +171,28 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
             boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
             mDefaultFill = ColorUtils.setAlphaComponent(surfaceColor, isPrimary ? 195 : (tvRedesign ? 175 : 170));
             mActiveDefaultFill = ColorUtils.setAlphaComponent(secondaryContainer, 224);
+            mActiveDefaultTint = onSecondaryContainer;
             mFocusedFill = ColorUtils.setAlphaComponent(
                     (isPrimary || !tvRedesign) ? primaryContainer : secondaryContainer, tvRedesign ? 245 : 242);
             mFocusedTint = (isPrimary || !tvRedesign) ? mOnPrimaryContainer : onSecondaryContainer;
             mActiveFocusedFill = tvRedesign
                     ? ColorUtils.setAlphaComponent(primaryContainer, 245)
                     : mFocusedFill;
-            mActiveFocusedTint = tvRedesign ? mOnPrimaryContainer : mFocusedTint;
+            mActiveFocusedTint = mOnPrimaryContainer;
             mHeroDefaultFill = ColorUtils.setAlphaComponent(primaryContainer, 232);
             mHeroFocusedFill = ColorUtils.setAlphaComponent(primary, 248);
 
             mFocusedStrokePx = ViewUtil.getTvFocusStrokePx(context);
-            mPillRadius = context.getResources().getDimension(
+            float buttonHeight = context.getResources().getDimension(
+                    isPrimary ? R.dimen.lb_control_button_height : R.dimen.lb_control_button_secondary_height);
+            float pillDimen = context.getResources().getDimension(
                     com.liskovsoft.smartyoutubetv2.tv.R.dimen.m3_pill_corner_radius);
+            mPillRadius = Math.min(pillDimen, buttonHeight / 2f);
             mSquircleRadius = context.getResources().getDimension(
                     com.liskovsoft.smartyoutubetv2.tv.R.dimen.m3_card_corner_radius);
+            mToggleRadius = context.getResources().getDimension(
+                    com.liskovsoft.smartyoutubetv2.tv.R.dimen.m3_card_small_corner_radius);
+            mPressedRadius = 8f * context.getResources().getDisplayMetrics().density;
             mThemeResolved = true;
         }
 
@@ -215,6 +226,7 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                     mActiveFocusedFill,
                     mOutline,
                     mOnSurface,
+                    mActiveDefaultTint,
                     mFocusedTint,
                     mActiveFocusedTint,
                     mHeroDefaultFill,
@@ -223,7 +235,9 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                     mOnPrimary,
                     mFocusedStrokePx,
                     mPillRadius,
-                    mSquircleRadius);
+                    mSquircleRadius,
+                    mToggleRadius,
+                    mPressedRadius);
             vh.mFocusListener = listener;
             vh.mFocusableView.setOnFocusChangeListener(listener);
             // Drive press scale on vh.view (the same target FocusScaleListener scales) so vh.mFocusableView
@@ -233,8 +247,10 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                 float baseScale = listener.getCurrentRestingScale();
                 if (action == MotionEvent.ACTION_DOWN) {
                     M3Motion.animatePressScale(vh.view, true, baseScale);
+                    listener.onPressStateChanged(true);
                 } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                     M3Motion.animatePressScale(vh.view, false, baseScale);
+                    listener.onPressStateChanged(false);
                 }
                 return false;
             });
@@ -243,8 +259,10 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                     float baseScale = listener.getCurrentRestingScale();
                     if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
                         M3Motion.animatePressScale(vh.view, true, baseScale);
+                        listener.onPressStateChanged(true);
                     } else if (event.getAction() == KeyEvent.ACTION_UP) {
                         M3Motion.animatePressScale(vh.view, false, baseScale);
+                        listener.onPressStateChanged(false);
                     }
                 }
                 return false;
@@ -327,9 +345,14 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                 boolean isActiveToggle = !isHero
                         && action instanceof PlaybackControlsRow.MultiAction
                         && ((PlaybackControlsRow.MultiAction) action).getIndex() > 0;
-                boolean preserveIcon = actionPadding > 0 || isActiveToggle;
+                // Only preserve full-color channel/media artwork; active toggle glyphs tint cleanly for >=4.5:1 contrast.
+                boolean preserveIcon = actionPadding > 0;
                 vh.mFocusListener.configure(isHero, isActiveToggle, preserveIcon);
-                vh.mFocusListener.syncImmediate(vh.mFocusableView.hasFocus());
+                if (sameActionStateChanged) {
+                    vh.mFocusListener.syncStateChange(vh.mFocusableView.hasFocus());
+                } else {
+                    vh.mFocusListener.syncImmediate(vh.mFocusableView.hasFocus());
+                }
             }
         }
 
@@ -343,6 +366,9 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
             vh.mFocusableView.setScaleX(1.0f);
             vh.mFocusableView.setScaleY(1.0f);
             M3Motion.cancelFocusAnimations(vh.mFocusableView);
+            if (vh.mFocusListener != null) {
+                vh.mFocusListener.resetPressState();
+            }
             vh.mBoundActionId = View.NO_ID;
             vh.mBoundActionIndex = -1;
             vh.mIcon.animate().cancel();
@@ -390,6 +416,7 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
             private final int mActiveFocusedFill;
             private final int mNormalFocusedStroke;
             private final int mNormalDefaultTint;
+            private final int mActiveDefaultTint;
             private final int mNormalFocusedTint;
             private final int mActiveFocusedTint;
             private final int mHeroDefaultFill;
@@ -399,9 +426,12 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
             private final int mFocusedStrokePx;
             private final float mPillRadius;
             private final float mSquircleRadius;
+            private final float mToggleRadius;
+            private final float mPressedRadius;
             private boolean mIsHero;
             private boolean mIsActiveToggle;
             private boolean mPreserveIconColor;
+            private boolean mIsPressed;
 
             FocusScaleListener(
                     View targetView,
@@ -414,6 +444,7 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                     int activeFocusedFill,
                     int normalFocusedStroke,
                     int normalDefaultTint,
+                    int activeDefaultTint,
                     int normalFocusedTint,
                     int activeFocusedTint,
                     int heroDefaultFill,
@@ -422,7 +453,9 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                     int heroFocusedTint,
                     int focusedStrokePx,
                     float pillRadius,
-                    float squircleRadius) {
+                    float squircleRadius,
+                    float toggleRadius,
+                    float pressedRadius) {
                 mTargetView = targetView;
                 mSurfaceView = surfaceView;
                 mIconView = iconView;
@@ -433,6 +466,7 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                 mActiveFocusedFill = activeFocusedFill;
                 mNormalFocusedStroke = normalFocusedStroke;
                 mNormalDefaultTint = normalDefaultTint;
+                mActiveDefaultTint = activeDefaultTint;
                 mNormalFocusedTint = normalFocusedTint;
                 mActiveFocusedTint = activeFocusedTint;
                 mHeroDefaultFill = heroDefaultFill;
@@ -442,11 +476,35 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                 mFocusedStrokePx = focusedStrokePx;
                 mPillRadius = pillRadius;
                 mSquircleRadius = squircleRadius;
+                mToggleRadius = toggleRadius;
+                mPressedRadius = pressedRadius;
             }
 
             float getCurrentRestingScale() {
                 boolean focused = (mSurfaceView != null && mSurfaceView.hasFocus()) || mTargetView.hasFocus();
                 return focused ? (mIsHero ? HERO_FOCUSED_SCALE : FOCUSED_SCALE) : 1.0f;
+            }
+
+            private float getEffectivePillRadius() {
+                if (mSurfaceView != null && mSurfaceView.getWidth() > 0 && mSurfaceView.getHeight() > 0) {
+                    return Math.min(mSurfaceView.getWidth(), mSurfaceView.getHeight()) / 2f;
+                }
+                return mPillRadius;
+            }
+
+            private float getRestingCornerRadius() {
+                if (mIsHero) {
+                    return mSquircleRadius;
+                }
+                return mIsActiveToggle ? mToggleRadius : getEffectivePillRadius();
+            }
+
+            private float getPressedCornerRadius() {
+                return mIsHero ? mToggleRadius : mPressedRadius;
+            }
+
+            private float getTargetCornerRadius() {
+                return mIsPressed ? getPressedCornerRadius() : getRestingCornerRadius();
             }
 
             void configure(boolean isHero, boolean isActiveToggle, boolean preserveIconColor) {
@@ -455,7 +513,48 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                 mPreserveIconColor = preserveIconColor;
             }
 
+            void resetPressState() {
+                mIsPressed = false;
+            }
+
+            void onPressStateChanged(boolean pressed) {
+                if (mIsPressed == pressed) {
+                    return;
+                }
+                mIsPressed = pressed;
+                if (mSurfaceView == null) {
+                    return;
+                }
+                Drawable bg = mSurfaceView.getBackground();
+                if (!(bg instanceof GradientDrawable)) {
+                    return;
+                }
+                float resting = getRestingCornerRadius();
+                float fromRadius = M3Motion.getCurrentCornerRadius(mSurfaceView, resting);
+                float toRadius = pressed ? getPressedCornerRadius() : resting;
+                M3Motion.animateCornerMorph(mSurfaceView, (GradientDrawable) bg, fromRadius, toRadius);
+            }
+
+            void syncStateChange(boolean hasFocus) {
+                if (mPreserveIconColor && mIconView != null) {
+                    mIconView.clearColorFilter();
+                    if (android.os.Build.VERSION.SDK_INT >= 21) {
+                        mIconView.setImageTintList((ColorStateList) null);
+                    }
+                }
+                if (mSurfaceView != null) {
+                    float fromRadius = M3Motion.getCurrentCornerRadius(mSurfaceView, getEffectivePillRadius());
+                    applyTransition(hasFocus, -1f);
+                    Drawable bg = mSurfaceView.getBackground();
+                    if (bg instanceof GradientDrawable) {
+                        M3Motion.animateCornerMorph(
+                                mSurfaceView, (GradientDrawable) bg, fromRadius, getTargetCornerRadius());
+                    }
+                }
+            }
+
             void syncImmediate(boolean hasFocus) {
+                mIsPressed = false;
                 float targetScale = hasFocus ? (mIsHero ? HERO_FOCUSED_SCALE : FOCUSED_SCALE) : 1.0f;
                 mTargetView.animate().cancel();
                 mTargetView.setScaleX(targetScale);
@@ -468,7 +567,7 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                 }
                 if (mSurfaceView != null) {
                     M3Motion.cancelFocusAnimations(mSurfaceView);
-                    applyTransition(hasFocus);
+                    applyTransition(hasFocus, getRestingCornerRadius());
                 }
             }
 
@@ -476,12 +575,18 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
             public void onFocusChange(View v, boolean hasFocus) {
                 M3Motion.animateFocusScale(
                         mTargetView, hasFocus, mIsHero ? HERO_FOCUSED_SCALE : FOCUSED_SCALE);
+                if (!hasFocus && mIsPressed) {
+                    onPressStateChanged(false);
+                }
                 if (mSurfaceView != null) {
-                    applyTransition(hasFocus);
+                    float cornerRadius = (mSurfaceView.getBackground() instanceof GradientDrawable)
+                            ? -1f
+                            : getTargetCornerRadius();
+                    applyTransition(hasFocus, cornerRadius);
                 }
             }
 
-            private void applyTransition(boolean hasFocus) {
+            private void applyTransition(boolean hasFocus, float cornerRadius) {
                 int defaultFill = mIsHero
                         ? mHeroDefaultFill
                         : (mIsActiveToggle ? mActiveDefaultFill : mNormalDefaultFill);
@@ -489,11 +594,12 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                         ? mHeroFocusedFill
                         : (mIsActiveToggle ? mActiveFocusedFill : mNormalFocusedFill);
                 int focusedStroke = mNormalFocusedStroke;
-                int defaultTint = mIsHero ? mHeroDefaultTint : mNormalDefaultTint;
+                int defaultTint = mIsHero
+                        ? mHeroDefaultTint
+                        : (mIsActiveToggle ? mActiveDefaultTint : mNormalDefaultTint);
                 int focusedTint = mIsHero
                         ? mHeroFocusedTint
                         : (mIsActiveToggle ? mActiveFocusedTint : mNormalFocusedTint);
-                float cornerRadius = mIsHero ? mSquircleRadius : mPillRadius;
 
                 int fromTint = hasFocus ? defaultTint : focusedTint;
                 int toTint = hasFocus ? focusedTint : defaultTint;

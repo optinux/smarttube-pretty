@@ -48,9 +48,12 @@ import com.liskovsoft.sharedutils.motion.MotionSpec;
  * The background color and icon can be customized.
  */
 public class SearchOrbView extends FrameLayout implements View.OnClickListener {
+    private static int sM3OutlineAttrId = -1;
+
     private OnClickListener mListener;
     private View mRootView;
     private View mSearchOrbView;
+    private GradientDrawable mOrbBackground;
     private ImageView mIcon;
     private Drawable mIconDrawable;
     private Colors mColors;
@@ -60,12 +63,16 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
     private final float mUnfocusedZ;
     private final float mFocusedZ;
     private ValueAnimator mColorAnimator;
+    private ValueAnimator mCornerMorphAnimator;
     private boolean mColorAnimationEnabled;
     private boolean mAttachedToWindow;
     private int mCurrentOrbColor;
     private final int mUnfocusedStrokePx;
     private int mFocusedStrokePx;
     private int mFocusedStrokeColor;
+    private final float mUnfocusedCornerRadiusPx;
+    private final float mFocusedCornerRadiusPx;
+    private float mCurrentCornerRadiusPx;
     private final Interpolator mSpatialInterpolator;
     private final Interpolator mEffectsInterpolator;
 
@@ -161,6 +168,18 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
         }
     };
 
+    private final ValueAnimator.AnimatorUpdateListener mCornerMorphListener =
+            new ValueAnimator.AnimatorUpdateListener() {
+        @Override
+        public void onAnimationUpdate(ValueAnimator animation) {
+            float radius = Math.max(0f, (Float) animation.getAnimatedValue());
+            mCurrentCornerRadiusPx = radius;
+            if (mOrbBackground != null) {
+                mOrbBackground.setCornerRadius(radius);
+            }
+        }
+    };
+
     void setSearchOrbZ(float fraction) {
         ViewCompat.setZ(mSearchOrbView, mUnfocusedZ + fraction * (mFocusedZ - mUnfocusedZ));
         updateOrbStroke(fraction);
@@ -183,14 +202,22 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
                 .getSystemService(Context.LAYOUT_INFLATER_SERVICE);
         mRootView = inflater.inflate(getLayoutResourceId(), this, true);
         mSearchOrbView = mRootView.findViewById(R.id.search_orb);
+        if (mSearchOrbView != null) {
+            Drawable bg = mSearchOrbView.getBackground();
+            if (bg != null) {
+                Drawable mutated = bg.mutate();
+                if (mutated instanceof GradientDrawable) {
+                    mOrbBackground = (GradientDrawable) mutated;
+                }
+            }
+        }
         mIcon = (ImageView) mRootView.findViewById(R.id.icon);
 
         mFocusedZoom = context.getResources().getFraction(
                 R.fraction.lb_search_orb_focused_zoom, 1, 1);
         mPulseDurationMs = context.getResources().getInteger(
                 R.integer.lb_search_orb_pulse_duration_ms);
-        mScaleDurationMs = context.getResources().getInteger(
-                R.integer.lb_search_orb_scale_duration_ms);
+        mScaleDurationMs = (int) MotionSpec.SPRING_FAST_SPATIAL_MS;
         mFocusedZ = context.getResources().getDimensionPixelSize(
                 R.dimen.lb_search_orb_focused_z);
         mUnfocusedZ = context.getResources().getDimensionPixelSize(
@@ -199,8 +226,11 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
         mUnfocusedStrokePx = Math.max(1, Math.round(1f * density));
         mFocusedStrokePx = Math.max(2, Math.round(2f * density));
         mFocusedStrokeColor = resolveM3OutlineColor(context);
-        mSpatialInterpolator = MotionSpec.standard();
-        mEffectsInterpolator = MotionSpec.standard();
+        mUnfocusedCornerRadiusPx = 24f * density;
+        mFocusedCornerRadiusPx = 12f * density;
+        mCurrentCornerRadiusPx = mUnfocusedCornerRadiusPx;
+        mSpatialInterpolator = MotionSpec.fastSpatial();
+        mEffectsInterpolator = MotionSpec.fastEffects();
 
         TypedArray a = context.obtainStyledAttributes(attrs, R.styleable.lbSearchOrbView,
                 defStyleAttr, 0);
@@ -291,16 +321,39 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
                 mShadowFocusAnimator.cancel();
             }
             setSearchOrbZ(hasFocus ? 1f : 0f);
+            animateCornerMorph(hasFocus, false);
         } else {
             mRootView.animate()
                     .scaleX(zoom)
                     .scaleY(zoom)
-                    .setDuration(mScaleDurationMs)
+                    .setDuration(MotionSpec.SPRING_FAST_SPATIAL_MS)
                     .setInterpolator(mSpatialInterpolator)
                     .start();
-            startShadowFocusAnimation(hasFocus, mScaleDurationMs);
+            startShadowFocusAnimation(hasFocus, (int) MotionSpec.SPRING_FAST_EFFECTS_MS);
+            animateCornerMorph(hasFocus, true);
         }
         enableOrbColorAnimation(hasFocus);
+    }
+
+    private void animateCornerMorph(boolean hasFocus, boolean animate) {
+        if (mOrbBackground == null) {
+            return;
+        }
+        float targetRadius = hasFocus ? mFocusedCornerRadiusPx : mUnfocusedCornerRadiusPx;
+        if (mCornerMorphAnimator != null) {
+            mCornerMorphAnimator.cancel();
+            mCornerMorphAnimator = null;
+        }
+        if (!animate || Math.abs(mCurrentCornerRadiusPx - targetRadius) < 0.5f) {
+            mCurrentCornerRadiusPx = targetRadius;
+            mOrbBackground.setCornerRadius(targetRadius);
+            return;
+        }
+        mCornerMorphAnimator = ValueAnimator.ofFloat(mCurrentCornerRadiusPx, targetRadius);
+        mCornerMorphAnimator.setDuration(MotionSpec.SPRING_FAST_SPATIAL_MS);
+        mCornerMorphAnimator.setInterpolator(mSpatialInterpolator);
+        mCornerMorphAnimator.addUpdateListener(mCornerMorphListener);
+        mCornerMorphAnimator.start();
     }
 
     /**
@@ -417,33 +470,34 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
             return;
         }
         mColorAnimator = ValueAnimator.ofObject(mColorEvaluator, startColor, targetColor);
-        mColorAnimator.setDuration(MotionSpec.DURATION_FAST_MS);
+        mColorAnimator.setDuration(MotionSpec.SPRING_FAST_EFFECTS_MS);
         mColorAnimator.setInterpolator(mEffectsInterpolator);
         mColorAnimator.addUpdateListener(mUpdateListener);
         mColorAnimator.start();
     }
 
     private void updateOrbStroke(float fraction) {
-        if (mSearchOrbView != null && mSearchOrbView.getBackground() instanceof GradientDrawable && mColors != null) {
-            GradientDrawable bg = (GradientDrawable) mSearchOrbView.getBackground().mutate();
+        if (mOrbBackground != null && mColors != null) {
             float clamped = Math.max(0f, Math.min(1f, fraction));
-            int alpha = Math.round(230f * clamped);
+            int alpha = Math.round(255f * clamped);
             if (alpha <= 0) {
-                bg.setStroke(0, Color.TRANSPARENT);
+                mOrbBackground.setStroke(0, Color.TRANSPARENT);
                 return;
             }
             int baseStrokeColor = mFocusedStrokeColor != 0
                     ? mFocusedStrokeColor
                     : (mColors.iconColor != Color.TRANSPARENT ? mColors.iconColor : Color.WHITE);
-            bg.setStroke(mFocusedStrokePx, ColorUtils.setAlphaComponent(baseStrokeColor, alpha));
+            mOrbBackground.setStroke(mFocusedStrokePx, ColorUtils.setAlphaComponent(baseStrokeColor, alpha));
         }
     }
 
     private static int resolveM3OutlineColor(Context context) {
-        int attrId = context.getResources().getIdentifier("m3Outline", "attr", context.getPackageName());
-        if (attrId != 0) {
+        if (sM3OutlineAttrId == -1) {
+            sM3OutlineAttrId = context.getResources().getIdentifier("m3Outline", "attr", context.getPackageName());
+        }
+        if (sM3OutlineAttrId != 0) {
             TypedValue out = new TypedValue();
-            if (context.getTheme().resolveAttribute(attrId, out, true)) {
+            if (context.getTheme().resolveAttribute(sM3OutlineAttrId, out, true)) {
                 if (out.resourceId != 0) {
                     return context.getResources().getColor(out.resourceId);
                 }
@@ -459,8 +513,8 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
 
     void setOrbViewColor(int color) {
         mCurrentOrbColor = color;
-        if (mSearchOrbView != null && mSearchOrbView.getBackground() instanceof GradientDrawable) {
-            ((GradientDrawable) mSearchOrbView.getBackground().mutate()).setColor(color);
+        if (mOrbBackground != null) {
+            mOrbBackground.setColor(color);
         }
     }
 
@@ -474,6 +528,16 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
     @Override
     protected void onDetachedFromWindow() {
         mAttachedToWindow = false;
+        if (mRootView != null) {
+            mRootView.animate().cancel();
+        }
+        if (mShadowFocusAnimator != null) {
+            mShadowFocusAnimator.cancel();
+        }
+        if (mCornerMorphAnimator != null) {
+            mCornerMorphAnimator.cancel();
+            mCornerMorphAnimator = null;
+        }
         // Must stop infinite animation to prevent activity leak
         updateColorAnimator();
         super.onDetachedFromWindow();

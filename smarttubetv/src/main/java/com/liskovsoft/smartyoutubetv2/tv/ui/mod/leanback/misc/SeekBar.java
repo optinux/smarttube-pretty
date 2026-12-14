@@ -28,6 +28,7 @@ import android.graphics.drawable.Drawable;
 import android.os.Build.VERSION;
 import android.os.Bundle;
 import android.util.AttributeSet;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -80,11 +81,13 @@ public final class SeekBar extends View {
     private final RectF mProgressRect = new RectF();
     private final RectF mSecondProgressRect = new RectF();
     private final RectF mBackgroundRect = new RectF();
+    private final RectF mSegmentRect = new RectF();
     private final RectF mKnobRect = new RectF();
     private final RectF mHaloRect = new RectF();
     private final RectF mShadowRect = new RectF();
-    private final RectF mFocusOutlineRect = new RectF();
     private final Path mTrackClipPath = new Path();
+    private final Path mSegmentPath = new Path();
+    private final float[] mSegmentRadii = new float[8];
     private final Paint mSecondProgressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mProgressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -92,7 +95,6 @@ public final class SeekBar extends View {
     private final Paint mKnobHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mKnobShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mStopIndicatorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint mFocusOutlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private int mProgress;
     private int mSecondProgress;
@@ -104,7 +106,9 @@ public final class SeekBar extends View {
     private float mLastVerticalPadding = Float.NaN;
     private float mLastTrackLeft = Float.NaN;
     private float mLastTrackRight = Float.NaN;
-    private float mLastFocusFraction = Float.NaN;
+    private float mLastSpatialFocusFraction = Float.NaN;
+    private float mLastEffectsFocusFraction = Float.NaN;
+    private float mLastPressFraction = Float.NaN;
     private float mLastProgressRight = Float.NaN;
     private float mLastSecondRight = Float.NaN;
     private float mClipPathLeft = Float.NaN;
@@ -121,19 +125,26 @@ public final class SeekBar extends View {
     private final float mShadowOffsetPx;
     private final float mShadowRadiusExtraPx;
     private final float mStopIndicatorRadiusPx;
+    private final float mStopIndicatorHideDistPx;
+    private final float mInnerCornerRadiusPx;
     private final float mHandleWidthPx;
+    private final float mHandlePressedWidthPx;
     private final float mHandleHeightPx;
     private final float mHandleGapPx;
     private float mRestingDotRadiusPx;
     private float mTrackHorizontalInsetPx;
     private final boolean mTvRedesignEnabled;
-    private final int mFocusStrokePx;
-    private final int mOutlineColor;
     private final int mUnfocusedKnobColor;
     private int mFocusedKnobColor;
     private int mHaloBaseColor;
-    private float mFocusFraction;
-    private ValueAnimator mFocusAnimator;
+    private float mSpatialFocusFraction;
+    private float mEffectsFocusFraction;
+    private float mPressFraction;
+    private boolean mHandlePressedState;
+    private boolean mIsKeySeeking;
+    private ValueAnimator mSpatialFocusAnimator;
+    private ValueAnimator mEffectsFocusAnimator;
+    private ValueAnimator mPressAnimator;
     private final List<SeekBarRectangle> mSeekBarRectangles = new ArrayList<>();
     private List<SeekBarSegment> mSegments;
 
@@ -163,25 +174,21 @@ public final class SeekBar extends View {
                         ? com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_primary
                         : com.liskovsoft.smartyoutubetv2.tv.R.color.m3_seekbar_knob);
         mFocusedKnobColor = mTvRedesignEnabled ? mHaloBaseColor : Color.WHITE;
-        mOutlineColor = ViewUtil.getThemeColor(
-                context, com.liskovsoft.smartyoutubetv2.tv.R.attr.m3Outline,
-                com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_outline);
-        mFocusStrokePx = mTvRedesignEnabled ? ViewUtil.getTvFocusStrokePx(context) : 0;
         mKnobPaint.setColor(mUnfocusedKnobColor);
         mKnobHaloPaint.setColor(Color.argb(
                 0, Color.red(mHaloBaseColor), Color.green(mHaloBaseColor), Color.blue(mHaloBaseColor)));
         mStopIndicatorPaint.setColor(mProgressPaint.getColor());
         mKnobShadowPaint.setColor(0x4D000000);
-        mFocusOutlinePaint.setStyle(Paint.Style.STROKE);
-        mFocusOutlinePaint.setStrokeWidth(mFocusStrokePx);
-        mFocusOutlinePaint.setColor(Color.TRANSPARENT);
         mDensity = context.getResources().getDisplayMetrics().density;
         mHaloExpandMaxPx = (mTvRedesignEnabled ? 3.5f : 3f) * mDensity;
         mScaledTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mShadowOffsetPx = 0.75f * mDensity;
         mShadowRadiusExtraPx = 1.25f * mDensity;
         mStopIndicatorRadiusPx = 2f * mDensity; // 4dp M3 Expressive end stop indicator
+        mStopIndicatorHideDistPx = 12f * mDensity;
+        mInnerCornerRadiusPx = 2f * mDensity;
         mHandleWidthPx = 4.5f * mDensity;
+        mHandlePressedWidthPx = 2.5f * mDensity;
         mHandleHeightPx = 22f * mDensity;
         mHandleGapPx = 3.5f * mDensity;
         int dimenBarHeight = context.getResources().getDimensionPixelSize(
@@ -204,7 +211,7 @@ public final class SeekBar extends View {
         float haloPadMax = (mHandleWidthPx / 2f + mHaloExpandMaxPx) + mShadowRadiusExtraPx;
         float baseInset = Math.max(Math.max(mBarHeight / 2f, mRestingDotRadiusPx), haloPadMax);
         if (mTvRedesignEnabled) {
-            float tvMinInset = Math.max(12f * mDensity, mFocusStrokePx + haloPadMax + 2f * mDensity);
+            float tvMinInset = Math.max(12f * mDensity, haloPadMax + 2f * mDensity);
             return Math.max(Math.max(baseInset, mActiveRadius + mHaloExpandMaxPx), tvMinInset);
         }
         return Math.max(baseInset, mActiveRadius);
@@ -255,37 +262,119 @@ public final class SeekBar extends View {
     protected void onFocusChanged(boolean gainFocus,
             int direction, Rect previouslyFocusedRect) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
+        if (!gainFocus) {
+            mIsKeySeeking = false;
+            updateHandlePressState();
+        }
         animateFocus(gainFocus);
     }
 
     @Override
-    protected void onDetachedFromWindow() {
-        if (mFocusAnimator != null) {
-            mFocusAnimator.cancel();
-            mFocusAnimator = null;
+    public void setPressed(boolean pressed) {
+        super.setPressed(pressed);
+        updateHandlePressState();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event != null) {
+            int keyCode = event.getKeyCode();
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+                    || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+                    || keyCode == KeyEvent.KEYCODE_MEDIA_REWIND
+                    || keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
+                    || keyCode == KeyEvent.KEYCODE_MINUS
+                    || keyCode == KeyEvent.KEYCODE_PLUS) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    if (!mIsKeySeeking) {
+                        mIsKeySeeking = true;
+                        updateHandlePressState();
+                    }
+                } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                    if (mIsKeySeeking) {
+                        mIsKeySeeking = false;
+                        updateHandlePressState();
+                    }
+                }
+            }
         }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        cancelFocusAnimators();
+        if (mPressAnimator != null) {
+            mPressAnimator.cancel();
+            mPressAnimator = null;
+        }
+        mIsKeySeeking = false;
         super.onDetachedFromWindow();
     }
 
-    private void animateFocus(boolean gainFocus) {
-        if (mFocusAnimator != null) {
-            mFocusAnimator.cancel();
-            mFocusAnimator = null;
+    private void cancelFocusAnimators() {
+        if (mSpatialFocusAnimator != null) {
+            mSpatialFocusAnimator.cancel();
+            mSpatialFocusAnimator = null;
         }
+        if (mEffectsFocusAnimator != null) {
+            mEffectsFocusAnimator.cancel();
+            mEffectsFocusAnimator = null;
+        }
+    }
+
+    private void animateFocus(boolean gainFocus) {
+        cancelFocusAnimators();
         float target = gainFocus ? 1f : 0f;
         if (!M3Motion.areAnimationsEnabled(getContext()) || !ViewCompat.isAttachedToWindow(this)) {
-            mFocusFraction = target;
+            mSpatialFocusFraction = target;
+            mEffectsFocusFraction = target;
             calculate();
             return;
         }
-        mFocusAnimator = ValueAnimator.ofFloat(mFocusFraction, target);
-        mFocusAnimator.setDuration(M3Motion.DURATION_FAST_MS);
-        mFocusAnimator.setInterpolator(M3Motion.standard());
-        mFocusAnimator.addUpdateListener(animation -> {
-            mFocusFraction = (float) animation.getAnimatedValue();
+        mSpatialFocusAnimator = ValueAnimator.ofFloat(mSpatialFocusFraction, target);
+        mSpatialFocusAnimator.setDuration(M3Motion.SPRING_FAST_SPATIAL_MS);
+        mSpatialFocusAnimator.setInterpolator(M3Motion.fastSpatial());
+        mSpatialFocusAnimator.addUpdateListener(animation -> {
+            mSpatialFocusFraction = (float) animation.getAnimatedValue();
             calculate();
         });
-        mFocusAnimator.start();
+        mSpatialFocusAnimator.start();
+
+        mEffectsFocusAnimator = ValueAnimator.ofFloat(mEffectsFocusFraction, target);
+        mEffectsFocusAnimator.setDuration(M3Motion.SPRING_FAST_EFFECTS_MS);
+        mEffectsFocusAnimator.setInterpolator(M3Motion.fastEffects());
+        mEffectsFocusAnimator.addUpdateListener(animation -> {
+            mEffectsFocusFraction = (float) animation.getAnimatedValue();
+            calculate();
+        });
+        mEffectsFocusAnimator.start();
+    }
+
+    private void updateHandlePressState() {
+        boolean pressed = isPressed() || mIsDragging || mIsKeySeeking;
+        if (pressed == mHandlePressedState) {
+            return;
+        }
+        mHandlePressedState = pressed;
+        if (mPressAnimator != null) {
+            mPressAnimator.cancel();
+            mPressAnimator = null;
+        }
+        float target = pressed ? 1f : 0f;
+        if (!M3Motion.areAnimationsEnabled(getContext()) || !ViewCompat.isAttachedToWindow(this)) {
+            mPressFraction = target;
+            calculate();
+            return;
+        }
+        mPressAnimator = ValueAnimator.ofFloat(mPressFraction, target);
+        mPressAnimator.setDuration(M3Motion.SPRING_FAST_SPATIAL_MS);
+        mPressAnimator.setInterpolator(M3Motion.fastSpatial());
+        mPressAnimator.addUpdateListener(animation -> {
+            mPressFraction = (float) animation.getAnimatedValue();
+            calculate();
+        });
+        mPressAnimator.start();
     }
 
     @Override
@@ -303,83 +392,80 @@ public final class SeekBar extends View {
         if (getWidth() <= 0 || getHeight() <= 0) {
             return;
         }
-        final float clampedFraction = Math.max(0f, Math.min(1f, mFocusFraction));
-        final float barHeight = mBarHeight + (mActiveBarHeight - mBarHeight) * clampedFraction;
+        final float spatialFraction = mSpatialFocusFraction;
+        final float clampedEffects = Math.max(0f, Math.min(1f, mEffectsFocusFraction));
+        final float barHeight = Math.max(2f * mDensity,
+                mBarHeight + (mActiveBarHeight - mBarHeight) * spatialFraction);
         final float barRadius = barHeight / 2f;
         final float centerY = getHeight() / 2f;
 
         // Morph resting dot -> tall M3 Expressive vertical pill handle with track-handle gap
+        // and narrow handle width slightly while pressed/scrubbing (4.5dp -> 2.5dp)
         final float restingDiameter = mRestingDotRadiusPx * 2f;
-        final float halfW = (restingDiameter + (mHandleWidthPx - restingDiameter) * clampedFraction) / 2f;
-        final float halfH = Math.min(
+        final float focusedHandleW = Math.max(1.5f * mDensity,
+                mHandleWidthPx + (mHandlePressedWidthPx - mHandleWidthPx) * mPressFraction);
+        final float halfW = Math.max(1f * mDensity,
+                (restingDiameter + (focusedHandleW - restingDiameter) * spatialFraction) / 2f);
+        final float halfH = Math.max(1f * mDensity, Math.min(
                 centerY - mShadowRadiusExtraPx,
-                (restingDiameter + (mHandleHeightPx - restingDiameter) * clampedFraction) / 2f);
+                (restingDiameter + (mHandleHeightPx - restingDiameter) * spatialFraction) / 2f));
         final float handleCornerR = Math.min(halfW, halfH);
-        final float gapSize = mHandleGapPx * clampedFraction;
+        final float gapSize = Math.max(0f, mHandleGapPx * spatialFraction);
         final float gapLeft = mKnobx - halfW - gapSize;
         final float gapRight = mKnobx + halfW + gapSize;
 
-        final int trackSave = canvas.save();
-        if (mClipPathLeft != mBackgroundRect.left
-                || mClipPathTop != mBackgroundRect.top
-                || mClipPathRight != mBackgroundRect.right
-                || mClipPathBottom != mBackgroundRect.bottom
-                || mClipPathRadius != barRadius) {
-            mTrackClipPath.reset();
-            mTrackClipPath.addRoundRect(mBackgroundRect, barRadius, barRadius, Path.Direction.CW);
-            mClipPathLeft = mBackgroundRect.left;
-            mClipPathTop = mBackgroundRect.top;
-            mClipPathRight = mBackgroundRect.right;
-            mClipPathBottom = mBackgroundRect.bottom;
-            mClipPathRadius = barRadius;
-        }
-        canvas.clipPath(mTrackClipPath);
-        if (gapSize > 0.5f) {
-            // Draw track layers, carving a transparent cutout gap around the focused vertical pill handle
-            drawTrackSlice(canvas, mBackgroundRect.left, Math.min(mBackgroundRect.right, gapLeft), barRadius);
-            if (gapRight < mBackgroundRect.right) {
-                drawTrackSlice(canvas, Math.max(mBackgroundRect.left, gapRight), mBackgroundRect.right, barRadius);
-            }
+        if (mSeekBarRectangles.isEmpty()) {
+            // Fast path without canvas.clipPath: draw independent rounded segments with 2dp inner gap corners
+            drawTrackNoSegments(canvas, barRadius, gapSize, gapLeft, gapRight);
         } else {
-            // Resting state: draw the full continuous track so the bar is always visible
-            drawTrackSlice(canvas, mBackgroundRect.left, mBackgroundRect.right, barRadius);
+            final int trackSave = canvas.save();
+            if (mClipPathLeft != mBackgroundRect.left
+                    || mClipPathTop != mBackgroundRect.top
+                    || mClipPathRight != mBackgroundRect.right
+                    || mClipPathBottom != mBackgroundRect.bottom
+                    || mClipPathRadius != barRadius) {
+                mTrackClipPath.rewind();
+                mTrackClipPath.addRoundRect(mBackgroundRect, barRadius, barRadius, Path.Direction.CW);
+                mClipPathLeft = mBackgroundRect.left;
+                mClipPathTop = mBackgroundRect.top;
+                mClipPathRight = mBackgroundRect.right;
+                mClipPathBottom = mBackgroundRect.bottom;
+                mClipPathRadius = barRadius;
+            }
+            canvas.clipPath(mTrackClipPath);
+            if (gapSize > 0.5f) {
+                drawTrackSlice(canvas, mBackgroundRect.left, Math.min(mBackgroundRect.right, gapLeft), barRadius);
+                if (gapRight < mBackgroundRect.right) {
+                    drawTrackSlice(canvas, Math.max(mBackgroundRect.left, gapRight), mBackgroundRect.right, barRadius);
+                }
+            } else {
+                drawTrackSlice(canvas, mBackgroundRect.left, mBackgroundRect.right, barRadius);
+            }
+            canvas.restoreToCount(trackSave);
         }
-        canvas.restoreToCount(trackSave);
 
-        // M3 Expressive 4dp end stop indicator when focused and progress has not reached the trailing end
-        if (clampedFraction > 0.05f && mMax > 0 && mProgress < mMax * 0.985f) {
+        // M3 Expressive 4dp end stop indicator at trailing edge of inactive track (hidden within ~12dp of end)
+        if (mMax > 0 && (mBackgroundRect.right - mKnobx) > mStopIndicatorHideDistPx) {
             float stopX = mBackgroundRect.right - barRadius;
-            if (stopX > gapRight + mStopIndicatorRadiusPx) {
+            if (stopX > gapRight + mStopIndicatorRadiusPx && stopX >= mBackgroundRect.left + mStopIndicatorRadiusPx) {
                 int progressColor = mProgressPaint.getColor();
+                int stopAlpha = Math.round(150f + 80f * clampedEffects);
                 mStopIndicatorPaint.setColor(Color.argb(
-                        Math.round(200 * clampedFraction),
+                        stopAlpha,
                         Color.red(progressColor), Color.green(progressColor), Color.blue(progressColor)));
                 canvas.drawCircle(stopX, centerY, mStopIndicatorRadiusPx, mStopIndicatorPaint);
             }
         }
 
         mKnobPaint.setColor(ColorUtils.blendARGB(
-                mUnfocusedKnobColor, mFocusedKnobColor, clampedFraction));
+                mUnfocusedKnobColor, mFocusedKnobColor, clampedEffects));
 
-        if (clampedFraction > 0.01f) {
-            if (mTvRedesignEnabled && mFocusStrokePx > 0) {
-                float halfStroke = mFocusStrokePx / 2f;
-                mFocusOutlineRect.set(
-                        halfStroke,
-                        halfStroke,
-                        getWidth() - halfStroke,
-                        getHeight() - halfStroke);
-                float outlineRadius = mFocusOutlineRect.height() / 2f;
-                mFocusOutlinePaint.setColor(ColorUtils.setAlphaComponent(
-                        mOutlineColor, Math.round(235 * clampedFraction)));
-                canvas.drawRoundRect(mFocusOutlineRect, outlineRadius, outlineRadius, mFocusOutlinePaint);
-            }
-
-            float haloExpand = mHaloExpandMaxPx * clampedFraction;
+        if (clampedEffects > 0.01f) {
+            float haloExpand = mHaloExpandMaxPx * Math.max(0f, spatialFraction);
             float haloPad = (halfW + haloExpand) + mShadowRadiusExtraPx;
-            float haloHalfH = Math.min(centerY - mFocusStrokePx, halfH + haloExpand);
+            float haloHalfH = Math.min(centerY, halfH + haloExpand);
             mHaloRect.set(mKnobx - haloPad, centerY - haloHalfH, mKnobx + haloPad, centerY + haloHalfH);
-            int haloAlpha = Math.round((mTvRedesignEnabled ? 92 : 72) * clampedFraction);
+            int haloAlpha = Math.round((mTvRedesignEnabled ? 92 : 72) * clampedEffects);
             mKnobHaloPaint.setColor(Color.argb(
                     haloAlpha, Color.red(mHaloBaseColor), Color.green(mHaloBaseColor), Color.blue(mHaloBaseColor)));
             canvas.drawRoundRect(mHaloRect, haloPad, haloPad, mKnobHaloPaint);
@@ -389,13 +475,92 @@ public final class SeekBar extends View {
                     centerY - halfH + mShadowOffsetPx - mShadowRadiusExtraPx * 0.4f,
                     mKnobx + halfW + mShadowRadiusExtraPx,
                     centerY + halfH + mShadowOffsetPx + mShadowRadiusExtraPx * 0.6f);
-            int shadowAlpha = Math.round(77 * clampedFraction);
+            int shadowAlpha = Math.round(77 * clampedEffects);
             mKnobShadowPaint.setColor(Color.argb(shadowAlpha, 0, 0, 0));
             canvas.drawRoundRect(mShadowRect, handleCornerR + mShadowRadiusExtraPx, handleCornerR + mShadowRadiusExtraPx, mKnobShadowPaint);
         }
 
         mKnobRect.set(mKnobx - halfW, centerY - halfH, mKnobx + halfW, centerY + halfH);
         canvas.drawRoundRect(mKnobRect, handleCornerR, handleCornerR, mKnobPaint);
+    }
+
+    private void drawTrackNoSegments(
+            Canvas canvas, float barRadius, float gapSize, float gapLeft, float gapRight) {
+        final float top = mBackgroundRect.top;
+        final float bottom = mBackgroundRect.bottom;
+        final float trackLeft = mBackgroundRect.left;
+        final float trackRight = mBackgroundRect.right;
+        if (trackRight <= trackLeft) {
+            return;
+        }
+        if (gapSize <= 0.5f) {
+            // Resting continuous pill track: pure drawRoundRect without clipPath
+            canvas.drawRoundRect(mBackgroundRect, barRadius, barRadius, mBackgroundPaint);
+            if (mSecondProgressRect.right > trackLeft) {
+                float bufLeft = mProgressPaint.getAlpha() == 255
+                        ? trackLeft
+                        : Math.max(trackLeft, mProgressRect.right);
+                if (mSecondProgressRect.right > bufLeft) {
+                    mSegmentRect.set(bufLeft, top, mSecondProgressRect.right, bottom);
+                    canvas.drawRoundRect(mSegmentRect, barRadius, barRadius, mSecondProgressPaint);
+                }
+            }
+            if (mProgressRect.right > mProgressRect.left) {
+                canvas.drawRoundRect(mProgressRect, barRadius, barRadius, mProgressPaint);
+            }
+            return;
+        }
+
+        final float innerRadius = Math.min(mInnerCornerRadiusPx, barRadius);
+
+        // Left (active) segment: outer pill radius on left, subtle 2dp inner radius flanking handle gap
+        final float leftEnd = Math.min(trackRight, gapLeft);
+        if (leftEnd > trackLeft) {
+            float rightCorner = leftEnd >= trackRight - 0.5f ? barRadius : innerRadius;
+            drawAsymmetricRoundRect(canvas, trackLeft, top, leftEnd, bottom, barRadius, rightCorner, mProgressPaint);
+        }
+
+        // Right (inactive + buffer) segment: subtle 2dp inner radius flanking handle gap, outer pill radius on right
+        final float rightStart = Math.max(trackLeft, gapRight);
+        if (rightStart < trackRight) {
+            float leftCorner = rightStart <= trackLeft + 0.5f ? barRadius : innerRadius;
+            drawAsymmetricRoundRect(canvas, rightStart, top, trackRight, bottom, leftCorner, barRadius, mBackgroundPaint);
+            float bufferEnd = Math.min(trackRight, mSecondProgressRect.right);
+            if (bufferEnd > rightStart) {
+                float bufferRightCorner = bufferEnd >= trackRight - barRadius ? barRadius : innerRadius;
+                drawAsymmetricRoundRect(canvas, rightStart, top, bufferEnd, bottom, leftCorner, bufferRightCorner, mSecondProgressPaint);
+            }
+        }
+    }
+
+    private void drawAsymmetricRoundRect(
+            Canvas canvas,
+            float left,
+            float top,
+            float right,
+            float bottom,
+            float leftRadius,
+            float rightRadius,
+            Paint paint) {
+        if (right <= left || bottom <= top) {
+            return;
+        }
+        mSegmentRect.set(left, top, right, bottom);
+        if (Math.abs(leftRadius - rightRadius) < 0.25f) {
+            canvas.drawRoundRect(mSegmentRect, leftRadius, leftRadius, paint);
+            return;
+        }
+        mSegmentRadii[0] = leftRadius;
+        mSegmentRadii[1] = leftRadius;
+        mSegmentRadii[2] = rightRadius;
+        mSegmentRadii[3] = rightRadius;
+        mSegmentRadii[4] = rightRadius;
+        mSegmentRadii[5] = rightRadius;
+        mSegmentRadii[6] = leftRadius;
+        mSegmentRadii[7] = leftRadius;
+        mSegmentPath.rewind();
+        mSegmentPath.addRoundRect(mSegmentRect, mSegmentRadii, Path.Direction.CW);
+        canvas.drawPath(mSegmentPath, paint);
     }
 
     private void drawTrackSlice(Canvas canvas, float sliceLeft, float sliceRight, float barRadius) {
@@ -505,8 +670,10 @@ public final class SeekBar extends View {
     }
 
     private void calculate() {
-        final float clampedFraction = Math.max(0f, Math.min(1f, mFocusFraction));
-        final float barHeight = mBarHeight + (mActiveBarHeight - mBarHeight) * clampedFraction;
+        final float spatialFraction = mSpatialFocusFraction;
+        final float clampedEffects = Math.max(0f, Math.min(1f, mEffectsFocusFraction));
+        final float barHeight = Math.max(2f * mDensity,
+                mBarHeight + (mActiveBarHeight - mBarHeight) * spatialFraction);
 
         final int width = getWidth();
         final int height = getHeight();
@@ -534,7 +701,9 @@ public final class SeekBar extends View {
         final boolean progressChanged = newKnobx != mLastKnobx
                 || progressRight != mLastProgressRight
                 || resolvedSecondRight != mLastSecondRight
-                || clampedFraction != mLastFocusFraction;
+                || spatialFraction != mLastSpatialFocusFraction
+                || clampedEffects != mLastEffectsFocusFraction
+                || mPressFraction != mLastPressFraction;
 
         if (!boundsChanged && !progressChanged) {
             return;
@@ -558,7 +727,9 @@ public final class SeekBar extends View {
         mLastKnobx = newKnobx;
         mLastProgressRight = progressRight;
         mLastSecondRight = resolvedSecondRight;
-        mLastFocusFraction = clampedFraction;
+        mLastSpatialFocusFraction = spatialFraction;
+        mLastEffectsFocusFraction = clampedEffects;
+        mLastPressFraction = mPressFraction;
 
         invalidate();
     }
@@ -597,8 +768,8 @@ public final class SeekBar extends View {
             return;
         }
 
-        final float clampedFraction = Math.max(0f, Math.min(1f, mFocusFraction));
-        final float barHeight = mBarHeight + (mActiveBarHeight - mBarHeight) * clampedFraction;
+        final float barHeight = Math.max(2f * mDensity,
+                mBarHeight + (mActiveBarHeight - mBarHeight) * mSpatialFocusFraction);
 
         final int width = getWidth();
         final int height = getHeight();
@@ -755,6 +926,7 @@ public final class SeekBar extends View {
      */
     void onStartTrackingTouch() {
         mIsDragging = true;
+        updateHandlePressState();
     }
 
     /**
@@ -763,6 +935,7 @@ public final class SeekBar extends View {
      */
     void onStopTrackingTouch() {
         mIsDragging = false;
+        updateHandlePressState();
     }
 
     public synchronized int getMin() {

@@ -87,6 +87,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
     private boolean mInSettingsMode;
     private float mSettingsProgress;
     private ValueAnimator mSettingsAnimator;
+    private Drawable mMutatedBackground;
     private final Map<SearchOrbView, OnLayoutChangeListener> mPendingIconLayoutListeners = new HashMap<>();
     private final Runnable mUpdateAccountIconTask = this::updateAccountIcon;
     private final Runnable mUpdateLanguageIconTask = this::loadLanguageIconNow;
@@ -203,6 +204,20 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         }
 
         applySettingsProgress(mSettingsProgress);
+        updateSettingsInteractiveState(mInSettingsMode);
+    }
+
+    @Override
+    public void setBackground(Drawable background) {
+        super.setBackground(background);
+        mMutatedBackground = null;
+    }
+
+    private void ensureMutatedBackground() {
+        Drawable bg = getBackground();
+        if (bg != null && bg != mMutatedBackground) {
+            mMutatedBackground = bg.mutate();
+        }
     }
 
     private void init() {
@@ -210,6 +225,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
             return;
         }
 
+        ensureMutatedBackground();
         MediaServiceManager.instance().addAccountListener(this);
 
         setupButtons();
@@ -390,6 +406,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         }
 
         applySettingsProgress(mSettingsProgress);
+        updateSettingsInteractiveState(mInSettingsMode);
 
         removeCallbacks(mUpdateAccountIconTask);
         postDelayed(mUpdateAccountIconTask, 1_000); // give a time to engine to fetch an updated icon url
@@ -428,10 +445,11 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         }
 
         float startProgress = mSettingsProgress;
-        long duration = M3Motion.scaledDuration(M3Motion.DURATION_STANDARD_MS, targetProgress - startProgress);
+        long baseDuration = inSettings ? M3Motion.SPRING_FAST_EFFECTS_MS : M3Motion.SPRING_DEFAULT_EFFECTS_MS;
+        long duration = M3Motion.scaledDuration(baseDuration, targetProgress - startProgress);
         ValueAnimator animator = ValueAnimator.ofFloat(startProgress, targetProgress);
         animator.setDuration(duration);
-        animator.setInterpolator(inSettings ? M3Motion.emphasizedDecelerate() : M3Motion.accelerate());
+        animator.setInterpolator(inSettings ? M3Motion.fastEffects() : M3Motion.defaultEffects());
         animator.addUpdateListener(anim -> {
             mSettingsProgress = (float) anim.getAnimatedValue();
             applySettingsProgress(mSettingsProgress);
@@ -443,6 +461,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
                     mSettingsAnimator = null;
                     mSettingsProgress = targetProgress;
                     applySettingsProgress(targetProgress);
+                    updateSettingsInteractiveState(mInSettingsMode);
                 }
             }
 
@@ -565,17 +584,18 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
             }
         }
 
-        Drawable bg = getBackground();
-        if (bg != null) {
-            bg.mutate().setAlpha(Math.round(255 * fadeAlpha));
+        if (mMutatedBackground == null) {
+            ensureMutatedBackground();
         }
-
-        updateSettingsInteractiveState(mInSettingsMode);
+        if (mMutatedBackground != null) {
+            mMutatedBackground.setAlpha(Math.round(255 * fadeAlpha));
+        }
     }
 
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        ensureMutatedBackground();
         if (mInitDone) {
             MediaServiceManager.instance().addAccountListener(this);
         }
@@ -626,6 +646,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
                 mPipTitle.setText(video != null ? String.format("%s - %s", video.getTitle(), video.getAuthor()) : "");
             }
             applySettingsProgress(mSettingsProgress);
+            updateSettingsInteractiveState(mInSettingsMode);
         }
     }
 

@@ -12,6 +12,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 import androidx.leanback.widget.GuidedAction;
+import androidx.leanback.widget.GuidedActionAdapter;
 import androidx.leanback.widget.GuidedActionsStylist;
 import androidx.leanback.widget.VerticalGridView;
 import com.liskovsoft.smartyoutubetv2.tv.R;
@@ -20,16 +21,22 @@ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 /**
  * Material 3 Expressive GuidedActionsStylist for TV onboarding/sign-in action lists.
- * Replaces legacy rectangular Leanback selector bars with rounded tonal action pills
- * and smooth M3 focus transitions while preserving Leanback click/focus listeners.
+ * Uses segmented grouped corners, smooth M3 focus transitions, press feedback, and
+ * emphasized focused typography while preserving Leanback click/focus/key listeners.
  */
 public class M3GuidedActionsStylist extends GuidedActionsStylist {
+    private static final Typeface TYPEFACE_BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD);
     private static final Typeface TYPEFACE_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private static final Typeface TYPEFACE_REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
 
     private boolean mThemeResolved;
     private boolean mTvRedesign;
     private float mCornerRadius;
+    private float mInnerCornerRadius;
+    private float[] mRadiiSingle;
+    private float[] mRadiiFirst;
+    private float[] mRadiiMiddle;
+    private float[] mRadiiLast;
     private int mFocusStrokePx;
     private int mDefaultBg;
     private int mFocusedBg;
@@ -48,6 +55,11 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
         mTvRedesign = ViewUtil.isTvRedesignEnabled(context);
         float density = context.getResources().getDisplayMetrics().density;
         mCornerRadius = context.getResources().getDimension(R.dimen.m3_card_corner_radius);
+        mInnerCornerRadius = context.getResources().getDimension(R.dimen.m3_segment_inner_corner_radius);
+        mRadiiSingle = M3Motion.buildSegmentedRadii(mCornerRadius, mInnerCornerRadius, true, true);
+        mRadiiFirst = M3Motion.buildSegmentedRadii(mCornerRadius, mInnerCornerRadius, true, false);
+        mRadiiMiddle = M3Motion.buildSegmentedRadii(mCornerRadius, mInnerCornerRadius, false, false);
+        mRadiiLast = M3Motion.buildSegmentedRadii(mCornerRadius, mInnerCornerRadius, false, true);
         mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
         mDefaultBg = ViewUtil.getThemeColor(
                 context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
@@ -77,7 +89,7 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
             itemView.setForeground(null);
         }
         itemView.setPaddingRelative(mPadH, mPadV, mPadH, mPadV);
-        ViewUtil.applyRoundedOutline(itemView, mCornerRadius);
+        M3Motion.attachPressFeedback(itemView, M3Motion.FOCUS_SCALE_SUBTLE);
         itemView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override
             public void onViewAttachedToWindow(View v) {
@@ -120,7 +132,7 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
             grid.setPaddingRelative(padH, padV, padH, padV);
             grid.setClipToPadding(false);
             grid.setClipChildren(false);
-            grid.setVerticalSpacing(Math.round((mTvRedesign ? 20 : 8) * density));
+            grid.setVerticalSpacing(Math.round((mTvRedesign ? 4 : 6) * density));
         }
         return mainView;
     }
@@ -135,11 +147,12 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
         }
         ensureThemeTokens(itemView.getContext());
 
+        boolean initiallyFocused = itemView.hasFocus();
         final TextView titleView = vh.getTitleView();
         final TextView descView = vh.getDescriptionView();
         if (titleView != null) {
             titleView.setAlpha(action.isEnabled() ? 1.0f : 0.45f);
-            titleView.setTypeface(TYPEFACE_MEDIUM);
+            titleView.setTypeface(initiallyFocused ? TYPEFACE_BOLD : TYPEFACE_MEDIUM);
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         }
         if (descView != null) {
@@ -148,7 +161,7 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
             descView.setTextSize(TypedValue.COMPLEX_UNIT_SP, mTvRedesign ? 14 : 13);
         }
 
-        boolean initiallyFocused = itemView.hasFocus();
+        float[] radii = resolveSegmentedRadii(action);
         M3Motion.resetOnUnbind(itemView);
         applyActionColors(
                 itemView,
@@ -158,6 +171,7 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
                 mOutline,
                 mFocusStrokePx,
                 mCornerRadius,
+                radii,
                 titleView,
                 descView,
                 mDefaultTitleColor,
@@ -167,38 +181,54 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
         float restScale = initiallyFocused ? M3Motion.FOCUS_SCALE_SUBTLE : 1.0f;
         itemView.setScaleX(restScale);
         itemView.setScaleY(restScale);
+    }
 
-        // Preserve Leanback's own OnFocusChangeListener created before onBindViewHolder
-        View.OnFocusChangeListener existing = itemView.getOnFocusChangeListener();
-        if (itemView.getTag(R.id.m3_prev_focus_listener_tag) == null && existing != null) {
-            itemView.setTag(R.id.m3_prev_focus_listener_tag, existing);
+    @Override
+    public void onAnimateItemFocused(ViewHolder vh, boolean focused) {
+        if (vh == null || vh.itemView == null) {
+            return;
         }
-        Object wrappedObj = itemView.getTag(R.id.m3_prev_focus_listener_tag);
-        final View.OnFocusChangeListener leanbackListener =
-                wrappedObj instanceof View.OnFocusChangeListener
-                        ? (View.OnFocusChangeListener) wrappedObj
-                        : null;
+        View itemView = vh.itemView;
+        ensureThemeTokens(itemView.getContext());
+        TextView titleView = vh.getTitleView();
+        TextView descView = vh.getDescriptionView();
+        if (titleView != null) {
+            titleView.setTypeface(focused ? TYPEFACE_BOLD : TYPEFACE_MEDIUM);
+        }
+        applyActionColors(
+                itemView,
+                focused,
+                mDefaultBg,
+                mFocusedBg,
+                mOutline,
+                mFocusStrokePx,
+                mCornerRadius,
+                null,
+                titleView,
+                descView,
+                mDefaultTitleColor,
+                mFocusedTitleColor,
+                mDefaultDescColor,
+                mFocusedDescColor);
+        M3Motion.animateFocusScale(itemView, focused, M3Motion.FOCUS_SCALE_SUBTLE);
+    }
 
-        itemView.setOnFocusChangeListener((v, hasFocus) -> {
-            if (leanbackListener != null) {
-                leanbackListener.onFocusChange(v, hasFocus);
-            }
-            applyActionColors(
-                    v,
-                    hasFocus,
-                    mDefaultBg,
-                    mFocusedBg,
-                    mOutline,
-                    mFocusStrokePx,
-                    mCornerRadius,
-                    titleView,
-                    descView,
-                    mDefaultTitleColor,
-                    mFocusedTitleColor,
-                    mDefaultDescColor,
-                    mFocusedDescColor);
-            M3Motion.animateFocusScale(v, hasFocus, M3Motion.FOCUS_SCALE_SUBTLE);
-        });
+    @Override
+    public void onAnimateItemPressed(ViewHolder vh, boolean pressed) {
+        if (vh == null || vh.itemView == null) {
+            return;
+        }
+        float restingScale = vh.itemView.hasFocus() ? M3Motion.FOCUS_SCALE_SUBTLE : 1.0f;
+        M3Motion.animatePressScale(vh.itemView, pressed, restingScale);
+    }
+
+    @Override
+    public void onAnimateItemPressedCancelled(ViewHolder vh) {
+        if (vh == null || vh.itemView == null) {
+            return;
+        }
+        float restingScale = vh.itemView.hasFocus() ? M3Motion.FOCUS_SCALE_SUBTLE : 1.0f;
+        M3Motion.animatePressScale(vh.itemView, false, restingScale);
     }
 
     @Override
@@ -212,6 +242,30 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
         super.onDestroyView();
     }
 
+    private float[] resolveSegmentedRadii(GuidedAction action) {
+        VerticalGridView grid = getActionsGridView();
+        if (grid != null && grid.getAdapter() instanceof GuidedActionAdapter && action != null) {
+            GuidedActionAdapter adapter = (GuidedActionAdapter) grid.getAdapter();
+            int count = adapter.getCount();
+            int pos = adapter.indexOf(action);
+            if (pos >= 0 && count > 0) {
+                boolean isFirst = pos == 0;
+                boolean isLast = pos == count - 1;
+                if (isFirst && isLast) {
+                    return mRadiiSingle;
+                }
+                if (isFirst) {
+                    return mRadiiFirst;
+                }
+                if (isLast) {
+                    return mRadiiLast;
+                }
+                return mRadiiMiddle;
+            }
+        }
+        return mRadiiSingle;
+    }
+
     private static void applyActionColors(
             View itemView,
             boolean focused,
@@ -220,6 +274,7 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
             int outline,
             int focusStrokePx,
             float cornerRadius,
+            float[] radii,
             TextView titleView,
             TextView descView,
             int defaultTitleColor,
@@ -247,6 +302,7 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
                 fromStrokePx,
                 toStrokePx,
                 cornerRadius,
+                radii,
                 (fraction, currentFill) -> {
                     if (titleView != null) {
                         titleView.setTextColor(ColorUtils.blendARGB(fromTitle, toTitle, fraction));

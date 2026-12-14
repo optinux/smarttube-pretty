@@ -3,6 +3,7 @@ package com.liskovsoft.smartyoutubetv2.tv.presenter;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
+import android.text.TextUtils;
 import android.util.Pair;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -11,6 +12,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.leanback.widget.Presenter;
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.RequestBuilder;
 import com.bumptech.glide.load.DataSource;
 import com.bumptech.glide.load.engine.GlideException;
 import com.bumptech.glide.request.RequestListener;
@@ -39,10 +41,8 @@ public class VideoCardPresenter extends LongClickPresenter {
     private int mSelectedTextColor = -1;
     private int mSelectedSubtitleColor = -1;
     private int mOutlineColor = -1;
-    private int mHairlineColor = -1;
     private float mCornerRadius;
     private int mFocusStrokePx;
-    private int mHairlineStrokePx;
     private int mCardPreviewType;
     private int mThumbQuality;
     private int mWidth;
@@ -75,13 +75,10 @@ public class VideoCardPresenter extends LongClickPresenter {
                     ColorUtils.setAlphaComponent(mSelectedTextColor, mTvRedesign ? 220 : 205);
             mOutlineColor =
                     ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
-            mHairlineColor =
-                    ViewUtil.getThemeColor(context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
 
             boolean roundedCorners = MainUIData.instance(context).isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS);
             mCornerRadius = roundedCorners ? context.getResources().getDimension(R.dimen.lb_rounded_rect_corner_radius) : 0f;
             mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
-            mHairlineStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
 
             mCardPreviewType = getCardPreviewType(context);
             mThumbQuality = getThumbQuality(context);
@@ -97,7 +94,9 @@ public class VideoCardPresenter extends LongClickPresenter {
         ComplexImageCardView cardView = new ComplexImageCardView(context) {
             @Override
             public void setSelected(boolean selected) {
-                updateCardBackgroundColor(this, selected);
+                if (selected != isSelected()) {
+                    updateCardBackgroundColor(this, selected);
+                }
                 super.setSelected(selected);
             }
         };
@@ -192,27 +191,34 @@ public class VideoCardPresenter extends LongClickPresenter {
             return;
         }
 
-        Glide.with(context)
+        String thumbnailUrl = ClickbaitRemover.updateThumbnail(video, mThumbQuality);
+        RequestBuilder<Drawable> request = Glide.with(context)
                 //.asBitmap() // disable animation (webp, gif)
-                .load(ClickbaitRemover.updateThumbnail(video, mThumbQuality))
+                .load(thumbnailUrl)
                 //.placeholder(mDefaultCardImage)
                 .apply(ViewUtil.glideStaticOptions())
                 // improve image compression on low end devices
                 .override(mWidth, mHeight)
                 .listener(mErrorListener)
-                .transition(ViewUtil.glideCrossFade(context))
-                .error(
-                    // Updated thumbnail url not found
-                    Glide.with(context)
-                        .load(video.cardImageUrl) // always working
-                        //.placeholder(mDefaultCardImage)
-                        .apply(ViewUtil.glideStaticOptions())
-                        .override(mWidth, mHeight)
-                        .listener(mErrorListener)
-                        .transition(ViewUtil.glideCrossFade(context))
-                        .error(R.drawable.card_placeholder) // R.color.lb_grey
-                )
-                .into(cardView.getMainImageView());
+                .transition(ViewUtil.glideCrossFade(context));
+
+        if (TextUtils.equals(thumbnailUrl, video.cardImageUrl) || TextUtils.isEmpty(video.cardImageUrl)) {
+            request.error(R.drawable.card_placeholder); // R.color.lb_grey
+        } else {
+            request.error(
+                // Updated thumbnail url not found
+                Glide.with(context)
+                    .load(video.cardImageUrl) // always working
+                    //.placeholder(mDefaultCardImage)
+                    .apply(ViewUtil.glideStaticOptions())
+                    .override(mWidth, mHeight)
+                    .listener(mErrorListener)
+                    .transition(ViewUtil.glideCrossFade(context))
+                    .error(R.drawable.card_placeholder) // R.color.lb_grey
+            );
+        }
+
+        request.into(cardView.getMainImageView());
     }
 
     @Override

@@ -535,8 +535,8 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
             if (shouldAnimate) {
                 mDrawerScrimView.animate()
                         .alpha(1f)
-                        .setDuration(M3Motion.DURATION_STANDARD_MS)
-                        .setInterpolator(M3Motion.emphasizedDecelerate())
+                        .setDuration(M3Motion.SPRING_DEFAULT_EFFECTS_MS)
+                        .setInterpolator(M3Motion.defaultEffects())
                         .withEndAction(null)
                         .start();
             } else {
@@ -546,8 +546,8 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
             if (shouldAnimate && mDrawerScrimView.getVisibility() == View.VISIBLE) {
                 mDrawerScrimView.animate()
                         .alpha(0f)
-                        .setDuration(M3Motion.DURATION_STANDARD_MS)
-                        .setInterpolator(M3Motion.accelerate())
+                        .setDuration(M3Motion.SPRING_FAST_EFFECTS_MS)
+                        .setInterpolator(M3Motion.fastEffects())
                         .withEndAction(() -> {
                             if (mDrawerScrimView != null && !isShowingHeaders()) {
                                 mDrawerScrimView.setVisibility(View.GONE);

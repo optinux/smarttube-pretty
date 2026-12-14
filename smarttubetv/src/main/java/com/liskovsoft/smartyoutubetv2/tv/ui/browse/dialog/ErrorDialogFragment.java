@@ -1,5 +1,6 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.browse.dialog;
 
+import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -39,8 +40,12 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
     private static final int EXPANDED_MAX_LINES = 15;
     private static final float MAX_CARD_WIDTH_DP = 560f;
     private static final float MIN_CARD_WIDTH_DP = 360f;
+    private static final Typeface TYPEFACE_BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD);
+    private static final Typeface TYPEFACE_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface TYPEFACE_REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
 
     private final ErrorFragmentData mDialogData;
+    private View mCardContainer;
     private TextView mTitleView;
     private boolean mEnteredOnce;
     private final MainFragmentAdapter<Fragment> mMainFragmentAdapter =
@@ -80,14 +85,48 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
         setDialogContent();
         if (!mEnteredOnce && getView() != null) {
             mEnteredOnce = true;
-            M3Motion.animateEnter(getView(), 0f, M3Motion.SLIDE_OFFSET_DP * getResources().getDisplayMetrics().density);
+            View target = mCardContainer != null ? mCardContainer : getView();
+            animateCardEntrance(target);
         }
     }
 
     @Override
     public void onDestroyView() {
+        if (mCardContainer != null) {
+            mCardContainer.animate().cancel();
+            mCardContainer = null;
+        }
         mTitleView = null;
         super.onDestroyView();
+    }
+
+    private void animateCardEntrance(@NonNull View target) {
+        target.animate().cancel();
+        if (!M3Motion.areAnimationsEnabled(target.getContext())) {
+            target.setAlpha(1f);
+            target.setScaleX(1f);
+            target.setScaleY(1f);
+            target.setTranslationY(0f);
+            return;
+        }
+        float slidePx = M3Motion.SLIDE_OFFSET_DP * target.getResources().getDisplayMetrics().density;
+        target.setAlpha(0f);
+        target.setScaleX(M3Motion.DIALOG_ENTER_SCALE);
+        target.setScaleY(M3Motion.DIALOG_ENTER_SCALE);
+        target.setTranslationY(slidePx);
+
+        target.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .translationY(0f)
+                .setDuration(M3Motion.SPRING_DEFAULT_SPATIAL_MS)
+                .setInterpolator(M3Motion.defaultSpatial())
+                .start();
+
+        ObjectAnimator alphaAnim = ObjectAnimator.ofFloat(target, View.ALPHA, 0f, 1f);
+        alphaAnim.setDuration(M3Motion.SPRING_DEFAULT_EFFECTS_MS);
+        alphaAnim.setInterpolator(M3Motion.defaultEffects());
+        alphaAnim.start();
     }
 
     private void setupModernContainer(@NonNull View root) {
@@ -112,6 +151,7 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
         }
 
         LinearLayout container = (LinearLayout) messageView.getParent();
+        mCardContainer = container;
         int cardPadH = Math.round(32f * density);
         int cardPadV = Math.round(28f * density);
         int maxCardWidthPx = Math.round(MAX_CARD_WIDTH_DP * density);
@@ -143,7 +183,7 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
         if (mTitleView == null) {
             mTitleView = new TextView(context);
             mTitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f);
-            mTitleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            mTitleView.setTypeface(TYPEFACE_MEDIUM);
             mTitleView.setTextColor(ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface));
             mTitleView.setGravity(Gravity.CENTER);
             mTitleView.setMaxLines(2);
@@ -235,7 +275,7 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
             if (tvRedesign) {
                 mTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
             }
-            mTextView.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+            mTextView.setTypeface(TYPEFACE_REGULAR);
         }
 
         if (mImageView != null) {
@@ -297,13 +337,13 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
 
         float density = context.getResources().getDisplayMetrics().density;
         int defaultFill = ViewUtil.getThemeColor(
-                context, R.attr.m3SurfaceContainerHighest, R.color.m3_grey_surface_container_highest);
-        int focusedFill = ViewUtil.getThemeColor(
                 context, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
+        int focusedFill = ViewUtil.getThemeColor(
+                context, R.attr.m3Primary, R.color.m3_grey_primary);
         int defaultText = ViewUtil.getThemeColor(
-                context, R.attr.m3OnSurface, R.color.m3_on_surface);
-        int focusedText = ViewUtil.getThemeColor(
                 context, R.attr.m3OnPrimaryContainer, R.color.m3_grey_on_primary_container);
+        int focusedText = ViewUtil.getThemeColor(
+                context, R.attr.m3OnPrimary, R.color.m3_grey_on_primary);
         int outline = ViewUtil.getThemeColor(
                 context, R.attr.m3Outline, R.color.m3_grey_outline);
         float pillRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
@@ -323,8 +363,9 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
         }
         button.setPaddingRelative(padH, padV, padH, padV);
         button.setAllCaps(false);
-        button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        button.setTypeface(TYPEFACE_BOLD);
         if (VERSION.SDK_INT >= 21) {
+            button.setLetterSpacing(0.007f);
             button.setStateListAnimator(null);
         }
 

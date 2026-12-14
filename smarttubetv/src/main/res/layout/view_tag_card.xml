@@ -24,6 +24,8 @@
         android:layout_centerVertical="true"
         android:layout_toEndOf="@+id/image_icon"
         android:fontFamily="sans-serif-medium"
-        android:textSize="15sp"
+        android:textSize="14sp"
+        android:letterSpacing="0.007"
+        tools:ignore="UnusedAttribute"
         android:textColor="?attr/m3OnSurface"/>
 </RelativeLayout>

@@ -25,7 +25,7 @@ import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
 /**
  * Material 3 Expressive animated Play/Pause morphing drawable.
  * Smoothly morphs and rotates 90 degrees between Play (0.0) and Pause (1.0)
- * using the standard motion tier and easing, while respecting system reduced-motion settings.
+ * using the M3 Fast Spatial spring, while respecting system reduced-motion settings.
  */
 public class PlayPauseMorphDrawable extends Drawable {
     private static final float VIRTUAL_SIZE = 24f;
@@ -47,6 +47,9 @@ public class PlayPauseMorphDrawable extends Drawable {
     private ColorStateList mTintList;
     private PorterDuff.Mode mTintMode = PorterDuff.Mode.SRC_IN;
     private PorterDuffColorFilter mTintFilter;
+    private int mLastTintColor;
+    private PorterDuff.Mode mLastTintMode;
+    private boolean mHasTintFilter;
 
     public PlayPauseMorphDrawable(Context context) {
         mContext = context.getApplicationContext();
@@ -75,10 +78,10 @@ public class PlayPauseMorphDrawable extends Drawable {
             return;
         }
 
-        long duration = M3Motion.scaledDuration(M3Motion.DURATION_STANDARD_MS, target - mProgress);
+        long duration = M3Motion.scaledDuration(M3Motion.SPRING_FAST_SPATIAL_MS, target - mProgress);
         mAnimator = ValueAnimator.ofFloat(mProgress, target);
         mAnimator.setDuration(duration);
-        mAnimator.setInterpolator(M3Motion.standard());
+        mAnimator.setInterpolator(M3Motion.fastSpatial());
         mAnimator.addUpdateListener(anim -> {
             mProgress = (float) anim.getAnimatedValue();
             invalidateSelf();
@@ -205,15 +208,17 @@ public class PlayPauseMorphDrawable extends Drawable {
     @Override
     public void setTintList(@Nullable ColorStateList tint) {
         mTintList = tint;
-        updateTintFilter();
-        invalidateSelf();
+        if (updateTintFilter()) {
+            invalidateSelf();
+        }
     }
 
     @Override
     public void setTintMode(@Nullable PorterDuff.Mode tintMode) {
         mTintMode = tintMode != null ? tintMode : PorterDuff.Mode.SRC_IN;
-        updateTintFilter();
-        invalidateSelf();
+        if (updateTintFilter()) {
+            invalidateSelf();
+        }
     }
 
     @Override
@@ -230,9 +235,17 @@ public class PlayPauseMorphDrawable extends Drawable {
         if (mTintList == null) {
             boolean changed = mTintFilter != null;
             mTintFilter = null;
+            mHasTintFilter = false;
+            mLastTintMode = null;
             return changed;
         }
         int color = mTintList.getColorForState(getState(), mTintList.getDefaultColor());
+        if (mHasTintFilter && color == mLastTintColor && mTintMode == mLastTintMode) {
+            return false;
+        }
+        mLastTintColor = color;
+        mLastTintMode = mTintMode;
+        mHasTintFilter = true;
         mTintFilter = new PorterDuffColorFilter(color, mTintMode);
         return true;
     }

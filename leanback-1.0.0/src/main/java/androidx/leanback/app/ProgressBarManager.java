@@ -1,6 +1,12 @@
 package androidx.leanback.app;
 
+import android.animation.ObjectAnimator;
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.PorterDuff;
+import android.os.Build;
 import android.os.Handler;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -20,10 +26,13 @@ import com.liskovsoft.sharedutils.motion.MotionSpec;
 public final class ProgressBarManager {
     // Default delay for progress bar widget.
     private static final long DEFAULT_PROGRESS_BAR_DELAY = MotionSpec.LOADING_SHOW_DELAY_MS;
+    private static int sM3PrimaryAttrId = -1;
+    private static int sColorAccentAttrId = -1;
 
     private long mInitialDelay = DEFAULT_PROGRESS_BAR_DELAY;
     ViewGroup rootView;
     View mProgressBarView;
+    private ObjectAnimator mAlphaAnimator;
     private Handler mHandler = new Handler();
     boolean mEnableProgressBar = true;
     boolean mUserProvidedProgressBar;
@@ -38,8 +47,10 @@ public final class ProgressBarManager {
 
             if (mIsShowing) {
                 if (mProgressBarView == null) {
-                    mProgressBarView = new ProgressBar(
+                    ProgressBar progressBar = new ProgressBar(
                             rootView.getContext(), null, android.R.attr.progressBarStyleLarge);
+                    applyPrimaryTint(progressBar);
+                    mProgressBarView = progressBar;
                     FrameLayout.LayoutParams progressBarParams = new FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.WRAP_CONTENT,
                             FrameLayout.LayoutParams.WRAP_CONTENT);
@@ -54,10 +65,67 @@ public final class ProgressBarManager {
         }
     };
 
-    private static void animateShow(View view) {
+    private static void applyPrimaryTint(ProgressBar progressBar) {
+        Context context = progressBar.getContext();
+        int tintColor = resolvePrimaryColor(context);
+        if (tintColor == 0) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 21) {
+            progressBar.setIndeterminateTintList(ColorStateList.valueOf(tintColor));
+        } else if (progressBar.getIndeterminateDrawable() != null) {
+            progressBar.getIndeterminateDrawable().mutate().setColorFilter(tintColor, PorterDuff.Mode.SRC_IN);
+        }
+    }
+
+    private static int resolvePrimaryColor(Context context) {
+        if (sM3PrimaryAttrId == -1) {
+            sM3PrimaryAttrId = context.getResources().getIdentifier(
+                    "m3Primary", "attr", context.getPackageName());
+        }
+        int color = resolveThemeColorAttr(context, sM3PrimaryAttrId);
+        if (color != 0) {
+            return color;
+        }
+        if (Build.VERSION.SDK_INT >= 21) {
+            color = resolveThemeColorAttr(context, android.R.attr.colorAccent);
+            if (color != 0) {
+                return color;
+            }
+        }
+        if (sColorAccentAttrId == -1) {
+            sColorAccentAttrId = context.getResources().getIdentifier(
+                    "colorAccent", "attr", context.getPackageName());
+        }
+        return resolveThemeColorAttr(context, sColorAccentAttrId);
+    }
+
+    private static int resolveThemeColorAttr(Context context, int attrId) {
+        if (attrId == 0) {
+            return 0;
+        }
+        TypedValue out = new TypedValue();
+        if (context.getTheme().resolveAttribute(attrId, out, true)) {
+            if (out.resourceId != 0) {
+                return context.getResources().getColor(out.resourceId);
+            }
+            return out.data;
+        }
+        return 0;
+    }
+
+    private void cancelAlphaAnimator() {
+        if (mAlphaAnimator != null) {
+            mAlphaAnimator.cancel();
+            mAlphaAnimator = null;
+        }
+    }
+
+    private void animateShow(View view) {
         if (view == null) {
             return;
         }
+        cancelAlphaAnimator();
         view.animate().cancel();
         if (!MotionSpec.areAnimationsEnabled(view.getContext()) || !ViewCompat.isAttachedToWindow(view)) {
             view.setAlpha(1f);
@@ -66,15 +134,18 @@ public final class ProgressBarManager {
             return;
         }
         view.setAlpha(0f);
-        view.setScaleX(0.92f);
-        view.setScaleY(0.92f);
+        view.setScaleX(0.84f);
+        view.setScaleY(0.84f);
         view.animate()
-                .alpha(1f)
                 .scaleX(1f)
                 .scaleY(1f)
-                .setDuration(MotionSpec.DURATION_FAST_MS)
-                .setInterpolator(MotionSpec.emphasizedDecelerate())
+                .setDuration(MotionSpec.SPRING_FAST_SPATIAL_MS)
+                .setInterpolator(MotionSpec.fastSpatial())
                 .start();
+        mAlphaAnimator = ObjectAnimator.ofFloat(view, View.ALPHA, 0f, 1f);
+        mAlphaAnimator.setDuration(MotionSpec.SPRING_FAST_EFFECTS_MS);
+        mAlphaAnimator.setInterpolator(MotionSpec.fastEffects());
+        mAlphaAnimator.start();
     }
 
     /**
@@ -107,6 +178,7 @@ public final class ProgressBarManager {
         if (mProgressBarView == null) {
             return;
         }
+        cancelAlphaAnimator();
         mProgressBarView.animate().cancel();
         if (!MotionSpec.areAnimationsEnabled(mProgressBarView.getContext())
                 || !ViewCompat.isAttachedToWindow(mProgressBarView)) {

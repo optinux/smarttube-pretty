@@ -16,22 +16,26 @@
         android:fontFamily="sans-serif-medium"
         android:text="@string/update_downloading"
         android:textColor="@color/dialog_text_color"
-        android:textSize="15sp" />
+        android:textSize="16sp" />
 
     <ProgressBar
         android:id="@+id/update_progress_bar"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
+        android:layout_height="8dp"
+        android:layout_marginBottom="10dp"
         android:indeterminate="false"
-        android:max="100" />
+        android:max="100"
+        android:maxHeight="8dp"
+        android:minHeight="8dp"
+        android:progressDrawable="@drawable/m3_update_progress_drawable" />
 
     <TextView
         android:id="@+id/update_progress_detail"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:fontFamily="sans-serif"
-        android:textColor="#A4ACBE"
-        android:textSize="13sp" />
+        android:fontFeatureSettings="tnum"
+        android:textColor="@color/dialog_text_variant_color"
+        android:textSize="14sp" />
 </LinearLayout>

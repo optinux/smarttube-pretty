@@ -2,6 +2,7 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.m3e;
 
 import android.content.Context;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.util.AttributeSet;
 import android.util.TypedValue;
@@ -23,10 +24,15 @@ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
  * Displays time and date inside a tonal pill container with an optically concentric icon badge.
  */
 public class M3ClockView extends LinearLayout {
+    private static final Typeface TYPEFACE_BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD);
+    private static final Typeface TYPEFACE_REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
+
     private FrameLayout mIconBadge;
     private ImageView mIconView;
     private DateTimeView mTimeView;
     private DateTimeView mDateView;
+    private GradientDrawable mPillBg;
+    private GradientDrawable mBadgeBg;
 
     public M3ClockView(Context context) {
         this(context, null);
@@ -88,7 +94,7 @@ public class M3ClockView extends LinearLayout {
         mTimeView.setClickable(false);
         mTimeView.setSingleLine(true);
         mTimeView.setIncludeFontPadding(false);
-        mTimeView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        mTimeView.setTypeface(TYPEFACE_BOLD);
         mTimeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         if (Build.VERSION.SDK_INT >= 21) {
             mTimeView.setFontFeatureSettings("tnum");
@@ -103,7 +109,7 @@ public class M3ClockView extends LinearLayout {
         mDateView.setClickable(false);
         mDateView.setSingleLine(true);
         mDateView.setIncludeFontPadding(false);
-        mDateView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        mDateView.setTypeface(TYPEFACE_REGULAR);
         mDateView.setTextSize(TypedValue.COMPLEX_UNIT_SP, tvRedesign ? 14 : 11);
         if (Build.VERSION.SDK_INT >= 21) {
             mDateView.setFontFeatureSettings("tnum");
@@ -130,8 +136,21 @@ public class M3ClockView extends LinearLayout {
         float pillRadius = getResources().getDimension(R.dimen.m3_pill_corner_radius);
         int hairlinePx = getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
 
-        setBackground(ViewUtil.createRoundedDrawable(surfaceContainerHigh, outlineVariant, hairlinePx, pillRadius));
-        mIconBadge.setBackground(ViewUtil.createRoundedDrawable(secondaryContainer, 0, 0, pillRadius));
+        if (mPillBg == null) {
+            mPillBg = ViewUtil.createRoundedDrawable(surfaceContainerHigh, outlineVariant, hairlinePx, pillRadius);
+            setBackground(mPillBg);
+        } else {
+            mPillBg.setColor(surfaceContainerHigh);
+            mPillBg.setStroke(hairlinePx, outlineVariant);
+            mPillBg.setCornerRadius(pillRadius);
+        }
+        if (mBadgeBg == null) {
+            mBadgeBg = ViewUtil.createRoundedDrawable(secondaryContainer, 0, 0, pillRadius);
+            mIconBadge.setBackground(mBadgeBg);
+        } else {
+            mBadgeBg.setColor(secondaryContainer);
+            mBadgeBg.setCornerRadius(pillRadius);
+        }
         M3Motion.setImageTint(mIconView, onSecondaryContainer);
         mTimeView.setTextColor(onSurface);
         mDateView.setTextColor(onSurfaceVariant);

@@ -19,6 +19,7 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.preference;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
@@ -44,6 +45,7 @@ import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.tv.ui.dialogs.AppDialogFragment;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.clickable.LinkifyCompat;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.clickable.LinkifyCompat.LinkifyClickHandler;
+import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 import java.util.Collections;
@@ -51,6 +53,9 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDialogFragment {
+
+    private static final Typeface TYPEFACE_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface TYPEFACE_BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD);
 
     private static final String SAVE_STATE_IS_MULTI =
             "LeanbackListPreferenceDialogFragment.isMulti";
@@ -278,8 +283,10 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
 
         @Override
         public void onBindViewHolder(ViewHolder holder, int position) {
-            holder.getWidgetView().setChecked(mEntryValues[position].equals(mSelectedValue));
+            boolean checked = mEntryValues[position].equals(mSelectedValue);
+            holder.getWidgetView().setChecked(checked);
             holder.getTitleView().setText(mEntries[position]);
+            applySelectionStyle(holder, checked, mIsTransparent);
         }
 
         @Override
@@ -293,6 +300,7 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
             if (index == RecyclerView.NO_POSITION) {
                 return;
             }
+            final CharSequence prevSelected = mSelectedValue;
             final CharSequence entry = mEntryValues[index];
             final ListPreference preference = (ListPreference) getPreference();
             if (index >= 0 && preference != null) {
@@ -306,7 +314,20 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
             if (getFragmentManager() != null) {
                 getFragmentManager().popBackStack();
             }
-            notifyDataSetChanged();
+
+            int prevIndex = -1;
+            if (prevSelected != null) {
+                for (int i = 0; i < mEntryValues.length; i++) {
+                    if (prevSelected.equals(mEntryValues[i])) {
+                        prevIndex = i;
+                        break;
+                    }
+                }
+            }
+            if (prevIndex >= 0 && prevIndex != index) {
+                notifyItemChanged(prevIndex);
+            }
+            notifyItemChanged(index);
         }
     }
 
@@ -339,9 +360,10 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
 
         @Override
         public void onBindViewHolder(ViewHolder holder, int position) {
-            holder.getWidgetView().setChecked(
-                    mSelections.contains(mEntryValues[position].toString()));
+            boolean checked = mSelections.contains(mEntryValues[position].toString());
+            holder.getWidgetView().setChecked(checked);
             holder.getTitleView().setText(mEntries[position]);
+            applySelectionStyle(holder, checked, mIsTransparent);
         }
 
         @Override
@@ -386,11 +408,88 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
             return;
         }
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        titleView.setTypeface(TYPEFACE_MEDIUM);
         titleView.setTextColor(ViewUtil.getThemeColor(
                 context,
                 com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OnSurface,
                 com.liskovsoft.smartyoutubetv2.tv.R.color.m3_on_surface));
+    }
+
+    protected static void applySelectionStyle(@Nullable ViewHolder holder, boolean checked, boolean isTransparent) {
+        if (holder == null || holder.itemView == null) {
+            return;
+        }
+        Context context = holder.itemView.getContext();
+        if (context == null || !ViewUtil.isTvRedesignEnabled(context)) {
+            return;
+        }
+        View row = holder.itemView;
+        row.setActivated(checked);
+
+        boolean focused = row.hasFocus();
+        TextView titleView = holder.getTitleView();
+        int onSurface = ViewUtil.getThemeColor(
+                context,
+                com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OnSurface,
+                com.liskovsoft.smartyoutubetv2.tv.R.color.m3_on_surface);
+        int onSecondaryContainer = ViewUtil.getThemeColor(
+                context,
+                com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OnSecondaryContainer,
+                com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_on_secondary_container);
+        int onPrimaryContainer = ViewUtil.getThemeColor(
+                context,
+                com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OnPrimaryContainer,
+                com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_on_primary_container);
+
+        if (titleView != null) {
+            titleView.setTypeface(checked ? TYPEFACE_BOLD : TYPEFACE_MEDIUM);
+            if (isTransparent) {
+                titleView.setTextColor(checked ? onPrimaryContainer : onSurface);
+            } else {
+                titleView.setTextColor(checked ? onPrimaryContainer : (focused ? onSecondaryContainer : onSurface));
+            }
+        }
+
+        if (isTransparent) {
+            return;
+        }
+
+        int primaryContainer = ViewUtil.getThemeColor(
+                context,
+                com.liskovsoft.smartyoutubetv2.tv.R.attr.m3PrimaryContainer,
+                com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_primary_container);
+        int surfaceContainer = ViewUtil.getThemeColor(
+                context,
+                com.liskovsoft.smartyoutubetv2.tv.R.attr.m3SurfaceContainer,
+                com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_surface_container);
+        int secondaryContainer = ViewUtil.getThemeColor(
+                context,
+                com.liskovsoft.smartyoutubetv2.tv.R.attr.m3SecondaryContainer,
+                com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_secondary_container);
+        int outline = ViewUtil.getThemeColor(
+                context,
+                com.liskovsoft.smartyoutubetv2.tv.R.attr.m3Outline,
+                com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_outline);
+        int strokeWidthPx = ViewUtil.getTvFocusStrokePx(context);
+        float outerItemRadius = context.getResources().getDimension(
+                com.liskovsoft.smartyoutubetv2.tv.R.dimen.m3_card_corner_radius);
+
+        int targetFill = checked ? primaryContainer : (focused ? secondaryContainer : surfaceContainer);
+        int targetStroke = focused ? outline : Color.TRANSPARENT;
+        int targetStrokePx = focused ? strokeWidthPx : 0;
+
+        M3Motion.applyCardFocusTransition(
+                row,
+                focused,
+                targetFill,
+                targetFill,
+                targetStroke,
+                targetStroke,
+                targetStrokePx,
+                targetStrokePx,
+                outerItemRadius,
+                null,
+                null);
     }
 
     protected static void applyDynamicButtonTint(Context context, Checkable widgetView) {

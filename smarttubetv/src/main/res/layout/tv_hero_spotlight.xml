@@ -97,10 +97,12 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
-                android:lineSpacingMultiplier="1.08"
+                android:letterSpacing="0"
+                android:lineSpacingMultiplier="1.14"
                 android:maxLines="2"
                 android:maxWidth="460dp"
-                android:textSize="24sp" />
+                android:textSize="24sp"
+                tools:ignore="UnusedAttribute" />
 
             <TextView
                 android:id="@+id/hero_channel"
@@ -109,9 +111,11 @@
                 android:layout_marginTop="6dp"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.0125"
                 android:maxLines="1"
                 android:maxWidth="460dp"
-                android:textSize="15sp" />
+                android:textSize="16sp"
+                tools:ignore="UnusedAttribute" />
 
             <TextView
                 android:id="@+id/hero_stats"
@@ -120,10 +124,12 @@
                 android:layout_marginTop="3dp"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif"
+                android:letterSpacing="0.0143"
                 android:maxLines="1"
                 android:maxWidth="460dp"
                 android:textColor="@color/tv_on_surface_variant"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                tools:ignore="UnusedAttribute" />
         </LinearLayout>
 
         <!-- Top-right pager indicator pills -->

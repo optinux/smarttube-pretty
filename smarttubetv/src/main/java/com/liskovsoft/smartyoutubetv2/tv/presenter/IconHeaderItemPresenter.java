@@ -46,7 +46,8 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
     private int mOnSecondaryContainerColor;
     private int mOnSurfaceVariantColor;
     private int mOutlineColor;
-    private int mPrimaryColor;
+    private ColorStateList mInactiveIconTintList;
+    private ColorStateList mActiveIconTintList;
     private float mPillCornerRadius;
     private int mFocusStrokeWidthPx;
     private boolean mTvRedesign;
@@ -87,7 +88,8 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
         mOnSecondaryContainerColor = ViewUtil.getThemeColor(context, R.attr.m3OnSecondaryContainer, R.color.m3_grey_on_secondary_container);
         mOnSurfaceVariantColor = ViewUtil.getTvOnSurfaceVariantColor(context);
         mOutlineColor = ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
-        mPrimaryColor = ViewUtil.getThemeColor(context, R.attr.m3Primary, R.color.m3_grey_primary);
+        mInactiveIconTintList = ColorStateList.valueOf(mOnSurfaceVariantColor);
+        mActiveIconTintList = ColorStateList.valueOf(mOnSecondaryContainerColor);
         mPillCornerRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
         mFocusStrokeWidthPx = mTvRedesign
                 ? ViewUtil.getTvFocusStrokePx(context)
@@ -207,8 +209,6 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
                 iconView.setImageDrawable(null);
                 ImageViewCompat.setImageTintList(iconView, null);
                 iconView.clearColorFilter();
-                iconView.setScaleX(1.0f);
-                iconView.setScaleY(1.0f);
             }
         }
     }
@@ -244,7 +244,7 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
         if (label != null) {
             label.setTextColor(ColorUtils.blendARGB(mOnSurfaceVariantColor, mOnSecondaryContainerColor, level));
             label.setAlpha(1.0f);
-            boolean bold = !mTvRedesign && level > 0.5f;
+            boolean bold = level > 0.5f;
             if (vh == null || !vh.boldInitialized || vh.lastBold != bold) {
                 label.setTypeface(bold ? TYPEFACE_BOLD : TYPEFACE_NORMAL);
                 if (vh != null) {
@@ -257,15 +257,15 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
         ImageView iconView = vh != null ? vh.iconView : holder.view.findViewById(R.id.header_icon);
         if (iconView != null) {
             iconView.setAlpha(1.0f);
-            float iconScale = 1.0f + 0.10f * level;
-            iconView.setScaleX(iconScale);
-            iconView.setScaleY(iconScale);
             String boundIconUrl = vh != null ? vh.iconUrl : mIconUrl;
             int boundResId = vh != null ? vh.resId : mResId;
             if (boundIconUrl == null && boundResId > 0) {
-                int iconTint = ColorUtils.blendARGB(mOnSurfaceVariantColor, mPrimaryColor, level);
+                int iconTint = ColorUtils.blendARGB(mOnSurfaceVariantColor, mOnSecondaryContainerColor, level);
                 if (vh == null || !vh.hasIconTint || vh.lastIconTint != iconTint) {
-                    ImageViewCompat.setImageTintList(iconView, ColorStateList.valueOf(iconTint));
+                    ColorStateList tintList = iconTint == mOnSecondaryContainerColor
+                            ? mActiveIconTintList
+                            : (iconTint == mOnSurfaceVariantColor ? mInactiveIconTintList : ColorStateList.valueOf(iconTint));
+                    ImageViewCompat.setImageTintList(iconView, tintList);
                     if (vh != null) {
                         vh.lastIconTint = iconTint;
                         vh.hasIconTint = true;

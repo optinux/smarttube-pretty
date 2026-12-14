@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.TypedValue;
@@ -29,6 +30,7 @@ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
  */
 public class M3QuickToggleRow extends LinearLayout {
     private static final Typeface TYPEFACE_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface TYPEFACE_BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD);
     private static final Typeface TYPEFACE_REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
 
     public interface OnStepListener {
@@ -84,7 +86,7 @@ public class M3QuickToggleRow extends LinearLayout {
         setPaddingRelative(padH, padV, padH, padV);
 
         mOuterRadiusPx = context.getResources().getDimension(R.dimen.m3_card_corner_radius);
-        mFocusStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+        mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
 
         mIconView = new ImageView(context);
         int iconSize = Math.round(22 * density);
@@ -117,8 +119,11 @@ public class M3QuickToggleRow extends LinearLayout {
         addView(textCol, textColLp);
 
         mValuePill = new TextView(context);
-        mValuePill.setTypeface(TYPEFACE_MEDIUM);
-        mValuePill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        mValuePill.setTypeface(TYPEFACE_BOLD);
+        mValuePill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        if (Build.VERSION.SDK_INT >= 21) {
+            mValuePill.setLetterSpacing(0.04f);
+        }
         mValuePill.setSingleLine(true);
         mValuePill.setEllipsize(TextUtils.TruncateAt.END);
         mValuePill.setMaxWidth(Math.round(180 * density));

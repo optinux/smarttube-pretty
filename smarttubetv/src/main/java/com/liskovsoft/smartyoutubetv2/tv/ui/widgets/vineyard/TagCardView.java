@@ -22,6 +22,9 @@ import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class TagCardView extends BaseCardView {
+    private static final Typeface TYPEFACE_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface TYPEFACE_BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD);
+
     TextView mTagNameText;
     ImageView mResultImage;
 
@@ -71,7 +74,7 @@ public class TagCardView extends BaseCardView {
             mResultImage = view.findViewById(R.id.image_icon);
             if (mTagNameText != null) {
                 mTagNameText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-                mTagNameText.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                mTagNameText.setTypeface(TYPEFACE_MEDIUM);
                 mTagNameText.setIncludeFontPadding(false);
                 mTagNameText.setSingleLine(true);
                 mTagNameText.setEllipsize(TextUtils.TruncateAt.END);
@@ -88,6 +91,7 @@ public class TagCardView extends BaseCardView {
             mTagNameText = view.findViewById(R.id.text_tag_name);
             mResultImage = view.findViewById(R.id.image_icon);
             if (mTagNameText != null) {
+                mTagNameText.setTypeface(TYPEFACE_MEDIUM);
                 mTagNameText.setTextColor(ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface));
             }
         }
@@ -143,11 +147,20 @@ public class TagCardView extends BaseCardView {
         return false;
     }
 
+    public void setTextEmphasized(boolean emphasized) {
+        if (mTagNameText != null) {
+            Typeface target = emphasized ? TYPEFACE_BOLD : TYPEFACE_MEDIUM;
+            if (mTagNameText.getTypeface() != target) {
+                mTagNameText.setTypeface(target);
+            }
+        }
+    }
+
     public void setTextColor(int color) {
         if (mTagNameText != null) {
             mTagNameText.setTextColor(color);
         }
-        if (mResultImage != null) {
+        if (mResultImage != null && mResultImage.getVisibility() == View.VISIBLE) {
             mResultImage.setColorFilter(color, PorterDuff.Mode.SRC_IN);
         }
     }

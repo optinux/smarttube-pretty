@@ -15,6 +15,7 @@
  */
 package com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.seekpreview;
 
+import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -27,7 +28,10 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import androidx.annotation.RestrictTo;
 import androidx.leanback.R;
+import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
+
+import java.util.WeakHashMap;
 
 import static androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP;
 
@@ -52,9 +56,11 @@ public class ThumbsBar extends LinearLayout {
     private boolean mIsUserSets = false;
     private int mRotation;
     private final float mCornerRadiusPx;
+    private final float mHeroCornerRadiusPx;
     private final int mHeroBorderWidthPx;
     private final int mHeroBorderColor;
     private final float mHeroElevationPx;
+    private final WeakHashMap<View, ObjectAnimator> mAlphaAnimators = new WeakHashMap<>();
 
     public ThumbsBar(Context context, AttributeSet attrs) {
         this(context, attrs, 0);
@@ -76,8 +82,10 @@ public class ThumbsBar extends LinearLayout {
                 R.dimen.lb_playback_transport_thumbs_margin);
         mCornerRadiusPx = context.getResources().getDimensionPixelSize(
                 com.liskovsoft.smartyoutubetv2.tv.R.dimen.m3_card_small_corner_radius);
+        mHeroCornerRadiusPx = context.getResources().getDimensionPixelSize(
+                com.liskovsoft.smartyoutubetv2.tv.R.dimen.m3_card_corner_radius);
         float density = context.getResources().getDisplayMetrics().density;
-        mHeroBorderWidthPx = Math.max(1, Math.round(2 * density));
+        mHeroBorderWidthPx = Math.max(1, ViewUtil.getTvFocusStrokePx(context));
         mHeroBorderColor = ViewUtil.getThemeColor(
                 context,
                 com.liskovsoft.smartyoutubetv2.tv.R.attr.m3Primary,
@@ -193,15 +201,16 @@ public class ThumbsBar extends LinearLayout {
                 lp.width = mHeroThumbWidthInPixel;
                 lp.height = mHeroThumbHeightInPixel;
                 child.setPadding(0, 0, 0, 0);
+                ViewUtil.applyRoundedOutline(child, mHeroCornerRadiusPx);
                 if (VERSION.SDK_INT >= 23) {
                     child.setForeground(ViewUtil.createRoundedDrawable(
-                            Color.TRANSPARENT, mHeroBorderColor, mHeroBorderWidthPx, mCornerRadiusPx));
+                            Color.TRANSPARENT, mHeroBorderColor, mHeroBorderWidthPx, mHeroCornerRadiusPx));
                     child.setBackground(null);
                 } else {
                     child.setBackground(ViewUtil.createRoundedDrawable(
-                            Color.TRANSPARENT, mHeroBorderColor, mHeroBorderWidthPx, mCornerRadiusPx));
+                            Color.TRANSPARENT, mHeroBorderColor, mHeroBorderWidthPx, mHeroCornerRadiusPx));
                 }
-                animateThumbState(child, com.liskovsoft.smartyoutubetv2.tv.util.M3Motion.FOCUS_SCALE_DEFAULT, 1.0f);
+                animateThumbState(child, M3Motion.FOCUS_SCALE_DEFAULT, 1.0f);
                 if (VERSION.SDK_INT >= 21) {
                     child.setElevation(mHeroElevationPx);
                 }
@@ -209,6 +218,7 @@ public class ThumbsBar extends LinearLayout {
                 lp.width = mThumbWidthInPixel;
                 lp.height = mThumbHeightInPixel;
                 child.setPadding(0, 0, 0, 0);
+                ViewUtil.applyRoundedOutline(child, mCornerRadiusPx);
                 if (VERSION.SDK_INT >= 23) {
                     child.setForeground(null);
                 }
@@ -222,21 +232,48 @@ public class ThumbsBar extends LinearLayout {
         }
     }
 
-    private static void animateThumbState(View child, float targetScale, float targetAlpha) {
+    @Override
+    protected void onDetachedFromWindow() {
+        for (ObjectAnimator anim : mAlphaAnimators.values()) {
+            if (anim != null) {
+                anim.cancel();
+            }
+        }
+        mAlphaAnimators.clear();
+        for (int i = 0; i < getChildCount(); i++) {
+            getChildAt(i).animate().cancel();
+        }
+        super.onDetachedFromWindow();
+    }
+
+    private void animateThumbState(View child, float targetScale, float targetAlpha) {
         child.animate().cancel();
-        if (!com.liskovsoft.smartyoutubetv2.tv.util.M3Motion.areAnimationsEnabled(child.getContext())) {
+        ObjectAnimator prevAlpha = mAlphaAnimators.remove(child);
+        if (prevAlpha != null) {
+            prevAlpha.cancel();
+        }
+        if (!M3Motion.areAnimationsEnabled(child.getContext())) {
             child.setScaleX(targetScale);
             child.setScaleY(targetScale);
             child.setAlpha(targetAlpha);
             return;
         }
+        // Spatial scale rides fastSpatial spring; alpha rides fastEffects (never overshoots).
         child.animate()
                 .scaleX(targetScale)
                 .scaleY(targetScale)
-                .alpha(targetAlpha)
-                .setDuration(com.liskovsoft.smartyoutubetv2.tv.util.M3Motion.DURATION_FAST_MS)
-                .setInterpolator(com.liskovsoft.smartyoutubetv2.tv.util.M3Motion.standard())
+                .setDuration(M3Motion.SPRING_FAST_SPATIAL_MS)
+                .setInterpolator(M3Motion.fastSpatial())
                 .start();
+        if (Math.abs(child.getAlpha() - targetAlpha) > 0.005f) {
+            ObjectAnimator alphaAnim = ObjectAnimator.ofFloat(child, View.ALPHA, child.getAlpha(), targetAlpha);
+            alphaAnim.setDuration(M3Motion.SPRING_FAST_EFFECTS_MS);
+            alphaAnim.setInterpolator(M3Motion.fastEffects());
+            mAlphaAnimators.put(child, alphaAnim);
+            alphaAnim.start();
+        } else {
+            child.setAlpha(targetAlpha);
+        }
     }
 
     private static int roundUp(int num, int divisor) {

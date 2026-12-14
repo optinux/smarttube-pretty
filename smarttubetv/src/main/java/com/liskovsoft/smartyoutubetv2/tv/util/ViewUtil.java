@@ -201,6 +201,14 @@ public class ViewUtil {
     private static final DrawableTransitionOptions NO_TRANSITION = new DrawableTransitionOptions();
     private static final DrawableTransitionOptions FAST_CROSSFADE_TRANSITION =
             DrawableTransitionOptions.withCrossFade((int) M3Motion.DURATION_FAST_MS);
+    private static final DrawableTransitionOptions SLOW_CROSSFADE_TRANSITION =
+            DrawableTransitionOptions.withCrossFade((int) M3Motion.DURATION_SLOW_MS);
+    private static final ThreadLocal<TypedValue> THREAD_TYPED_VALUE = new ThreadLocal<TypedValue>() {
+        @Override
+        protected TypedValue initialValue() {
+            return new TypedValue();
+        }
+    };
 
     public static RequestOptions glideOptions() {
         return GLIDE_STATIC_OPTIONS;
@@ -224,6 +232,9 @@ public class ViewUtil {
         }
         if (durationMs == M3Motion.DURATION_FAST_MS) {
             return FAST_CROSSFADE_TRANSITION;
+        }
+        if (durationMs == M3Motion.DURATION_SLOW_MS) {
+            return SLOW_CROSSFADE_TRANSITION;
         }
         return DrawableTransitionOptions.withCrossFade((int) durationMs);
     }
@@ -451,7 +462,11 @@ public class ViewUtil {
         if (dynamicColor != null) {
             return dynamicColor;
         }
-        TypedValue outValue = new TypedValue();
+        TypedValue outValue = THREAD_TYPED_VALUE.get();
+        if (outValue == null) {
+            outValue = new TypedValue();
+            THREAD_TYPED_VALUE.set(outValue);
+        }
         if (context.getTheme().resolveAttribute(attrResId, outValue, true)) {
             if (outValue.resourceId != 0) {
                 return ContextCompat.getColor(context, outValue.resourceId);
@@ -473,6 +488,11 @@ public class ViewUtil {
         if (attrResId == R.attr.m3OnPrimaryContainer) return palette.onPrimaryContainer;
         if (attrResId == R.attr.m3SecondaryContainer || attrResId == R.attr.cardSelectedBackground) return palette.secondaryContainer;
         if (attrResId == R.attr.m3OnSecondaryContainer) return palette.onSecondaryContainer;
+        if (attrResId == R.attr.m3Tertiary) return palette.tertiary;
+        if (attrResId == R.attr.m3OnTertiary) return palette.onTertiary;
+        if (attrResId == R.attr.m3TertiaryContainer) return palette.tertiaryContainer;
+        if (attrResId == R.attr.m3OnTertiaryContainer) return palette.onTertiaryContainer;
+        if (attrResId == R.attr.m3InversePrimary) return palette.inversePrimary;
         if (attrResId == R.attr.m3Outline) return palette.outline;
         if (attrResId == R.attr.m3Error) return palette.error;
         if (attrResId == R.attr.m3OnError) return palette.onError;
@@ -494,6 +514,8 @@ public class ViewUtil {
         if (attrResId == R.attr.m3SurfaceContainerHighest) return palette.surfaceContainerHighest;
         if (attrResId == R.attr.m3OnSurface || attrResId == R.attr.m3OrbIconColor) return palette.onSurface;
         if (attrResId == R.attr.m3OnSurfaceVariant) return palette.onSurfaceVariant;
+        if (attrResId == R.attr.m3InverseSurface) return palette.inverseSurface;
+        if (attrResId == R.attr.m3InverseOnSurface) return palette.inverseOnSurface;
         if (attrResId == R.attr.m3OutlineVariant) return palette.outlineVariant;
         return null;
     }

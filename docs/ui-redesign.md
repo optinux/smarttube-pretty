@@ -279,10 +279,21 @@ Every shared component lives in the centralized design system (`styles.xml`, `co
 ## 10. Motion System
 
 All UI animations MUST flow through `MotionSpec` (`SharedModules` / `fragment-1.1.0`) and `M3Motion` (`smarttubetv/.../util/M3Motion.java`):
-- **Durations:** `DURATION_FAST_MS = 150ms` (focus ring/scale/tint, press dip, chip select), `DURATION_STANDARD_MS = 240ms` (dialogs, play/pause morph, dock fade/slide, fragment transitions), `DURATION_SLOW_MS = 380ms` (hero video fade-in on first frame, thumbnail/banner tone crossfade, overlay scrim fade).
-- **Curves:** Non-overshooting `standard` `(0.22, 0.95, 0.22, 1.00)`, `emphasizedDecelerate` `(0.05, 0.70, 0.10, 1.00)`, `accelerate` `(0.30, 0.00, 0.80, 0.15)`.
-- **Accessibility:** Every transition checks `M3Motion.areAnimationsEnabled(context)` and snaps immediately when reduced motion is enabled.
-- **Performance:** Only GPU-friendly properties (`alpha`, `scaleX`, `scaleY`, `translationX`, `translationY`, `Drawable` paint/color) are animated — zero layout-pass (`width`/`height`/`margin`) animations during D-pad scrolling.
+- **M3 Expressive springs (Expressive scheme, `md.sys.motion.spring.*`):** expressed with Material's sanctioned cubic-bezier + duration equivalents so they run on `ViewPropertyAnimator` / `TimeAnimator` with no per-frame allocations:
+
+  | Token | Damping / Stiffness | Curve | Duration | Used for |
+  |---|---|---|---|---|
+  | `fastSpatial()` | 0.6 / 800 | `(0.42, 1.67, 0.21, 0.90)` | 350ms | Card/button/chip focus scale, press release, corner morph, switch thumb |
+  | `defaultSpatial()` | 0.8 / 380 | `(0.38, 1.21, 0.22, 1.00)` | 500ms | Medium surfaces (docks, panels) |
+  | `slowSpatial()` | 0.8 / 200 | `(0.39, 1.29, 0.35, 0.98)` | 650ms | Full-screen surfaces |
+  | `fastEffects()` | 1.0 / 3800 | `(0.31, 0.94, 0.34, 1.00)` | 150ms | Focus fill/stroke color, elevation/shadow, press dip |
+  | `defaultEffects()` | 1.0 / 1600 | `(0.34, 0.80, 0.34, 1.00)` | 200ms | Medium-surface color/opacity |
+  | `slowEffects()` | 1.0 / 800 | `(0.34, 0.88, 0.34, 1.00)` | 300ms | Hero tone crossfade, thumbnail fade-in |
+
+- **Rule:** spatial values (scale, position, size, corner radius) may overshoot; effects values (color, opacity, shadow) never do. Code that consumes a spatial fraction for color MUST clamp it to `[0, 1]`. `FocusHighlightHelper.FocusAnimator` runs spatial and effects on independent durations.
+- **Legacy tiers (screen transitions only):** `DURATION_FAST_MS = 150ms`, `DURATION_STANDARD_MS = 240ms`, `DURATION_SLOW_MS = 380ms` with non-overshooting `standard`, `emphasizedDecelerate` `(0.05, 0.70, 0.10, 1.00)` and `accelerate` `(0.30, 0.00, 0.80, 0.15)` curves.
+- **Accessibility:** Every transition checks `M3Motion.areAnimationsEnabled(context)` and snaps immediately when reduced motion is enabled. The check is a static call on API 26+ and cached for 1s on older devices, so it never hits the settings provider on each focus change.
+- **Performance:** Only GPU-friendly properties (`alpha`, `scaleX`, `scaleY`, `translationX`, `translationY`, `Drawable` paint/color) are animated, with no layout-pass (`width`/`height`/`margin`) animations during D-pad scrolling.
 
 ---
 

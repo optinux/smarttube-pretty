@@ -20,6 +20,13 @@
     <attr name="m3OnPrimaryContainer" format="reference"/>
     <attr name="m3SecondaryContainer" format="reference"/>
     <attr name="m3OnSecondaryContainer" format="reference"/>
+    <attr name="m3Tertiary" format="reference"/>
+    <attr name="m3OnTertiary" format="reference"/>
+    <attr name="m3TertiaryContainer" format="reference"/>
+    <attr name="m3OnTertiaryContainer" format="reference"/>
+    <attr name="m3InverseSurface" format="reference"/>
+    <attr name="m3InverseOnSurface" format="reference"/>
+    <attr name="m3InversePrimary" format="reference"/>
     <attr name="m3OnSurface" format="reference"/>
     <attr name="m3OnSurfaceVariant" format="reference"/>
     <attr name="m3Outline" format="reference"/>
@@ -133,6 +140,7 @@
     <!-- ============================================================ -->
     <!-- Redesigned Android TV UI Styles & Theme Overlays             -->
     <!-- ============================================================ -->
+    <!-- M3 title large emphasized (shelf headline): 22sp / 28sp, Medium, 0 tracking -->
     <style name="TextAppearance.TV.RowHeader" parent="TextAppearance.M3.RowHeader">
         <item name="android:textSize">22sp</item>
     </style>
@@ -149,13 +157,17 @@
         <item name="android:textAppearance">@style/TextAppearance.TV.Header</item>
     </style>
 
+    <!-- M3 title medium: 16sp / 24sp, Medium, 0.2sp tracking (0.2 / 16 = 0.0125em) -->
     <style name="TextAppearance.TV.CardTitle" parent="TextAppearance.M3.CardTitle">
         <item name="android:textSize">16sp</item>
         <item name="android:lineSpacingMultiplier">1.15</item>
+        <item name="android:letterSpacing" tools:targetApi="21">0.0125</item>
     </style>
 
+    <!-- M3 body medium: 14sp / 20sp, Regular, 0.2sp tracking (0.2 / 14 = 0.0143em) -->
     <style name="TextAppearance.TV.CardContent" parent="TextAppearance.M3.CardContent">
         <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing" tools:targetApi="21">0.0143</item>
         <item name="android:textColor">@color/tv_on_surface_variant</item>
     </style>
 
@@ -244,6 +256,13 @@
         <item name="m3OnPrimaryContainer">@color/m3_teal_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_teal_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_teal_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_teal_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_teal_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_teal_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_teal_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_teal_inverse_primary</item>
+        <item name="m3InverseSurface">@color/m3_inverse_surface</item>
+        <item name="m3InverseOnSurface">@color/m3_inverse_on_surface</item>
         <item name="m3OnSurface">@color/m3_on_surface</item>
         <item name="m3OnSurfaceVariant">@color/m3_on_surface_variant</item>
         <item name="m3Outline">@color/m3_teal_outline</item>
@@ -298,6 +317,13 @@
         <item name="m3OnPrimaryContainer">@color/m3_teal_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_teal_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_teal_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_teal_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_teal_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_teal_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_teal_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_teal_inverse_primary</item>
+        <item name="m3InverseSurface">@color/m3_inverse_surface</item>
+        <item name="m3InverseOnSurface">@color/m3_inverse_on_surface</item>
         <item name="m3OnSurface">@color/m3_on_surface</item>
         <item name="m3OnSurfaceVariant">@color/m3_on_surface_variant</item>
         <item name="m3Outline">@color/m3_teal_outline</item>
@@ -331,6 +357,13 @@
         <item name="m3OnPrimaryContainer">@color/m3_teal_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_teal_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_teal_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_teal_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_teal_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_teal_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_teal_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_teal_inverse_primary</item>
+        <item name="m3InverseSurface">@color/m3_inverse_surface</item>
+        <item name="m3InverseOnSurface">@color/m3_inverse_on_surface</item>
         <item name="m3OnSurface">@color/m3_on_surface</item>
         <item name="m3OnSurfaceVariant">@color/m3_on_surface_variant</item>
         <item name="m3Outline">@color/m3_teal_outline</item>
@@ -368,6 +401,13 @@
         <item name="m3OnPrimaryContainer">@color/m3_teal_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_teal_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_teal_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_teal_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_teal_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_teal_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_teal_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_teal_inverse_primary</item>
+        <item name="m3InverseSurface">@color/m3_inverse_surface</item>
+        <item name="m3InverseOnSurface">@color/m3_inverse_on_surface</item>
         <item name="m3OnSurface">@color/m3_on_surface</item>
         <item name="m3OnSurfaceVariant">@color/m3_on_surface_variant</item>
         <item name="m3Outline">@color/m3_teal_outline</item>
@@ -419,6 +459,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_grey_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_grey_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_grey_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_grey_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_grey_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_grey_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_grey_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_grey_inverse_primary</item>
         <item name="m3Outline">@color/m3_grey_outline</item>
         <item name="m3OutlineVariant">@color/m3_grey_outline_variant</item>
         <item name="m3OrbBackground">@color/m3_grey_surface_container_high</item>
@@ -449,6 +494,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_grey_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_grey_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_grey_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_grey_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_grey_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_grey_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_grey_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_grey_inverse_primary</item>
         <item name="m3Outline">@color/m3_grey_outline</item>
         <item name="m3OutlineVariant">@color/m3_grey_outline_variant</item>
         <item name="m3OrbBackground">@color/m3_grey_surface_container_high</item>
@@ -474,6 +524,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_grey_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_grey_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_grey_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_grey_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_grey_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_grey_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_grey_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_grey_inverse_primary</item>
         <item name="m3Outline">@color/m3_grey_outline</item>
         <item name="m3OutlineVariant">@color/m3_grey_outline_variant</item>
     </style>
@@ -492,6 +547,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_grey_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_grey_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_grey_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_grey_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_grey_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_grey_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_grey_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_grey_inverse_primary</item>
         <item name="m3Outline">@color/m3_grey_outline</item>
         <item name="m3OutlineVariant">@color/m3_grey_outline_variant</item>
         <item name="android:colorAccent" tools:targetApi="21">@color/m3_grey_primary</item>
@@ -521,6 +581,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_red_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_red_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_red_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_red_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_red_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_red_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_red_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_red_inverse_primary</item>
         <item name="m3Outline">@color/m3_red_outline</item>
         <item name="m3OutlineVariant">@color/m3_red_outline_variant</item>
         <item name="m3OrbBackground">@color/m3_red_surface_container_high</item>
@@ -551,6 +616,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_red_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_red_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_red_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_red_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_red_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_red_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_red_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_red_inverse_primary</item>
         <item name="m3Outline">@color/m3_red_outline</item>
         <item name="m3OutlineVariant">@color/m3_red_outline_variant</item>
         <item name="m3OrbBackground">@color/m3_red_surface_container_high</item>
@@ -572,6 +642,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_red_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_red_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_red_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_red_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_red_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_red_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_red_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_red_inverse_primary</item>
         <item name="m3Outline">@color/m3_red_outline</item>
         <item name="m3OutlineVariant">@color/m3_red_outline_variant</item>
     </style>
@@ -590,6 +665,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_red_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_red_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_red_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_red_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_red_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_red_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_red_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_red_inverse_primary</item>
         <item name="m3Outline">@color/m3_red_outline</item>
         <item name="m3OutlineVariant">@color/m3_red_outline_variant</item>
         <item name="android:colorAccent" tools:targetApi="21">@color/m3_red_primary</item>
@@ -742,6 +822,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_mono_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_mono_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_mono_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_mono_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_mono_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_mono_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_mono_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_mono_inverse_primary</item>
         <item name="m3Outline">@color/m3_mono_outline</item>
         <item name="m3OutlineVariant">@color/m3_mono_outline_variant</item>
         <item name="m3OrbBackground">@color/m3_mono_surface_container_high</item>
@@ -768,6 +853,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_mono_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_mono_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_mono_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_mono_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_mono_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_mono_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_mono_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_mono_inverse_primary</item>
         <item name="m3Outline">@color/m3_mono_outline</item>
         <item name="m3OutlineVariant">@color/m3_mono_outline_variant</item>
         <item name="m3OrbBackground">@color/m3_mono_surface_container_high</item>
@@ -788,6 +878,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_mono_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_mono_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_mono_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_mono_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_mono_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_mono_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_mono_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_mono_inverse_primary</item>
         <item name="m3Outline">@color/m3_mono_outline</item>
         <item name="m3OutlineVariant">@color/m3_mono_outline_variant</item>
         <item name="android:colorAccent" tools:targetApi="21">@color/m3_mono_primary</item>
@@ -824,6 +919,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_blue_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_blue_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_blue_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_blue_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_blue_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_blue_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_blue_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_blue_inverse_primary</item>
         <item name="m3Outline">@color/m3_blue_outline</item>
         <item name="m3OutlineVariant">@color/m3_blue_outline_variant</item>
         <item name="m3OrbBackground">@color/m3_blue_surface_container_high</item>
@@ -849,6 +949,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_blue_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_blue_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_blue_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_blue_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_blue_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_blue_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_blue_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_blue_inverse_primary</item>
         <item name="m3Outline">@color/m3_blue_outline</item>
         <item name="m3OutlineVariant">@color/m3_blue_outline_variant</item>
         <item name="m3OrbBackground">@color/m3_blue_surface_container_high</item>
@@ -870,6 +975,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_blue_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_blue_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_blue_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_blue_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_blue_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_blue_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_blue_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_blue_inverse_primary</item>
         <item name="m3Outline">@color/m3_blue_outline</item>
         <item name="m3OutlineVariant">@color/m3_blue_outline_variant</item>
     </style>
@@ -888,6 +998,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_blue_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_blue_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_blue_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_blue_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_blue_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_blue_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_blue_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_blue_inverse_primary</item>
         <item name="m3Outline">@color/m3_blue_outline</item>
         <item name="m3OutlineVariant">@color/m3_blue_outline_variant</item>
         <item name="android:colorAccent" tools:targetApi="21">@color/m3_blue_primary</item>
@@ -974,6 +1089,11 @@
         <item name="m3OnPrimaryContainer">@color/m3_mono_on_primary_container</item>
         <item name="m3SecondaryContainer">@color/m3_mono_secondary_container</item>
         <item name="m3OnSecondaryContainer">@color/m3_mono_on_secondary_container</item>
+        <item name="m3Tertiary">@color/m3_mono_tertiary</item>
+        <item name="m3OnTertiary">@color/m3_mono_on_tertiary</item>
+        <item name="m3TertiaryContainer">@color/m3_mono_tertiary_container</item>
+        <item name="m3OnTertiaryContainer">@color/m3_mono_on_tertiary_container</item>
+        <item name="m3InversePrimary">@color/m3_mono_inverse_primary</item>
         <item name="m3Outline">@color/m3_mono_outline</item>
         <item name="m3OutlineVariant">@color/m3_mono_outline_variant</item>
     </style>

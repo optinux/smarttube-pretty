@@ -72,6 +72,7 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
     private static final long BUFFER_STALL_TIMEOUT_MS = 1_200L;
     private static final long TIMER_TICK_MS = 100L;
     private static final long FORMAT_CACHE_TTL_MS = 10 * 60_000L;
+    private static final long AUTOPLAY_GUARD_CACHE_TTL_MS = 5_000L;
     private static final long PREVIEW_CACHE_MAX_BYTES = 32L * 1024L * 1024L;
     private static final int MAX_PREVIEW_WIDTH = 1280;
     private static final int MAX_PREVIEW_HEIGHT = 720;
@@ -80,6 +81,8 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
     private static final Object sCacheLock = new Object();
     private static volatile SimpleCache sSharedCache;
     private static boolean sCacheInitScheduled;
+    private static volatile long sLastAutoplayGuardCheckMs = 0L;
+    private static volatile boolean sCachedSkipAutoplay = false;
 
     private static final class CachedFormat {
         final MediaItemFormatInfo formatInfo;
@@ -649,8 +652,8 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
         }
         mPlayerView.animate()
                 .alpha(1f)
-                .setDuration(M3Motion.DURATION_SLOW_MS)
-                .setInterpolator(M3Motion.emphasizedDecelerate())
+                .setDuration(M3Motion.SPRING_SLOW_EFFECTS_MS)
+                .setInterpolator(M3Motion.slowEffects())
                 .start();
     }
 
@@ -666,8 +669,8 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
         }
         mPlayerView.animate()
                 .alpha(0f)
-                .setDuration(M3Motion.DURATION_STANDARD_MS)
-                .setInterpolator(M3Motion.accelerate())
+                .setDuration(M3Motion.SPRING_DEFAULT_EFFECTS_MS)
+                .setInterpolator(M3Motion.defaultEffects())
                 .start();
     }
 
@@ -773,26 +776,35 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
     }
 
     static boolean shouldSkipAutoplay(@NonNull Context context) {
+        long now = SystemClock.elapsedRealtime();
+        long lastCheck = sLastAutoplayGuardCheckMs;
+        if (lastCheck > 0L && (now - lastCheck) < AUTOPLAY_GUARD_CACHE_TTL_MS) {
+            return sCachedSkipAutoplay;
+        }
+        boolean skip = false;
         try {
             if (Build.VERSION.SDK_INT >= 21) {
                 PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
                 if (pm != null && pm.isPowerSaveMode()) {
-                    return true;
+                    skip = true;
                 }
             }
-            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
-            if (cm != null) {
-                if (Build.VERSION.SDK_INT >= 24
-                        && cm.getRestrictBackgroundStatus() == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED) {
-                    return true;
-                }
-                if (Build.VERSION.SDK_INT >= 16 && cm.isActiveNetworkMetered()) {
-                    return true;
+            if (!skip) {
+                ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+                if (cm != null) {
+                    if (Build.VERSION.SDK_INT >= 24
+                            && cm.getRestrictBackgroundStatus() == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED) {
+                        skip = true;
+                    } else if (Build.VERSION.SDK_INT >= 16 && cm.isActiveNetworkMetered()) {
+                        skip = true;
+                    }
                 }
             }
         } catch (RuntimeException ignored) {
         }
-        return false;
+        sCachedSkipAutoplay = skip;
+        sLastAutoplayGuardCheckMs = now;
+        return skip;
     }
 
     private boolean acceptAdaptiveFormats(@NonNull MediaItemFormatInfo formatInfo) {

@@ -22,8 +22,10 @@ import android.content.ContextWrapper;
 import android.content.res.Resources;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -32,8 +34,9 @@ import android.view.ViewParent;
 import android.view.WindowManager;
 import android.widget.TextView;
 import androidx.annotation.RestrictTo;
-import com.liskovsoft.sharedutils.motion.MotionSpec;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 //import androidx.appcompat.R;
 
 import static androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP;
@@ -63,14 +66,24 @@ class TooltipPopup {
         mContentView = LayoutInflater.from(mContext).inflate(R.layout.abc_tooltip, null);
         mMessageView = (TextView) mContentView.findViewById(R.id.message);
 
+        // M3 Plain Tooltip color roles (inverseSurface pill + inverseOnSurface Label large 14sp Medium)
+        int inverseSurface = ViewUtil.getThemeColor(
+                mContext, R.attr.m3InverseSurface, R.color.m3_inverse_surface);
+        int inverseOnSurface = ViewUtil.getThemeColor(
+                mContext, R.attr.m3InverseOnSurface, R.color.m3_inverse_on_surface);
+        float pillRadius = mContext.getResources().getDimension(R.dimen.m3_pill_corner_radius);
+        mMessageView.setBackground(ViewUtil.createRoundedDrawable(inverseSurface, 0, 0, pillRadius));
+        mMessageView.setTextColor(inverseOnSurface);
+        mMessageView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        mMessageView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+
         mLayoutParams.setTitle(getClass().getSimpleName());
         mLayoutParams.packageName = mContext.getPackageName();
         mLayoutParams.type = WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL;
         mLayoutParams.width = WindowManager.LayoutParams.WRAP_CONTENT;
         mLayoutParams.height = WindowManager.LayoutParams.WRAP_CONTENT;
         mLayoutParams.format = PixelFormat.TRANSLUCENT;
-        mLayoutParams.windowAnimations = MotionSpec.areAnimationsEnabled(mContext)
-                ? R.style.Animation_AppCompat_Tooltip : 0;
+        mLayoutParams.windowAnimations = 0;
         mLayoutParams.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
     }
@@ -85,14 +98,29 @@ class TooltipPopup {
 
         computePosition(anchorView, anchorX, anchorY, fromTouch, mLayoutParams);
 
+        boolean animate = M3Motion.areAnimationsEnabled(mContext);
+        mContentView.animate().cancel();
+        mContentView.setAlpha(animate ? 0f : 1f);
+
         WindowManager wm = (WindowManager) mContext.getSystemService(Context.WINDOW_SERVICE);
         wm.addView(mContentView, mLayoutParams);
+
+        if (animate) {
+            mContentView.animate()
+                    .alpha(1f)
+                    .setDuration(M3Motion.SPRING_FAST_EFFECTS_MS)
+                    .setInterpolator(M3Motion.fastEffects())
+                    .start();
+        }
     }
 
     void hide() {
         if (!isShowing()) {
             return;
         }
+
+        mContentView.animate().cancel();
+        mContentView.setAlpha(1f);
 
         WindowManager wm = (WindowManager) mContext.getSystemService(Context.WINDOW_SERVICE);
         wm.removeView(mContentView);

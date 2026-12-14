@@ -83,32 +83,38 @@ public final class AccentColorPickerDialog {
         KeyHelpers.fixShowKeyboard(hexInput);
 
         final boolean[] updatingFromCode = {false};
+        final boolean tvRedesign = com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData.instance(context).isTvRedesignEnabled();
+        final float density = context.getResources().getDisplayMetrics().density;
+        final int swatchStrokePx = Math.max(1, Math.round(2f * density));
+        final M3Palette derived = new M3Palette(false);
+
+        final GradientDrawable cardBg = new GradientDrawable();
+        // M3 optical nesting: 28dp dialog window - 20dp content padding = 8dp inner preview card radius
+        cardBg.setCornerRadius(8f * density);
+        previewCard.setBackground(cardBg);
+
+        final GradientDrawable swatchBg = new GradientDrawable();
+        swatchBg.setShape(GradientDrawable.OVAL);
+        previewSwatch.setBackground(swatchBg);
+
+        final GradientDrawable pillBg = new GradientDrawable();
+        pillBg.setCornerRadius(999f);
+        previewPill.setBackground(pillBg);
+
+        final int[] lastPrimaryColor = {0};
 
         Runnable refreshPreview = () -> {
             int currentColor = ColorUtils.HSLToColor(hsl);
             String hex = ThemePaletteHelper.formatHex(currentColor);
-            M3Palette derived = new M3Palette(false);
             ThemePaletteHelper.applyAccentTokens(derived, currentColor);
 
-            float density = context.getResources().getDisplayMetrics().density;
-            GradientDrawable cardBg = new GradientDrawable();
-            // M3 optical nesting: 28dp dialog window - 20dp content padding = 8dp inner preview card radius
-            cardBg.setCornerRadius(8f * density);
             cardBg.setColor(derived.secondaryContainer);
-            previewCard.setBackground(cardBg);
 
-            boolean tvRedesign = com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData.instance(context).isTvRedesignEnabled();
-            GradientDrawable swatchBg = new GradientDrawable();
-            swatchBg.setShape(GradientDrawable.OVAL);
             swatchBg.setColor(currentColor);
-            swatchBg.setStroke(Math.max(1, Math.round(2f * density)),
+            swatchBg.setStroke(swatchStrokePx,
                     tvRedesign ? ColorUtils.setAlphaComponent(derived.onSecondaryContainer, 140) : 0x66FFFFFF);
-            previewSwatch.setBackground(swatchBg);
 
-            GradientDrawable pillBg = new GradientDrawable();
-            pillBg.setCornerRadius(999f);
             pillBg.setColor(derived.primary);
-            previewPill.setBackground(pillBg);
             previewPill.setTextColor(derived.onPrimary);
             if (previewTitle != null) {
                 previewTitle.setTextColor(derived.onSecondaryContainer);
@@ -122,18 +128,21 @@ public final class AccentColorPickerDialog {
             satVal.setText(Math.round(hsl[1] * 100) + "%");
             lightVal.setText(Math.round(hsl[2] * 100) + "%");
 
-            if (Build.VERSION.SDK_INT >= 21) {
-                ColorStateList tint = ColorStateList.valueOf(derived.primary);
-                hueSeek.setProgressTintList(tint);
-                hueSeek.setThumbTintList(tint);
-                satSeek.setProgressTintList(tint);
-                satSeek.setThumbTintList(tint);
-                lightSeek.setProgressTintList(tint);
-                lightSeek.setThumbTintList(tint);
-            } else {
-                hueSeek.getProgressDrawable().setColorFilter(derived.primary, PorterDuff.Mode.SRC_IN);
-                satSeek.getProgressDrawable().setColorFilter(derived.primary, PorterDuff.Mode.SRC_IN);
-                lightSeek.getProgressDrawable().setColorFilter(derived.primary, PorterDuff.Mode.SRC_IN);
+            if (derived.primary != lastPrimaryColor[0]) {
+                lastPrimaryColor[0] = derived.primary;
+                if (Build.VERSION.SDK_INT >= 21) {
+                    ColorStateList tint = ColorStateList.valueOf(derived.primary);
+                    hueSeek.setProgressTintList(tint);
+                    hueSeek.setThumbTintList(tint);
+                    satSeek.setProgressTintList(tint);
+                    satSeek.setThumbTintList(tint);
+                    lightSeek.setProgressTintList(tint);
+                    lightSeek.setThumbTintList(tint);
+                } else {
+                    hueSeek.getProgressDrawable().setColorFilter(derived.primary, PorterDuff.Mode.SRC_IN);
+                    satSeek.getProgressDrawable().setColorFilter(derived.primary, PorterDuff.Mode.SRC_IN);
+                    lightSeek.getProgressDrawable().setColorFilter(derived.primary, PorterDuff.Mode.SRC_IN);
+                }
             }
 
             if (!updatingFromCode[0]) {
@@ -155,8 +164,6 @@ public final class AccentColorPickerDialog {
             refreshPreview.run();
         };
 
-        boolean tvRedesign = com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData.instance(context).isTvRedesignEnabled();
-        float density = context.getResources().getDisplayMetrics().density;
         int swatchSize = Math.round((tvRedesign ? 44 : 40) * density);
         int swatchMargin = Math.round(4 * density);
         M3Palette activePalette = tvRedesign ? ThemePaletteHelper.getActivePalette(context) : null;
@@ -199,8 +206,8 @@ public final class AccentColorPickerDialog {
                 v.animate()
                         .scaleX(targetScale)
                         .scaleY(targetScale)
-                        .setDuration(MotionSpec.DURATION_FAST_MS)
-                        .setInterpolator(MotionSpec.standard())
+                        .setDuration(MotionSpec.SPRING_FAST_SPATIAL_MS)
+                        .setInterpolator(MotionSpec.fastSpatial())
                         .start();
             });
 
@@ -285,18 +292,6 @@ public final class AccentColorPickerDialog {
         try {
             dialog.show();
             ThemePaletteHelper.applyDialogWindowSurface(context, dialog);
-            if (contentView != null && MotionSpec.areAnimationsEnabled(context)) {
-                contentView.setAlpha(0f);
-                contentView.setScaleX(MotionSpec.DIALOG_ENTER_SCALE);
-                contentView.setScaleY(MotionSpec.DIALOG_ENTER_SCALE);
-                contentView.animate()
-                        .alpha(1f)
-                        .scaleX(1f)
-                        .scaleY(1f)
-                        .setDuration(MotionSpec.DURATION_STANDARD_MS)
-                        .setInterpolator(MotionSpec.emphasizedDecelerate())
-                        .start();
-            }
         } catch (RuntimeException e) {
             e.printStackTrace();
             MessageHelpers.showMessage(context, e.getMessage());

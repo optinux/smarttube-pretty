@@ -95,10 +95,28 @@ public class ChannelHeaderPresenter extends RowPresenter {
     }
 
     private static class ChannelHeaderViewHolder extends RowPresenter.ViewHolder {
+        final SearchBar mSearchBar;
+        final SearchOrbView mSearchOrb;
+        final SpeechOrbView mSpeechOrb;
+        final SearchEditText mSearchTextEditor;
+        final SearchOrbView mSearchSettingsOrb;
+        final View mSearchBarItems;
+        final View mHeaderInfoContainer;
+        final TextView mHeaderTitleView;
+        final TextView mHeaderMetaView;
         SpeechRecognizer speechRecognizer;
 
         ChannelHeaderViewHolder(View view) {
             super(view);
+            mSearchBar = view.findViewById(R.id.lb_search_bar);
+            mSearchOrb = mSearchBar != null ? mSearchBar.findViewById(R.id.lb_search_bar_search_orb) : null;
+            mSpeechOrb = mSearchBar != null ? mSearchBar.findViewById(R.id.lb_search_bar_speech_orb) : null;
+            mSearchTextEditor = mSearchBar != null ? mSearchBar.findViewById(R.id.lb_search_text_editor) : null;
+            mSearchSettingsOrb = mSearchBar != null ? mSearchBar.findViewById(R.id.search_settings_orb) : null;
+            mSearchBarItems = mSearchBar != null ? mSearchBar.findViewById(R.id.lb_search_bar_items) : null;
+            mHeaderInfoContainer = view.findViewById(R.id.channel_header_info);
+            mHeaderTitleView = view.findViewById(R.id.channel_header_title);
+            mHeaderMetaView = view.findViewById(R.id.channel_header_metadata);
         }
     }
 
@@ -110,25 +128,27 @@ public class ChannelHeaderPresenter extends RowPresenter {
                 ViewUtil.isTvRedesignEnabled(context) ? R.layout.tv_channel_header : R.layout.channel_header,
                 parent,
                 false);
-        init(channelHeader);
+        ChannelHeaderViewHolder holder = new ChannelHeaderViewHolder(channelHeader);
+        init(holder);
 
         setSelectEffectEnabled(ViewUtil.ROW_SELECT_EFFECT_ENABLED);
 
-        return new ChannelHeaderViewHolder(channelHeader);
+        return holder;
     }
 
-    private void init(View header) {
+    private void init(ChannelHeaderViewHolder holder) {
+        View header = holder.view;
         Context context = header.getContext();
         boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
         SearchData searchData = SearchData.instance(context);
         mIsKeyboardAutoShowEnabled = searchData.isKeyboardAutoShowEnabled();
         mIsKeyboardFixEnabled = searchData.isKeyboardFixEnabled();
-        SearchBar searchBar = header.findViewById(R.id.lb_search_bar);
-        SearchOrbView searchOrbView = searchBar.findViewById(R.id.lb_search_bar_search_orb);
-        SpeechOrbView speechOrbView = searchBar.findViewById(R.id.lb_search_bar_speech_orb);
-        SearchEditText searchTextEditor = searchBar.findViewById(R.id.lb_search_text_editor);
-        SearchOrbView searchSettingsOrbView = searchBar.findViewById(R.id.search_settings_orb);
-        View searchBarItems = searchBar.findViewById(R.id.lb_search_bar_items);
+        SearchBar searchBar = holder.mSearchBar;
+        SearchOrbView searchOrbView = holder.mSearchOrb;
+        SpeechOrbView speechOrbView = holder.mSpeechOrb;
+        SearchEditText searchTextEditor = holder.mSearchTextEditor;
+        SearchOrbView searchSettingsOrbView = holder.mSearchSettingsOrb;
+        View searchBarItems = holder.mSearchBarItems;
 
         int orbBg = ViewUtil.getThemeColor(context, R.attr.m3OrbBackground, R.color.m3_grey_surface_container_high);
         int orbFocusedBg = ViewUtil.getThemeColor(context, R.attr.m3OrbFocusedBackground, R.color.m3_grey_primary_container);
@@ -432,7 +452,13 @@ public class ChannelHeaderPresenter extends RowPresenter {
                 focused ? focusStrokePx : hairlineStrokePx,
                 pillRadius,
                 null);
-        M3Motion.animateFocusScale(searchBarItems, focused, M3Motion.FOCUS_SCALE_SUBTLE);
+        if (animate) {
+            M3Motion.animateFocusScale(searchBarItems, focused, M3Motion.FOCUS_SCALE_SUBTLE);
+        } else {
+            float targetScale = focused ? M3Motion.FOCUS_SCALE_SUBTLE : 1.0f;
+            searchBarItems.setScaleX(targetScale);
+            searchBarItems.setScaleY(targetScale);
+        }
     }
 
     /**
@@ -503,14 +529,25 @@ public class ChannelHeaderPresenter extends RowPresenter {
         super.onBindRowViewHolder(vh, item);
 
         ChannelHeaderProvider provider = (ChannelHeaderProvider) item;
-        SearchBar searchBar = vh.view.findViewById(R.id.lb_search_bar);
+        ChannelHeaderViewHolder headerVh = vh instanceof ChannelHeaderViewHolder ? (ChannelHeaderViewHolder) vh : null;
+        SearchBar searchBar = headerVh != null ? headerVh.mSearchBar : vh.view.findViewById(R.id.lb_search_bar);
         Context context = searchBar.getContext();
-        SearchOrbView searchOrbView = searchBar.findViewById(R.id.lb_search_bar_search_orb);
-        SpeechOrbView speechOrbView = searchBar.findViewById(R.id.lb_search_bar_speech_orb);
-        SearchEditText searchTextEditor = searchBar.findViewById(R.id.lb_search_text_editor);
-        SearchOrbView searchSettingsOrbView = searchBar.findViewById(R.id.search_settings_orb);
+        SearchOrbView searchOrbView = headerVh != null ? headerVh.mSearchOrb : searchBar.findViewById(R.id.lb_search_bar_search_orb);
+        SpeechOrbView speechOrbView = headerVh != null ? headerVh.mSpeechOrb : searchBar.findViewById(R.id.lb_search_bar_speech_orb);
+        SearchEditText searchTextEditor = headerVh != null ? headerVh.mSearchTextEditor : searchBar.findViewById(R.id.lb_search_text_editor);
+        SearchOrbView searchSettingsOrbView = headerVh != null ? headerVh.mSearchSettingsOrb : searchBar.findViewById(R.id.search_settings_orb);
         if (ViewUtil.isTvRedesignEnabled(context)) {
-            bindHeaderText(vh.view, provider.getChannelName(), provider.getChannelMetadata());
+            if (headerVh != null) {
+                bindHeaderText(
+                        context,
+                        headerVh.mHeaderInfoContainer,
+                        headerVh.mHeaderTitleView,
+                        headerVh.mHeaderMetaView,
+                        provider.getChannelName(),
+                        provider.getChannelMetadata());
+            } else {
+                bindHeaderText(vh.view, provider.getChannelName(), provider.getChannelMetadata());
+            }
             searchBar.setTitle(context.getString(R.string.lb_search_bar_hint));
         } else {
             String channelName = provider.getChannelTitle();
@@ -573,7 +610,9 @@ public class ChannelHeaderPresenter extends RowPresenter {
 
     @Override
     protected void onUnbindRowViewHolder(ViewHolder vh) {
-        SearchBar searchBar = vh.view.findViewById(R.id.lb_search_bar);
+        SearchBar searchBar = vh instanceof ChannelHeaderViewHolder
+                ? ((ChannelHeaderViewHolder) vh).mSearchBar
+                : vh.view.findViewById(R.id.lb_search_bar);
         releaseSpeechRecognizer(vh, searchBar);
         if (searchBar != null) {
             searchBar.setSpeechRecognitionCallback(null);
@@ -805,11 +844,22 @@ public class ChannelHeaderPresenter extends RowPresenter {
         if (headerView == null) {
             return;
         }
-        Context context = headerView.getContext();
-        View infoContainer = headerView.findViewById(R.id.channel_header_info);
-        TextView titleView = headerView.findViewById(R.id.channel_header_title);
-        TextView metaView = headerView.findViewById(R.id.channel_header_metadata);
+        bindHeaderText(
+                headerView.getContext(),
+                headerView.findViewById(R.id.channel_header_info),
+                headerView.findViewById(R.id.channel_header_title),
+                headerView.findViewById(R.id.channel_header_metadata),
+                channelName,
+                channelMetadata);
+    }
 
+    private static void bindHeaderText(
+            Context context,
+            View infoContainer,
+            TextView titleView,
+            TextView metaView,
+            String channelName,
+            String channelMetadata) {
         boolean hasName = !TextUtils.isEmpty(channelName);
         boolean hasMeta = !TextUtils.isEmpty(channelMetadata);
 

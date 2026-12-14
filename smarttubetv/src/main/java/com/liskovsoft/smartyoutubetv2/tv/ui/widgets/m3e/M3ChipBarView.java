@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.TypedValue;
@@ -54,16 +55,19 @@ public class M3ChipBarView extends HorizontalScrollView {
         void onChipSelected(int index, ChipItem item);
     }
 
+    private static final Typeface TYPEFACE_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface TYPEFACE_BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD);
+
     private LinearLayout mContainer;
     private final List<ChipItem> mItems = new ArrayList<>();
     private final List<LinearLayout> mChipViews = new ArrayList<>();
+    private final List<TextView> mChipLabels = new ArrayList<>();
     private final List<Boolean> mChipSelectedStates = new ArrayList<>();
     private int mSelectedIndex = 0;
     private OnChipSelectedListener mListener;
 
     private boolean mTvRedesign;
-    private Typeface mRegularTypeface;
-    private Typeface mMediumTypeface;
+    private float mDensity;
 
     private int mSurfaceHigh;
     private int mPrimaryContainer;
@@ -106,8 +110,7 @@ public class M3ChipBarView extends HorizontalScrollView {
         addView(mContainer, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
 
         mTvRedesign = ViewUtil.isTvRedesignEnabled(context);
-        mRegularTypeface = Typeface.DEFAULT;
-        mMediumTypeface = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+        mDensity = context.getResources().getDisplayMetrics().density;
 
         resolveThemeColors();
     }
@@ -219,11 +222,13 @@ public class M3ChipBarView extends HorizontalScrollView {
     }
 
     private void rebuildChips() {
+        cancelAllChipAnimations();
         mContainer.removeAllViews();
         mChipViews.clear();
+        mChipLabels.clear();
         mChipSelectedStates.clear();
         Context ctx = getContext();
-        float density = ctx.getResources().getDisplayMetrics().density;
+        float density = mDensity;
         int gap = Math.round(10 * density);
         int padH = Math.round(14 * density);
         int padV = Math.round(8 * density);
@@ -262,10 +267,12 @@ public class M3ChipBarView extends HorizontalScrollView {
             }
 
             TextView label = new TextView(ctx);
-            label.setTag("label");
             label.setText(item.label);
-            label.setTypeface(mTvRedesign ? mMediumTypeface : mRegularTypeface);
+            label.setTypeface(TYPEFACE_MEDIUM);
             label.setTextSize(TypedValue.COMPLEX_UNIT_SP, mTvRedesign ? 14 : 13);
+            if (Build.VERSION.SDK_INT >= 21) {
+                label.setLetterSpacing(0.007f);
+            }
             label.setSingleLine(true);
             label.setEllipsize(TextUtils.TruncateAt.END);
             label.setIncludeFontPadding(false);
@@ -278,6 +285,7 @@ public class M3ChipBarView extends HorizontalScrollView {
                     smoothEnsureVisible(chip);
                 }
             });
+            M3Motion.attachPressFeedback(chip, M3Motion.FOCUS_SCALE_DEFAULT);
 
             chip.setOnClickListener(v -> {
                 setSelectedIndex(index);
@@ -287,9 +295,16 @@ public class M3ChipBarView extends HorizontalScrollView {
             });
 
             mChipViews.add(chip);
+            mChipLabels.add(label);
             mChipSelectedStates.add(null);
             mContainer.addView(chip, lp);
             updateChipVisual(index, false, false);
+        }
+    }
+
+    private void cancelAllChipAnimations() {
+        for (int i = 0; i < mChipViews.size(); i++) {
+            M3Motion.cancelFocusAnimations(mChipViews.get(i));
         }
     }
 
@@ -301,15 +316,16 @@ public class M3ChipBarView extends HorizontalScrollView {
         if (width <= 0) {
             return;
         }
+        int scrollMargin = Math.round(24f * mDensity);
         if (left < scrollX) {
-            int targetX = Math.max(0, left - 24);
+            int targetX = Math.max(0, left - scrollMargin);
             if (M3Motion.areAnimationsEnabled(getContext())) {
                 smoothScrollTo(targetX, 0);
             } else {
                 scrollTo(targetX, 0);
             }
         } else if (right > scrollX + width) {
-            int targetX = right - width + 24;
+            int targetX = right - width + scrollMargin;
             if (M3Motion.areAnimationsEnabled(getContext())) {
                 smoothScrollTo(targetX, 0);
             } else {
@@ -378,22 +394,26 @@ public class M3ChipBarView extends HorizontalScrollView {
                 mPillRadiusPx,
                 (chip.getHeight() > 0 ? chip.getHeight() : mChipMinHeightPx) / 2f);
         float restingRadius = chip.getHeight() > 0 ? effectivePillRadius : mPillRadiusPx;
-        boolean canMorph = animate && selectionChanged && chip.getBackground() instanceof GradientDrawable;
-        float radius = selected ? mSelectedRadiusPx : (canMorph ? effectivePillRadius : restingRadius);
+        boolean isMorphed = selected || focused;
+        boolean wasMorphed = Boolean.TRUE.equals(prevSelected) || Boolean.TRUE.equals(prevFocused);
+        boolean morphChanged = (prevSelected != null || prevFocused != null) && (isMorphed != wasMorphed);
+        boolean canMorph = animate && morphChanged && chip.getBackground() instanceof GradientDrawable;
+        float radius = isMorphed ? mSelectedRadiusPx : (canMorph ? effectivePillRadius : restingRadius);
 
-        TextView label = chip.findViewWithTag("label");
+        TextView label = index < mChipLabels.size() ? mChipLabels.get(index) : null;
         if (label != null) {
-            Typeface targetTypeface = (selected || focused) ? mMediumTypeface : mRegularTypeface;
+            Typeface targetTypeface = isMorphed ? TYPEFACE_BOLD : TYPEFACE_MEDIUM;
             if (label.getTypeface() != targetTypeface) {
                 label.setTypeface(targetTypeface);
             }
         }
 
         if (canMorph) {
-            float prevRadius = selected ? effectivePillRadius : mSelectedRadiusPx;
+            float prevRadius = wasMorphed ? mSelectedRadiusPx : effectivePillRadius;
             M3Motion.animateCornerMorph(chip, (GradientDrawable) chip.getBackground(), prevRadius, radius);
         }
 
+        boolean preserveAnimatedRadius = canMorph || (animate && chip.getTag(R.id.m3_corner_morph_animator) != null);
         M3Motion.applyCardFocusTransition(
                 chip,
                 focused,
@@ -403,12 +423,18 @@ public class M3ChipBarView extends HorizontalScrollView {
                 toStroke,
                 fromStrokePx,
                 toStrokePx,
-                canMorph ? -1f : radius,
+                preserveAnimatedRadius ? -1f : radius,
                 (fraction, currentFill) -> {
                     if (label != null) {
                         label.setTextColor(ColorUtils.blendARGB(fromText, toText, fraction));
                     }
                 });
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        cancelAllChipAnimations();
+        super.onDetachedFromWindow();
     }
 
     @Nullable

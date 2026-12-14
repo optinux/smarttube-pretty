@@ -4,10 +4,13 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -30,7 +33,8 @@ public class M3Button extends LinearLayout {
     public static final int STYLE_FILLED = 0;
     public static final int STYLE_TONAL = 1;
     public static final int STYLE_OUTLINED = 2;
-    private static final Typeface LABEL_TYPEFACE = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface TYPEFACE_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface TYPEFACE_BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD);
 
     private int mStyle = STYLE_FILLED;
     private ImageView mIconView;
@@ -38,7 +42,9 @@ public class M3Button extends LinearLayout {
     private int mMinHeightPx;
     private float mRestingRadiusPx;
     private float mMorphedRadiusPx;
+    private float mPressedRadiusPx;
     private float mCurrentRadiusPx;
+    private boolean mPressed;
     private int mFocusStrokePx;
     private int mHairlineStrokePx;
     private float mFocusScale = M3Motion.FOCUS_SCALE_DEFAULT;
@@ -80,7 +86,8 @@ public class M3Button extends LinearLayout {
         setPaddingRelative(padH, padV, padH, padV);
 
         mRestingRadiusPx = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-        mMorphedRadiusPx = 14f * density;
+        mMorphedRadiusPx = context.getResources().getDimension(R.dimen.m3_card_small_corner_radius);
+        mPressedRadiusPx = 8f * density;
         mCurrentRadiusPx = mRestingRadiusPx;
         mFocusStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
         mHairlineStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
@@ -94,8 +101,11 @@ public class M3Button extends LinearLayout {
         addView(mIconView, iconLp);
 
         mLabelView = new TextView(context);
-        mLabelView.setTypeface(LABEL_TYPEFACE);
+        mLabelView.setTypeface(TYPEFACE_MEDIUM);
         mLabelView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        if (Build.VERSION.SDK_INT >= 21) {
+            mLabelView.setLetterSpacing(0.007f);
+        }
         mLabelView.setSingleLine(true);
         mLabelView.setEllipsize(TextUtils.TruncateAt.END);
         mLabelView.setIncludeFontPadding(false);
@@ -105,6 +115,9 @@ public class M3Button extends LinearLayout {
         applyVisualState(false, false);
 
         setOnFocusChangeListener((v, hasFocus) -> {
+            if (!hasFocus) {
+                mPressed = false;
+            }
             applyVisualState(hasFocus, true);
             M3Motion.animateFocusScale(this, hasFocus, mFocusScale);
             if (mExtraFocusListener != null) {
@@ -182,7 +195,7 @@ public class M3Button extends LinearLayout {
         iconLp.setMarginEnd(0);
         mIconView.setLayoutParams(iconLp);
         mRestingRadiusPx = 24f * density;
-        mCurrentRadiusPx = hasFocus() ? mMorphedRadiusPx : mRestingRadiusPx;
+        mCurrentRadiusPx = mPressed ? mPressedRadiusPx : (hasFocus() ? mMorphedRadiusPx : mRestingRadiusPx);
         setIcon(resId);
         applyVisualState(hasFocus(), false);
     }
@@ -248,9 +261,16 @@ public class M3Button extends LinearLayout {
         int fromContent = focused ? mRestingContent : mFocusedContent;
         int toContent = focused ? mFocusedContent : mRestingContent;
 
+        Typeface targetTypeface = (mStyle == STYLE_FILLED || focused) ? TYPEFACE_BOLD : TYPEFACE_MEDIUM;
+        if (mLabelView.getTypeface() != targetTypeface) {
+            mLabelView.setTypeface(targetTypeface);
+        }
+
         float effectivePillRadius = getEffectivePillRadiusPx();
         float restingRadius = getHeight() > 0 ? effectivePillRadius : mRestingRadiusPx;
-        float targetRadius = focused ? mMorphedRadiusPx : (animate ? effectivePillRadius : restingRadius);
+        float targetRadius = mPressed
+                ? mPressedRadiusPx
+                : (focused ? mMorphedRadiusPx : (animate ? effectivePillRadius : restingRadius));
         boolean hasMorphBg = getBackground() instanceof GradientDrawable && animate;
         if (hasMorphBg) {
             float fromRadius = Math.min(mCurrentRadiusPx, effectivePillRadius);
@@ -282,8 +302,56 @@ public class M3Button extends LinearLayout {
         return Math.min(mRestingRadiusPx, halfHeight);
     }
 
+    private void setPressedMorph(boolean pressed) {
+        if (pressed && (!isEnabled() || !isClickable())) {
+            return;
+        }
+        if (mPressed == pressed) {
+            return;
+        }
+        mPressed = pressed;
+        float effectivePillRadius = getEffectivePillRadiusPx();
+        float targetRadius = pressed
+                ? mPressedRadiusPx
+                : (hasFocus() ? mMorphedRadiusPx : effectivePillRadius);
+        if (getBackground() instanceof GradientDrawable) {
+            float fromRadius = Math.min(mCurrentRadiusPx, effectivePillRadius);
+            M3Motion.animateCornerMorph(this, (GradientDrawable) getBackground(), fromRadius, targetRadius);
+        }
+        mCurrentRadiusPx = targetRadius;
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            setPressedMorph(true);
+        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            setPressedMorph(false);
+        }
+        return super.onTouchEvent(event);
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if ((keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)
+                && event.getRepeatCount() == 0) {
+            setPressedMorph(true);
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+            setPressedMorph(false);
+        }
+        return super.onKeyUp(keyCode, event);
+    }
+
     @Override
     protected void onDetachedFromWindow() {
+        mPressed = false;
         M3Motion.cancelFocusAnimations(this);
         super.onDetachedFromWindow();
     }

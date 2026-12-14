@@ -5,6 +5,8 @@ import android.content.Context;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build.VERSION;
+import android.os.SystemClock;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -50,6 +52,9 @@ import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 // NOTE: original file taken from
 // https://github.com/google/ExoPlayer/blob/release-v2/library/ui/src/main/java/com/google/android/exoplayer2/ui/DebugTextViewHelper.java
@@ -61,7 +66,28 @@ import java.util.Locale;
 public final class DebugInfoManager implements Runnable, Player.EventListener {
     private static final String TAG = DebugInfoManager.class.getSimpleName();
     private static final int REFRESH_INTERVAL_MS = 1000;
+    private static final long DISK_CACHE_REFRESH_INTERVAL_MS = 20_000L;
+    private static final int LABEL_TEXT_COLOR = 0xFFB3BACB;
+    private static final int VALUE_TEXT_COLOR = 0xFFECEDF2;
     private static final String NOT_AVAILABLE = "none";
+    private static final ExecutorService sDiskCacheExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "DebugInfoDiskCache");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    private static final class RowHolder {
+        final LinearLayout row;
+        final TextView nameView;
+        final TextView valueView;
+
+        RowHolder(LinearLayout row, TextView nameView, TextView valueView) {
+            this.row = row;
+            this.nameView = nameView;
+            this.valueView = valueView;
+        }
+    }
+
     private final float mTextSize;
     private final int mLabelColumnWidthPx;
     private final int mColumnGapPx;
@@ -74,6 +100,14 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
     private boolean mStarted;
     private LinearLayout mRowsContainer;
     private UhdHelper mUhdHelper;
+    private final List<RowHolder> mRowPool = new ArrayList<>();
+    private int mActiveRowCount;
+    private volatile String mCachedMemoryInfo = "...";
+    private long mLastDiskCacheQueryMs;
+    private final AtomicBoolean mDiskCacheQueryInFlight = new AtomicBoolean(false);
+    private Mode[] mCachedSupportedModes;
+    private Format mLastVideoFormat;
+    private boolean mDisplayModeDirty = true;
     private final List<Pair<String, String>> mVideoInfo = new ArrayList<>();
     private final List<Pair<String, String>> mDisplayModeId = new ArrayList<>();
     private final List<Pair<String, String>> mDisplayInfo = new ArrayList<>();
@@ -98,6 +132,7 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
 
     private void inflate() {
         mDebugViewGroup.removeAllViews();
+        mRowPool.clear();
         LayoutInflater inflater = LayoutInflater.from(mContext);
         inflater.inflate(R.layout.debug_view, mDebugViewGroup, true);
         mRowsContainer = mDebugViewGroup.findViewById(R.id.debug_view_rows);
@@ -127,6 +162,10 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
         mStarted = true;
         mDebugViewGroup.setVisibility(View.VISIBLE);
         mUhdHelper = new UhdHelper(mContext);
+        mCachedSupportedModes = null;
+        mLastVideoFormat = null;
+        mDisplayModeDirty = true;
+        mLastDiskCacheQueryMs = 0L;
         mPlayer.addListener(this);
         updateAndPost();
     }
@@ -145,6 +184,9 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
         mPlayer.removeListener(this);
         mDebugViewGroup.removeCallbacks(this);
         mUhdHelper = null;
+        mCachedSupportedModes = null;
+        mLastVideoFormat = null;
+        mDisplayModeDirty = true;
     }
 
     // Player.EventListener implementation.
@@ -186,7 +228,7 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
 
     @Override
     public void onTracksChanged(TrackGroupArray tracks, TrackSelectionArray selections) {
-        // NOP
+        mDisplayModeDirty = true;
     }
 
     // Runnable implementation.
@@ -200,9 +242,7 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
 
     @SuppressLint("SetTextI18n")
     private void updateAndPost() {
-        if (mRowsContainer != null) {
-            mRowsContainer.removeAllViews();
-        }
+        mActiveRowCount = 0;
 
         updateRareChangedValues();
 
@@ -221,15 +261,31 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
         appendPlayerVersion();
         appendAccountInfo();
 
+        // Hide any unused pooled rows if row count shrank
+        for (int i = mActiveRowCount, size = mRowPool.size(); i < size; i++) {
+            RowHolder holder = mRowPool.get(i);
+            if (holder.row.getVisibility() != View.GONE) {
+                holder.row.setVisibility(View.GONE);
+            }
+        }
+
         // Schedule next update
         mDebugViewGroup.removeCallbacks(this);
         mDebugViewGroup.postDelayed(this, REFRESH_INTERVAL_MS);
     }
 
     private void updateRareChangedValues() {
+        Format currentVideo = mPlayer.getVideoFormat();
+        if (currentVideo != mLastVideoFormat) {
+            mLastVideoFormat = currentVideo;
+            mDisplayModeDirty = true;
+        }
         updateVideoInfo();
-        updateDisplayModeId();
-        updateDisplayInfo();
+        if (mDisplayModeDirty) {
+            updateDisplayModeId();
+            updateDisplayInfo();
+            mDisplayModeDirty = false;
+        }
     }
 
     private void appendVideoInfo() {
@@ -341,7 +397,10 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
         mDisplayModeId.clear();
 
         Mode currentMode = mUhdHelper.getCurrentMode();
-        Mode[] supportedModes = mUhdHelper.getSupportedModes();
+        if (mCachedSupportedModes == null) {
+            mCachedSupportedModes = mUhdHelper.getSupportedModes();
+        }
+        Mode[] supportedModes = mCachedSupportedModes;
 
         String bootResolution = AppPrefs.instance(mContext).getBootResolution();
         String currentResolution = UhdHelper.toResolution(currentMode);
@@ -396,12 +455,32 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
     }
 
     private void appendDeviceNameSDKCache() {
+        refreshDiskCacheSizeIfNeeded();
         appendRow("Device name", Helpers.getDeviceName());
         appendRow("Android SDK", VERSION.SDK_INT);
-        appendRow("Disk cache size (MB)", String.valueOf(
-                (FileHelpers.getDirSize(FileHelpers.getCacheDir(mContext)) + FileHelpers.getDirSize(FileHelpers.getExternalCacheDir(mContext)))
-                        / 1024 / 1024
-        ));
+        appendRow("Disk cache size (MB)", mCachedMemoryInfo);
+    }
+
+    private void refreshDiskCacheSizeIfNeeded() {
+        long now = SystemClock.elapsedRealtime();
+        if (mLastDiskCacheQueryMs != 0L && (now - mLastDiskCacheQueryMs) < DISK_CACHE_REFRESH_INTERVAL_MS) {
+            return;
+        }
+        if (!mDiskCacheQueryInFlight.compareAndSet(false, true)) {
+            return;
+        }
+        mLastDiskCacheQueryMs = now;
+        final Context appContext = mContext.getApplicationContext();
+        sDiskCacheExecutor.execute(() -> {
+            try {
+                long totalBytes = FileHelpers.getDirSize(FileHelpers.getCacheDir(appContext))
+                        + FileHelpers.getDirSize(FileHelpers.getExternalCacheDir(appContext));
+                mCachedMemoryInfo = String.valueOf(totalBytes / 1024 / 1024);
+            } catch (Exception ignored) {
+            } finally {
+                mDiskCacheQueryInFlight.set(false);
+            }
+        });
     }
 
     private void appendMemoryInfo() {
@@ -440,58 +519,65 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
     }
 
     private void appendRow(String name, boolean val) {
-        appendRowViews(createTextView(name), createTextView(val));
-    }
-
-    private void appendRow(String name, CharSequence val) {
-        appendRowViews(createTextView(name), createTextView(val));
+        appendRow(name, String.valueOf(val));
     }
 
     private void appendRow(String name, int val) {
-        appendRowViews(createTextView(name), createTextView(val));
+        appendRow(name, String.valueOf(val));
     }
 
-    private void appendRowViews(TextView nameView, TextView valueView) {
+    private void appendRow(String name, CharSequence val) {
         if (mRowsContainer == null) {
             return;
         }
+        RowHolder holder;
+        if (mActiveRowCount < mRowPool.size()) {
+            holder = mRowPool.get(mActiveRowCount);
+            if (holder.row.getVisibility() != View.VISIBLE) {
+                holder.row.setVisibility(View.VISIBLE);
+            }
+        } else {
+            holder = createRowHolder();
+            mRowPool.add(holder);
+            mRowsContainer.addView(holder.row);
+        }
+        mActiveRowCount++;
+
+        if (!TextUtils.equals(holder.nameView.getText(), name)) {
+            holder.nameView.setText(name);
+        }
+        CharSequence currentVal = holder.valueView.getText();
+        if (val instanceof Spanned || currentVal instanceof Spanned || !TextUtils.equals(currentVal, val)) {
+            holder.valueView.setText(val);
+        }
+    }
+
+    private RowHolder createRowHolder() {
         LinearLayout row = new LinearLayout(mContext);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        TextView nameView = new TextView(mContext);
+        nameView.setTextSize(TypedValue.COMPLEX_UNIT_PX, mTextSize);
+        nameView.setTextColor(LABEL_TEXT_COLOR);
         nameView.setGravity(Gravity.END);
         LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(
                 mLabelColumnWidthPx, ViewGroup.LayoutParams.WRAP_CONTENT);
         MarginLayoutParamsCompat.setMarginEnd(nameLp, mColumnGapPx);
         row.addView(nameView, nameLp);
 
+        TextView valueView = new TextView(mContext);
+        valueView.setTextSize(TypedValue.COMPLEX_UNIT_PX, mTextSize);
+        valueView.setTextColor(VALUE_TEXT_COLOR);
+        if (VERSION.SDK_INT >= 21) {
+            valueView.setFontFeatureSettings("tnum");
+        }
         LinearLayout.LayoutParams valueLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         row.addView(valueView, valueLp);
 
-        mRowsContainer.addView(row);
-    }
-
-    private TextView createTextView(CharSequence name) {
-        TextView textView = new TextView(mContext);
-        textView.setText(name);
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, mTextSize);
-        return textView;
-    }
-
-    private TextView createTextView(boolean val) {
-        TextView textView = new TextView(mContext);
-        textView.setText(String.valueOf(val));
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, mTextSize);
-        return textView;
-    }
-
-    private TextView createTextView(int val) {
-        TextView textView = new TextView(mContext);
-        textView.setText(String.valueOf(val));
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, mTextSize);
-        return textView;
+        return new RowHolder(row, nameView, valueView);
     }
 
     private String toHumanReadable(int bitrate) {

@@ -31,8 +31,9 @@ import com.liskovsoft.smartyoutubetv2.tv.R;
 
 /**
  * Android View animation helpers backed by {@link MotionSpec} (the single source of truth).
- * All animations are non-overshooting, interruptible, reversible, hardware-accelerated
- * (alpha, translation, scale, rotation), and honor system reduced-motion settings.
+ * Spatial motion (scale, corner shape) follows M3 Expressive spatial springs, which settle with a
+ * subtle overshoot; effects (color, opacity, elevation) use non-overshooting effects springs.
+ * All animations are interruptible, hardware-accelerated and honor reduced-motion settings.
  */
 public final class M3Motion {
     // Re-exported tokens from MotionSpec
@@ -63,8 +64,40 @@ public final class M3Motion {
     private M3Motion() {
     }
 
+    public static final long SPRING_FAST_SPATIAL_MS = MotionSpec.SPRING_FAST_SPATIAL_MS;
+    public static final long SPRING_DEFAULT_SPATIAL_MS = MotionSpec.SPRING_DEFAULT_SPATIAL_MS;
+    public static final long SPRING_SLOW_SPATIAL_MS = MotionSpec.SPRING_SLOW_SPATIAL_MS;
+    public static final long SPRING_FAST_EFFECTS_MS = MotionSpec.SPRING_FAST_EFFECTS_MS;
+    public static final long SPRING_DEFAULT_EFFECTS_MS = MotionSpec.SPRING_DEFAULT_EFFECTS_MS;
+    public static final long SPRING_SLOW_EFFECTS_MS = MotionSpec.SPRING_SLOW_EFFECTS_MS;
+
     public static Interpolator standard() {
         return MotionSpec.standard();
+    }
+
+    /** M3E fast spatial spring: scale / position / corner shape of small components (bounces). */
+    public static Interpolator fastSpatial() {
+        return MotionSpec.fastSpatial();
+    }
+
+    /** M3E default spatial spring: medium surfaces (bounces subtly). */
+    public static Interpolator defaultSpatial() {
+        return MotionSpec.defaultSpatial();
+    }
+
+    /** M3E fast effects spring: color / opacity / shadow on small components (never overshoots). */
+    public static Interpolator fastEffects() {
+        return MotionSpec.fastEffects();
+    }
+
+    /** M3E default effects spring: color / opacity on medium surfaces (never overshoots). */
+    public static Interpolator defaultEffects() {
+        return MotionSpec.defaultEffects();
+    }
+
+    /** M3E slow effects spring: large crossfades / scrims (never overshoots). */
+    public static Interpolator slowEffects() {
+        return MotionSpec.slowEffects();
     }
 
     public static Interpolator emphasizedDecelerate() {
@@ -84,7 +117,7 @@ public final class M3Motion {
     }
 
     /**
-     * Animates view focus scale using the fast tier and standard easing (no bounce/overshoot).
+     * Animates view focus scale on the M3 Expressive fast spatial spring (subtle settle bounce).
      */
     public static void animateFocusScale(@Nullable View view, boolean focused, float focusedScale) {
         if (view == null) {
@@ -100,8 +133,8 @@ public final class M3Motion {
         view.animate()
                 .scaleX(targetScale)
                 .scaleY(targetScale)
-                .setDuration(DURATION_FAST_MS)
-                .setInterpolator(standard())
+                .setDuration(SPRING_FAST_SPATIAL_MS)
+                .setInterpolator(fastSpatial())
                 .start();
     }
 
@@ -150,8 +183,9 @@ public final class M3Motion {
         view.animate()
                 .scaleX(targetScale)
                 .scaleY(targetScale)
-                .setDuration(DURATION_FAST_MS)
-                .setInterpolator(standard())
+                // Press dips fast without overshoot; release springs back with the expressive bounce.
+                .setDuration(pressed ? DURATION_FAST_MS : SPRING_FAST_SPATIAL_MS)
+                .setInterpolator(pressed ? fastEffects() : fastSpatial())
                 .start();
     }
 
@@ -356,6 +390,7 @@ public final class M3Motion {
 
     /**
      * Subtle fade + scale reveal for icon state changes (e.g. toggles, checkmarks).
+     * Scale rides fastSpatial (gentle bounce); alpha rides fastEffects (never overshoots).
      */
     public static void animateIconReveal(@Nullable View view) {
         if (view == null) {
@@ -372,12 +407,15 @@ public final class M3Motion {
         view.setScaleX(0.84f);
         view.setScaleY(0.84f);
         view.animate()
-                .alpha(1f)
                 .scaleX(1f)
                 .scaleY(1f)
-                .setDuration(DURATION_FAST_MS)
-                .setInterpolator(standard())
+                .setDuration(SPRING_FAST_SPATIAL_MS)
+                .setInterpolator(fastSpatial())
                 .start();
+        android.animation.ObjectAnimator alphaAnim = android.animation.ObjectAnimator.ofFloat(view, View.ALPHA, 0f, 1f);
+        alphaAnim.setDuration(SPRING_FAST_EFFECTS_MS);
+        alphaAnim.setInterpolator(fastEffects());
+        alphaAnim.start();
     }
 
     /**
@@ -402,16 +440,20 @@ public final class M3Motion {
         textView.setScaleX(0.94f);
         textView.setScaleY(0.94f);
         textView.animate()
-                .alpha(1f)
                 .scaleX(1f)
                 .scaleY(1f)
-                .setDuration(DURATION_FAST_MS)
-                .setInterpolator(standard())
+                .setDuration(SPRING_FAST_SPATIAL_MS)
+                .setInterpolator(fastSpatial())
                 .start();
+        android.animation.ObjectAnimator alphaAnim = android.animation.ObjectAnimator.ofFloat(textView, View.ALPHA, 0.45f, 1f);
+        alphaAnim.setDuration(SPRING_FAST_EFFECTS_MS);
+        alphaAnim.setInterpolator(fastEffects());
+        alphaAnim.start();
     }
 
     /**
      * Smooth image alpha reveal for newly loaded thumbnails.
+     * Picks the matching non-overshooting M3E effects spring tier for the requested duration.
      */
     public static void animateFadeIn(@Nullable View view, long durationMs) {
         if (view == null) {
@@ -422,11 +464,14 @@ public final class M3Motion {
             view.setAlpha(1f);
             return;
         }
+        Interpolator curve = durationMs <= 160L
+                ? fastEffects()
+                : (durationMs <= 250L ? defaultEffects() : slowEffects());
         view.setAlpha(0f);
         view.animate()
                 .alpha(1f)
                 .setDuration(durationMs)
-                .setInterpolator(emphasizedDecelerate())
+                .setInterpolator(curve)
                 .start();
     }
 
@@ -442,6 +487,7 @@ public final class M3Motion {
         cancelTagAnimator(view, R.id.m3_elevation_animator);
         cancelTagAnimator(view, R.id.m3_corner_morph_animator);
         view.setTag(R.id.m3_focus_state_tag, null);
+        view.setTag(R.id.m3_live_surface_state_tag, null);
     }
 
     /**
@@ -485,7 +531,44 @@ public final class M3Motion {
     }
 
     /**
-     * Animates corner radius smoothly using the fast tier and standard easing.
+     * Reusable per-view live animation state for seamless mid-flight retargeting without visual snaps.
+     */
+    private static final class LiveSurfaceState {
+        boolean hasSurface;
+        int fillColor;
+        int strokeColor;
+        int strokePx;
+        boolean hasCornerRadius;
+        float cornerRadiusPx;
+    }
+
+    private static LiveSurfaceState getOrCreateLiveState(View view) {
+        Object existing = view.getTag(R.id.m3_live_surface_state_tag);
+        if (existing instanceof LiveSurfaceState) {
+            return (LiveSurfaceState) existing;
+        }
+        LiveSurfaceState state = new LiveSurfaceState();
+        view.setTag(R.id.m3_live_surface_state_tag, state);
+        return state;
+    }
+
+    /**
+     * Returns the view's live animated corner radius if tracked, or {@code fallbackPx} otherwise.
+     */
+    public static float getCurrentCornerRadius(@Nullable View view, float fallbackPx) {
+        if (view == null) {
+            return fallbackPx;
+        }
+        Object existing = view.getTag(R.id.m3_live_surface_state_tag);
+        if (existing instanceof LiveSurfaceState && ((LiveSurfaceState) existing).hasCornerRadius) {
+            return ((LiveSurfaceState) existing).cornerRadiusPx;
+        }
+        return fallbackPx;
+    }
+
+    /**
+     * Morphs corner radius on the M3 Expressive fast spatial spring.
+     * Interrupting an in-flight morph smoothly retargets from the live animated radius.
      */
     public static void animateCornerMorph(
             @Nullable View view,
@@ -495,18 +578,29 @@ public final class M3Motion {
         if (view == null || drawable == null) {
             return;
         }
+        LiveSurfaceState state = getOrCreateLiveState(view);
+        float startRadius = state.hasCornerRadius ? state.cornerRadiusPx : fromRadiusPx;
         cancelTagAnimator(view, R.id.m3_corner_morph_animator);
-        if (Math.abs(fromRadiusPx - toRadiusPx) < 0.5f
+        float clampedTarget = Math.max(0f, toRadiusPx);
+        if (Math.abs(startRadius - clampedTarget) < 0.5f
                 || !areAnimationsEnabled(view.getContext())
                 || !ViewCompat.isAttachedToWindow(view)) {
-            drawable.setCornerRadius(Math.max(0f, toRadiusPx));
+            state.hasCornerRadius = true;
+            state.cornerRadiusPx = clampedTarget;
+            drawable.setCornerRadius(clampedTarget);
+            if (view instanceof FrameLayout && ((FrameLayout) view).getForeground() instanceof GradientDrawable) {
+                ((GradientDrawable) ((FrameLayout) view).getForeground()).setCornerRadius(clampedTarget);
+            }
             return;
         }
-        ValueAnimator anim = ValueAnimator.ofFloat(fromRadiusPx, toRadiusPx);
-        anim.setDuration(DURATION_FAST_MS);
-        anim.setInterpolator(standard());
+        ValueAnimator anim = ValueAnimator.ofFloat(startRadius, clampedTarget);
+        // Shape morph is spatial motion: M3E fast spatial spring.
+        anim.setDuration(SPRING_FAST_SPATIAL_MS);
+        anim.setInterpolator(fastSpatial());
         anim.addUpdateListener(a -> {
             float r = Math.max(0f, (float) a.getAnimatedValue());
+            state.hasCornerRadius = true;
+            state.cornerRadiusPx = r;
             drawable.setCornerRadius(r);
             if (view instanceof FrameLayout && ((FrameLayout) view).getForeground() instanceof GradientDrawable) {
                 ((GradientDrawable) ((FrameLayout) view).getForeground()).setCornerRadius(r);
@@ -544,8 +638,8 @@ public final class M3Motion {
             return;
         }
         ValueAnimator elevAnim = ValueAnimator.ofFloat(startPx, targetPx);
-        elevAnim.setDuration(DURATION_FAST_MS);
-        elevAnim.setInterpolator(standard());
+        elevAnim.setDuration(SPRING_FAST_EFFECTS_MS);
+        elevAnim.setInterpolator(fastEffects());
         elevAnim.addUpdateListener(a -> view.setElevation((float) a.getAnimatedValue()));
         elevAnim.addListener(new AnimatorListenerAdapter() {
             @Override
@@ -627,6 +721,8 @@ public final class M3Motion {
         }
         final float[] resolvedRadii = cornerRadiiPx;
 
+        final LiveSurfaceState liveState = getOrCreateLiveState(view);
+        boolean wasAnimating = view.getTag(R.id.m3_focus_color_animator) instanceof ValueAnimator;
         cancelTagAnimator(view, R.id.m3_focus_color_animator);
 
         Boolean prevState = (Boolean) view.getTag(R.id.m3_focus_state_tag);
@@ -638,6 +734,14 @@ public final class M3Motion {
                 && areAnimationsEnabled(view.getContext());
 
         if (!shouldAnimate) {
+            liveState.hasSurface = true;
+            liveState.fillColor = toFillColor;
+            liveState.strokeColor = toStrokeColor;
+            liveState.strokePx = toStrokePx;
+            if (cornerRadiusPx >= 0f) {
+                liveState.hasCornerRadius = true;
+                liveState.cornerRadiusPx = cornerRadiusPx;
+            }
             applySurfaceStep(view, toFillColor, toStrokeColor, toStrokePx, cornerRadiusPx, resolvedRadii, true);
             if (frameListener != null) {
                 frameListener.onFraction(1f, toFillColor);
@@ -645,16 +749,26 @@ public final class M3Motion {
             return;
         }
 
+        // Retarget smoothly from live interpolated colors/stroke if interrupting an in-flight animation.
+        final int startFill = (wasAnimating && liveState.hasSurface) ? liveState.fillColor : fromFillColor;
+        final int startStrokeColor = (wasAnimating && liveState.hasSurface) ? liveState.strokeColor : fromStrokeColor;
+        final int startStrokePx = (wasAnimating && liveState.hasSurface) ? liveState.strokePx : fromStrokePx;
+
         prepareSurfaceRadii(view, cornerRadiusPx, resolvedRadii);
 
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(DURATION_FAST_MS);
-        animator.setInterpolator(standard());
+        // Color + stroke are effects: never overshoot (M3E fast effects spring).
+        animator.setDuration(SPRING_FAST_EFFECTS_MS);
+        animator.setInterpolator(fastEffects());
         animator.addUpdateListener(anim -> {
             float t = (float) anim.getAnimatedValue();
-            int fill = ColorUtils.blendARGB(fromFillColor, toFillColor, t);
-            int strokeColor = ColorUtils.blendARGB(fromStrokeColor, toStrokeColor, t);
-            int strokePx = Math.round(fromStrokePx + (toStrokePx - fromStrokePx) * t);
+            int fill = ColorUtils.blendARGB(startFill, toFillColor, t);
+            int strokeColor = ColorUtils.blendARGB(startStrokeColor, toStrokeColor, t);
+            int strokePx = Math.round(startStrokePx + (toStrokePx - startStrokePx) * t);
+            liveState.hasSurface = true;
+            liveState.fillColor = fill;
+            liveState.strokeColor = strokeColor;
+            liveState.strokePx = strokePx;
             applySurfaceStep(view, fill, strokeColor, strokePx, cornerRadiusPx, resolvedRadii, false);
             if (frameListener != null) {
                 frameListener.onFraction(t, fill);

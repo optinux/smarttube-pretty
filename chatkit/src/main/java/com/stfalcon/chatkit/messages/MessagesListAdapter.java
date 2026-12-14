@@ -16,12 +16,18 @@
 
 package com.stfalcon.chatkit.messages;
 
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
+import android.os.Build;
+import android.os.SystemClock;
+import android.provider.Settings;
 import android.text.Spannable;
 import android.text.method.LinkMovementMethod;
 import android.util.SparseArray;
@@ -29,10 +35,14 @@ import android.util.TypedValue;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.Interpolator;
+import android.view.animation.PathInterpolator;
 import android.widget.TextView;
 import androidx.annotation.LayoutRes;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.drawable.DrawableCompat;
+import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -48,6 +58,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.WeakHashMap;
 
 /**
  * Adapter for {@link MessagesList}.
@@ -59,7 +70,18 @@ public class MessagesListAdapter<MESSAGE extends IMessage>
 
     protected static boolean isSelectionModeEnabled;
 
+    private static final float FOCUS_SCALE_SUBTLE = 1.015f;
+    private static final long SPRING_FAST_SPATIAL_MS = 350L;
+    private static final Interpolator FAST_SPATIAL_INTERPOLATOR =
+            Build.VERSION.SDK_INT >= 21
+                    ? new PathInterpolator(0.42f, 1.67f, 0.21f, 0.90f)
+                    : new DecelerateInterpolator(1.5f);
+    private static final long ANIM_SETTING_CACHE_MS = 1000L;
+    private static volatile boolean sAnimEnabledCached = true;
+    private static volatile long sAnimEnabledCheckedAt = Long.MIN_VALUE;
+
     protected List<Wrapper> items;
+    private final WeakHashMap<ViewHolder, HolderState> holderStates = new WeakHashMap<>();
     private MessageHolders holders;
     private String senderId;
 
@@ -108,17 +130,23 @@ public class MessagesListAdapter<MESSAGE extends IMessage>
 
     @Override
     public ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-        return holders.getHolder(parent, viewType, messagesListStyle);
+        ViewHolder holder = holders.getHolder(parent, viewType, messagesListStyle);
+        getOrCreateHolderState(holder);
+        return holder;
     }
 
     @SuppressWarnings("unchecked")
     @Override
     public void onBindViewHolder(ViewHolder holder, int position) {
-        Wrapper wrapper = items.get(position);
+        Wrapper<MESSAGE> wrapper = items.get(position);
+        HolderState state = getOrCreateHolderState(holder);
+        state.boundWrapper = wrapper;
+        state.applyFocusVisuals(holder.itemView, holder.itemView.hasFocus(), false);
+
         holders.bind(holder, wrapper.item, wrapper.isSelected, imageLoader,
-                getMessageClickListener(wrapper),
-                getMessageLongClickListener(wrapper),
-                getMessageFocusChangeListener(wrapper),
+                state,
+                state,
+                state,
                 dateHeadersFormatter,
                 viewClickListenersArray);
 
@@ -126,6 +154,20 @@ public class MessagesListAdapter<MESSAGE extends IMessage>
         if (wrapper.item == focusedMessage && holder.itemView.isFocusable()) {
             holder.itemView.requestFocus();
             focusedMessage = null;
+        }
+    }
+
+    @Override
+    public void onViewRecycled(ViewHolder<MESSAGE> holder) {
+        super.onViewRecycled(holder);
+        if (holder != null && holder.itemView != null) {
+            holder.itemView.animate().cancel();
+            holder.itemView.setScaleX(1.0f);
+            holder.itemView.setScaleY(1.0f);
+        }
+        HolderState state = holderStates.get(holder);
+        if (state != null) {
+            state.boundWrapper = null;
         }
     }
 
@@ -181,6 +223,57 @@ public class MessagesListAdapter<MESSAGE extends IMessage>
         Wrapper<MESSAGE> element = new Wrapper<>(message);
         items.add(0, element);
         notifyItemRangeInserted(0, isNewMessageToday ? 2 : 1);
+        if (layoutManager != null && scroll) {
+            layoutManager.scrollToPosition(0);
+        }
+
+        trimEnd();
+    }
+
+    /**
+     * Adds a batch of messages to the start of the list in the same order as repeated
+     * {@link #addToStart(IMessage, boolean)} calls, dispatching a single range insertion notification.
+     */
+    @SuppressWarnings("unchecked")
+    public void addBatchToStart(List<MESSAGE> messages, boolean scroll) {
+        if (messages == null || messages.isEmpty()) {
+            return;
+        }
+
+        List<Wrapper> batch = new ArrayList<>(messages.size());
+        Date prevDate = null;
+        boolean removedLoading = false;
+
+        for (int i = 0; i < messages.size(); i++) {
+            MESSAGE message = messages.get(i);
+            if (!IMessage.checkMessage(message)) {
+                continue;
+            }
+            if (!removedLoading) {
+                removeLoadingMessageIfNeeded();
+                removedLoading = true;
+                if (isDateHeaderEnabled && !items.isEmpty() && items.get(0).item instanceof IMessage) {
+                    prevDate = ((MESSAGE) items.get(0).item).getCreatedAt();
+                }
+            }
+            if (isDateHeaderEnabled) {
+                Date msgDate = message.getCreatedAt();
+                boolean isSameDay = prevDate != null && DateFormatter.isSameDay(msgDate, prevDate);
+                if (!isSameDay) {
+                    batch.add(new Wrapper<>(msgDate));
+                }
+                prevDate = msgDate;
+            }
+            batch.add(new Wrapper<>(message));
+        }
+
+        if (batch.isEmpty()) {
+            return;
+        }
+
+        Collections.reverse(batch);
+        items.addAll(0, batch);
+        notifyItemRangeInserted(0, batch.size());
         if (layoutManager != null && scroll) {
             layoutManager.scrollToPosition(0);
         }
@@ -734,28 +827,79 @@ public class MessagesListAdapter<MESSAGE extends IMessage>
         }
     }
 
-    private View.OnClickListener getMessageClickListener(final Wrapper<MESSAGE> wrapper) {
-        return new DebouncedOnClickListener(3_000) {
-            @Override
-            public void onDebouncedClick(View view) {
-                if (selectionListener != null && isSelectionModeEnabled) {
-                    wrapper.isSelected = !wrapper.isSelected;
-
-                    if (wrapper.isSelected) incrementSelectedItemsCount();
-                    else decrementSelectedItemsCount();
-
-                    MESSAGE message = (wrapper.item);
-                    notifyItemChanged(getMessagePositionById(message.getId()));
-                } else {
-                    notifyMessageClicked(wrapper.item);
-                    notifyMessageViewClicked(view, wrapper.item);
-                }
-            }
-        };
+    private HolderState getOrCreateHolderState(ViewHolder holder) {
+        HolderState state = holderStates.get(holder);
+        if (state == null) {
+            state = new HolderState(holder != null ? holder.itemView : null);
+            holderStates.put(holder, state);
+        }
+        return state;
     }
 
-    private View.OnLongClickListener getMessageLongClickListener(final Wrapper<MESSAGE> wrapper) {
-        return view -> {
+    private static boolean areAnimationsEnabled(Context context) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            return ValueAnimator.areAnimatorsEnabled();
+        }
+        if (context == null) {
+            return sAnimEnabledCached;
+        }
+        long now = SystemClock.uptimeMillis();
+        if (now - sAnimEnabledCheckedAt < ANIM_SETTING_CACHE_MS) {
+            return sAnimEnabledCached;
+        }
+        boolean enabled = true;
+        try {
+            enabled = Settings.Global.getFloat(
+                    context.getContentResolver(),
+                    Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1.0f) > 0f;
+        } catch (Exception ignored) {
+        }
+        sAnimEnabledCached = enabled;
+        sAnimEnabledCheckedAt = now;
+        return enabled;
+    }
+
+    private final class HolderState extends DebouncedOnClickListener
+            implements View.OnLongClickListener, View.OnFocusChangeListener {
+        final View bubble;
+        GradientDrawable m3BubbleDrawable;
+        Wrapper<MESSAGE> boundWrapper;
+
+        HolderState(View itemView) {
+            super(3_000);
+            this.bubble = itemView != null ? itemView.findViewById(R.id.bubble) : null;
+            if (this.bubble != null && this.bubble.getBackground() instanceof GradientDrawable) {
+                this.m3BubbleDrawable = (GradientDrawable) this.bubble.getBackground().mutate();
+            }
+        }
+
+        @Override
+        public void onDebouncedClick(View view) {
+            Wrapper<MESSAGE> wrapper = boundWrapper;
+            if (wrapper == null) {
+                return;
+            }
+            if (selectionListener != null && isSelectionModeEnabled) {
+                wrapper.isSelected = !wrapper.isSelected;
+
+                if (wrapper.isSelected) incrementSelectedItemsCount();
+                else decrementSelectedItemsCount();
+
+                MESSAGE message = wrapper.item;
+                notifyItemChanged(getMessagePositionById(message.getId()));
+            } else {
+                notifyMessageClicked(wrapper.item);
+                notifyMessageViewClicked(view, wrapper.item);
+            }
+        }
+
+        @Override
+        public boolean onLongClick(View view) {
+            Wrapper<MESSAGE> wrapper = boundWrapper;
+            if (wrapper == null) {
+                return false;
+            }
             if (selectionListener == null) {
                 notifyMessageLongClicked(wrapper.item);
                 notifyMessageViewLongClicked(view, wrapper.item);
@@ -764,44 +908,87 @@ public class MessagesListAdapter<MESSAGE extends IMessage>
                 view.performClick();
             }
             return true;
-        };
-    }
+        }
 
-    private View.OnFocusChangeListener getMessageFocusChangeListener(final Wrapper<MESSAGE> wrapper) {
-        return (v, hasFocus) -> {
-            // Change background of the focused message
-            // NOTE: you can have only one focus listener
-            View bubble = v.findViewById(R.id.bubble);
-            if (bubble != null) {
-                // Save the current padding (API 19 fix)
-                int paddingLeft = bubble.getPaddingLeft();
-                int paddingTop = bubble.getPaddingTop();
-                int paddingRight = bubble.getPaddingRight();
-                int paddingBottom = bubble.getPaddingBottom();
+        @Override
+        public void onFocusChange(View v, boolean hasFocus) {
+            applyFocusVisuals(v, hasFocus, true);
+            Wrapper<MESSAGE> wrapper = boundWrapper;
+            if (hasFocus && wrapper != null) {
+                notifyMessageViewFocused(v, wrapper.item);
+            }
+        }
 
-                if (hasFocus) {
-                    if (messagesListStyle.hasCustomM3Theme()) {
-                        bubble.setBackground(messagesListStyle.getIncomingBubbleSelectedDrawable());
+        void applyFocusVisuals(View v, boolean hasFocus, boolean animate) {
+            if (bubble != null && messagesListStyle != null) {
+                if (messagesListStyle.hasCustomM3Theme()) {
+                    if (m3BubbleDrawable == null) {
+                        Drawable currentBg = bubble.getBackground();
+                        if (currentBg instanceof GradientDrawable) {
+                            m3BubbleDrawable = (GradientDrawable) currentBg.mutate();
+                        } else {
+                            m3BubbleDrawable = messagesListStyle.createM3BubbleDrawable(
+                                    messagesListStyle.getIncomingDefaultBubbleColor(), Color.TRANSPARENT, 0);
+                        }
+                    }
+                    if (bubble.getBackground() != m3BubbleDrawable) {
+                        int paddingLeft = bubble.getPaddingLeft();
+                        int paddingTop = bubble.getPaddingTop();
+                        int paddingRight = bubble.getPaddingRight();
+                        int paddingBottom = bubble.getPaddingBottom();
+                        bubble.setBackground(m3BubbleDrawable);
+                        bubble.setPadding(paddingLeft, paddingTop, paddingRight, paddingBottom);
+                    }
+                    if (hasFocus) {
+                        m3BubbleDrawable.setColor(messagesListStyle.getIncomingDefaultBubbleSelectedColor());
+                        int strokePx = messagesListStyle.getIncomingFocusStrokePx();
+                        int strokeColor = messagesListStyle.getIncomingFocusStrokeColor();
+                        if (strokePx > 0 && strokeColor != Color.TRANSPARENT) {
+                            m3BubbleDrawable.setStroke(strokePx, strokeColor);
+                        } else {
+                            m3BubbleDrawable.setStroke(0, Color.TRANSPARENT);
+                        }
                     } else {
-                        // Invert text and bg color
+                        m3BubbleDrawable.setColor(messagesListStyle.getIncomingDefaultBubbleColor());
+                        m3BubbleDrawable.setStroke(0, Color.TRANSPARENT);
+                    }
+                } else {
+                    // Save the current padding (API 19 fix)
+                    int paddingLeft = bubble.getPaddingLeft();
+                    int paddingTop = bubble.getPaddingTop();
+                    int paddingRight = bubble.getPaddingRight();
+                    int paddingBottom = bubble.getPaddingBottom();
+
+                    if (hasFocus) {
                         Drawable originalBackground = messagesListStyle.getIncomingBubbleDrawable();
                         Drawable shapeBackground = messagesListStyle.getIncomingBubbleSelectedDrawable();
                         bubble.setBackground(new LayerDrawable(new Drawable[]{originalBackground, shapeBackground}));
+                    } else {
+                        Drawable originalBackground = messagesListStyle.getIncomingBubbleDrawable();
+                        bubble.setBackground(originalBackground);
                     }
-                } else {
-                    // Revert to original
-                    Drawable originalBackground = messagesListStyle.getIncomingBubbleDrawable();
-                    bubble.setBackground(originalBackground);
+
+                    // Restore the padding (API 19 fix)
+                    bubble.setPadding(paddingLeft, paddingTop, paddingRight, paddingBottom);
                 }
-
-                // Restore the padding (API 19 fix)
-                bubble.setPadding(paddingLeft, paddingTop, paddingRight, paddingBottom);
             }
 
-            if (hasFocus) {
-                notifyMessageViewFocused(v, wrapper.item);
+            if (v != null) {
+                float targetScale = hasFocus ? FOCUS_SCALE_SUBTLE : 1.0f;
+                v.animate().cancel();
+                if (!animate || !areAnimationsEnabled(v.getContext()) || !ViewCompat.isAttachedToWindow(v)) {
+                    v.setScaleX(targetScale);
+                    v.setScaleY(targetScale);
+                } else {
+                    v.animate()
+                            .scaleX(targetScale)
+                            .scaleY(targetScale)
+                            .setDuration(SPRING_FAST_SPATIAL_MS)
+                            .setInterpolator(FAST_SPATIAL_INTERPOLATOR)
+                            .start();
+                }
             }
-        };
+        }
     }
 
     private String getSelectedText(Formatter<MESSAGE> formatter, boolean reverse) {

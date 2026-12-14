@@ -91,6 +91,11 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
     }
 
     @Override
+    protected boolean handlesSearchBarFocusInSubclass(Context context) {
+        return ViewUtil.isTvRedesignEnabled(context);
+    }
+
+    @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         View root = super.onCreateView(inflater, container, savedInstanceState);
 
@@ -189,8 +194,6 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
                 searchTextEditor.setTextColor(onSurface);
                 searchTextEditor.setHintTextColor(tvOnSurfaceVariant);
                 if (searchBarItems != null) {
-                    // Reset focus-state tag so the 3dp TV focus transition animates cleanly after super's 2dp pass.
-                    searchBarItems.setTag(R.id.m3_focus_state_tag, !focused);
                     ChannelHeaderPresenter.applySearchPillState(searchBarItems, focused, surfaceHigh, surfaceHighest,
                             outline, outlineVariant, focusStrokePx, hairlineStrokePx, pillRadius, true);
                 }

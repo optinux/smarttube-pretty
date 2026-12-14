@@ -23,19 +23,20 @@ public class LiveChatView extends com.stfalcon.chatkit.messages.MessagesList {
 
     public LiveChatView(Context context) {
         super(context);
+        init();
     }
 
     public LiveChatView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
+        init();
     }
 
     public LiveChatView(Context context, @Nullable AttributeSet attrs, int defStyle) {
         super(context, attrs, defStyle);
+        init();
     }
 
-    @Override
-    public void requestLayout() {
-        super.requestLayout();
+    private void init() {
         setFocusable(false);
     }
 

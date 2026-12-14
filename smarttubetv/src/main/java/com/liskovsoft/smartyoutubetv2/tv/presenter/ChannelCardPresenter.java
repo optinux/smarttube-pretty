@@ -3,6 +3,7 @@ package com.liskovsoft.smartyoutubetv2.tv.presenter;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.util.Pair;
 import android.view.LayoutInflater;
@@ -30,6 +31,8 @@ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class ChannelCardPresenter extends LongClickPresenter {
     private static final String TAG = ChannelCardPresenter.class.getSimpleName();
+    private static final Typeface TYPEFACE_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface TYPEFACE_BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD);
     private int mDefaultBackgroundColor;
     private int mDefaultTextColor;
     private int mSelectedBackgroundColor;
@@ -41,8 +44,7 @@ public class ChannelCardPresenter extends LongClickPresenter {
     private int mHairlineColor;
     private float mCornerRadius;
     private int mFocusStrokePx;
-    private int mNewStrokePx;
-    private int mHairlineStrokePx;
+    private int mAvatarSizePx;
     private int mWidth;
     private int mHeight;
     private boolean mTvRedesign;
@@ -96,9 +98,8 @@ public class ChannelCardPresenter extends LongClickPresenter {
 
             mCornerRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
             mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
-            mNewStrokePx = 0;
-            mHairlineStrokePx = 0;
             mDensity = context.getResources().getDisplayMetrics().density;
+            mAvatarSizePx = Math.round((mTvRedesign ? 32 : 28) * mDensity);
             if (mTvRedesign) {
                 mCardHeight = context.getResources().getDimensionPixelSize(R.dimen.tv_channel_card_height);
             }
@@ -133,11 +134,10 @@ public class ChannelCardPresenter extends LongClickPresenter {
         }
 
         if (mTvRedesign && holder.imageView != null) {
-            int avatarSize = Math.round(32 * density);
             ViewGroup.LayoutParams imgLp = holder.imageView.getLayoutParams();
             if (imgLp != null) {
-                imgLp.width = avatarSize;
-                imgLp.height = avatarSize;
+                imgLp.width = mAvatarSizePx;
+                imgLp.height = mAvatarSizePx;
                 holder.imageView.setLayoutParams(imgLp);
             }
         }
@@ -182,14 +182,18 @@ public class ChannelCardPresenter extends LongClickPresenter {
         int unfocusedBg = hasNew ? mNewContentBackgroundColor : mDefaultBackgroundColor;
         int unfocusedText = hasNew ? mNewContentTextColor : mDefaultTextColor;
         int unfocusedStrokeColor = hasNew ? mPrimaryColor : mHairlineColor;
-        int unfocusedStrokeWidth = hasNew ? mNewStrokePx : mHairlineStrokePx;
+
+        Typeface targetTypeface = (hasFocus || hasNew) ? TYPEFACE_BOLD : TYPEFACE_MEDIUM;
+        if (textView.getTypeface() != targetTypeface) {
+            textView.setTypeface(targetTypeface);
+        }
 
         int fromBg = hasFocus ? unfocusedBg : mSelectedBackgroundColor;
         int toBg = hasFocus ? mSelectedBackgroundColor : unfocusedBg;
         int fromStroke = hasFocus ? unfocusedStrokeColor : mOutlineColor;
         int toStroke = hasFocus ? mOutlineColor : unfocusedStrokeColor;
-        int fromStrokePx = hasFocus ? unfocusedStrokeWidth : mFocusStrokePx;
-        int toStrokePx = hasFocus ? mFocusStrokePx : unfocusedStrokeWidth;
+        int fromStrokePx = hasFocus ? 0 : mFocusStrokePx;
+        int toStrokePx = hasFocus ? mFocusStrokePx : 0;
         int fromText = hasFocus ? unfocusedText : mSelectedTextColor;
         int toText = hasFocus ? mSelectedTextColor : unfocusedText;
 
@@ -239,6 +243,7 @@ public class ChannelCardPresenter extends LongClickPresenter {
         Glide.with(context)
                 .load(video.cardImageUrl)
                 .apply(ViewUtil.glideStaticOptions())
+                .override(mAvatarSizePx, mAvatarSizePx)
                 .listener(mErrorListener)
                 .transition(ViewUtil.glideCrossFade(context))
                 //.error(R.drawable.card_placeholder) // R.color.lb_grey
