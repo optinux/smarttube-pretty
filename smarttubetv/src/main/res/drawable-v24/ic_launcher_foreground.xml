@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- SmartTube Pretty minimal pink donut -->
+    <path
+        android:fillColor="#2E000000"
+        android:fillType="evenOdd"
+        android:pathData="M26.70,56.00 A27.30,27.30 0 1,1 81.30,56.00 A27.30,27.30 0 1,1 26.70,56.00 Z M63.72,56.00 A9.72,9.72 0 1,0 44.28,56.00 A9.72,9.72 0 1,0 63.72,56.00 Z" />
+    <path
+        android:fillType="evenOdd"
+        android:pathData="M27.00,54.81 A27.00,27.00 0 1,1 81.00,54.81 A27.00,27.00 0 1,1 27.00,54.81 Z M63.72,54.81 A9.72,9.72 0 1,0 44.28,54.81 A9.72,9.72 0 1,0 63.72,54.81 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="38"
+                android:startY="27"
+                android:endX="70"
+                android:endY="82">
+                <item android:offset="0.0" android:color="#FFF0CBA3" />
+                <item android:offset="0.55" android:color="#FFDDA979" />
+                <item android:offset="1.0" android:color="#FFB67C4C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#38521426"
+        android:fillType="evenOdd"
+        android:pathData="M28.05,62.14 A27.00,27.00 0 1,1 79.95,62.14 C78.30,68.20 73.44,73.06 68.58,72.52 C64.26,71.98 62.10,69.82 58.86,70.63 C56.16,71.44 55.35,76.03 51.84,76.03 C48.33,76.03 46.98,70.90 42.39,70.90 C36.99,70.90 30.24,69.01 28.05,62.14 Z M63.72,54.30 A9.72,9.72 0 1,0 44.28,54.30 A9.72,9.72 0 1,0 63.72,54.30 Z" />
+    <path
+        android:fillType="evenOdd"
+        android:pathData="M28.05,61.17 A27.00,27.00 0 1,1 79.95,61.17 C78.30,67.23 73.44,72.09 68.58,71.55 C64.26,71.01 62.10,68.85 58.86,69.66 C56.16,70.47 55.35,75.06 51.84,75.06 C48.33,75.06 46.98,69.93 42.39,69.93 C36.99,69.93 30.24,68.04 28.05,61.17 Z M63.72,53.32 A9.72,9.72 0 1,0 44.28,53.32 A9.72,9.72 0 1,0 63.72,53.32 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="47.5"
+                android:centerY="40.0"
+                android:gradientRadius="42.0">
+                <item android:offset="0.0" android:color="#FFFF86BA" />
+                <item android:offset="0.46" android:color="#FFF25093" />
+                <item android:offset="0.86" android:color="#FFD12D73" />
+                <item android:offset="1.0" android:color="#FFB41F5E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M38.56,43.58 A18.63,18.63 0 0,1 57.87,35.78"
+        android:strokeColor="#48FFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round" />
+</vector>
