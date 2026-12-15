@@ -31,7 +31,10 @@ public class DeArrowSettingsPresenter extends BasePresenter<Void> {
     public void show(Runnable onFinish) {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
         
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_replacements));
         appendSwitches(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_info));
         appendLinks(settingsPresenter);
 
         settingsPresenter.showDialog(getContext().getString(R.string.dearrow_provider), onFinish);
@@ -42,29 +45,34 @@ public class DeArrowSettingsPresenter extends BasePresenter<Void> {
     }
 
     private void appendSwitches(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.card_unlocalized_titles),
+        OptionItem unlocalized = UiOptionItem.from(getContext().getString(R.string.card_unlocalized_titles),
                 option -> {
                     mMainUIData.setUnlocalizedTitlesEnabled(option.isSelected());
-                    mDeArrowData.setReplaceTitlesEnabled(false);
+                    if (option.isSelected()) {
+                        mDeArrowData.setReplaceTitlesEnabled(false);
+                    }
                 },
-                mMainUIData.isUnlocalizedTitlesEnabled()));
+                mMainUIData.isUnlocalizedTitlesEnabled());
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.crowdsoursed_titles),
+        OptionItem crowdsourcedTitles = UiOptionItem.from(getContext().getString(R.string.crowdsoursed_titles),
                 optionItem -> {
                     mDeArrowData.setReplaceTitlesEnabled(optionItem.isSelected());
-                    mMainUIData.setUnlocalizedTitlesEnabled(false);
+                    if (optionItem.isSelected()) {
+                        mMainUIData.setUnlocalizedTitlesEnabled(false);
+                    }
                 },
-                mDeArrowData.isReplaceTitlesEnabled()));
+                mDeArrowData.isReplaceTitlesEnabled());
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.crowdsourced_thumbnails),
+        unlocalized.setRadio(crowdsourcedTitles);
+        crowdsourcedTitles.setRadio(unlocalized);
+
+        OptionItem crowdsourcedThumbnails = UiOptionItem.from(getContext().getString(R.string.crowdsourced_thumbnails),
                 optionItem -> mDeArrowData.setReplaceThumbnailsEnabled(optionItem.isSelected()),
-                mDeArrowData.isReplaceThumbnailsEnabled()));
+                mDeArrowData.isReplaceThumbnailsEnabled());
 
-        for (OptionItem item : options) {
-            settingsPresenter.appendSingleSwitch(item);
-        }
+        settingsPresenter.appendSingleSwitch(unlocalized);
+        settingsPresenter.appendSingleSwitch(crowdsourcedTitles);
+        settingsPresenter.appendSingleSwitch(crowdsourcedThumbnails);
     }
 
     private void appendLinks(AppDialogPresenter settingsPresenter) {

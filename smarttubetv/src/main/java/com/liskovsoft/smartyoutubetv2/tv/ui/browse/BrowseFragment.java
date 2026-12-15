@@ -467,6 +467,10 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
 
     public boolean onBackPressed() {
         if (!isShowingHeaders()) {
+            if (getMainFragment() instanceof SettingsSection
+                    && ((SettingsSection) getMainFragment()).onBackPressed()) {
+                return true;
+            }
             if (getFragmentManager() == null || getFragmentManager().getBackStackEntryCount() == 0) {
                 startHeadersTransitionSafe(true);
                 return true;

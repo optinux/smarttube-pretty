@@ -47,7 +47,11 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData.ColorScheme;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.RemoteControlData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.SearchData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SponsorBlockData;
+import com.liskovsoft.smartyoutubetv2.common.app.presenters.service.SidebarService;
+import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem;
 import com.liskovsoft.smartyoutubetv2.common.utils.AccentColorPickerDialog;
 import com.liskovsoft.smartyoutubetv2.common.utils.SimpleEditDialog;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
@@ -575,6 +579,22 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         renderSelectedDetail(false);
     }
 
+    @Override
+    public boolean onBackPressed() {
+        if (!isAdded() || mRootLayout == null || mDetailContainer == null) {
+            return false;
+        }
+        View focused = mRootLayout.findFocus();
+        if (focused != null && isDescendant(focused, mDetailContainer)) {
+            if (InlineOptionsRenderer.collapseEnclosingAccordion(focused)) {
+                return true;
+            }
+            returnFocusToRail();
+            return true;
+        }
+        return false;
+    }
+
     private void onRailEntryFocused(int position) {
         if (position < 0 || position >= mRailEntries.size()) {
             return;
@@ -583,9 +603,11 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         if (entry.type == RailEntry.TYPE_HEADER) {
             return;
         }
-        boolean changed = mSelectedRailPosition != position;
+        int previousPos = mSelectedRailPosition;
+        boolean changed = previousPos != position;
         mSelectedRailPosition = position;
         if (changed) {
+            updateRailSelectionHighlight(previousPos, position);
             mDetailRenderPending = true;
             mUiHandler.removeCallbacks(mDebouncedDetailRenderRunnable);
             mUiHandler.postDelayed(mDebouncedDetailRenderRunnable, DETAIL_RENDER_DEBOUNCE_MS);
@@ -596,7 +618,11 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         if (position < 0 || position >= mRailEntries.size()) {
             return;
         }
+        int previousPos = mSelectedRailPosition;
         mSelectedRailPosition = position;
+        if (previousPos != position) {
+            updateRailSelectionHighlight(previousPos, position);
+        }
         RailEntry entry = mRailEntries.get(position);
         if (entry.type == RailEntry.TYPE_QUICK_CONTROLS) {
             if (mDetailRenderPending) {
@@ -611,6 +637,24 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
                     renderSelectedDetail(false);
                 }
                 focusDetailPane();
+            }
+        }
+    }
+
+    private void updateRailSelectionHighlight(int previousPos, int newPos) {
+        if (mRailList == null) {
+            return;
+        }
+        if (previousPos >= 0 && previousPos < mRailEntries.size() && previousPos != newPos) {
+            RecyclerView.ViewHolder prevVh = mRailList.findViewHolderForAdapterPosition(previousPos);
+            if (prevVh instanceof RailAdapter.ItemVH) {
+                ((RailAdapter.ItemVH) prevVh).refreshSelectionState(previousPos);
+            }
+        }
+        if (newPos >= 0 && newPos < mRailEntries.size()) {
+            RecyclerView.ViewHolder newVh = mRailList.findViewHolderForAdapterPosition(newPos);
+            if (newVh instanceof RailAdapter.ItemVH && !newVh.itemView.hasFocus()) {
+                ((RailAdapter.ItemVH) newVh).refreshSelectionState(newPos);
             }
         }
     }
@@ -779,11 +823,14 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         // 2. Restart Hint Banner (shown when layout/theme needs restart)
         buildRestartBanner(ctx, density);
 
+        // Section: Theme & Colors
+        InlineOptionsRenderer.addSectionHeader(ctx, mDetailContainer, getString(R.string.settings_qc_sec_theme), false);
+
         // 3. Color Scheme Cycler
         M3QuickToggleRow schemeRow = new M3QuickToggleRow(ctx);
         schemeRow.setIcon(R.drawable.ic_m3_palette);
         schemeRow.setTitle(getString(R.string.settings_cycle_scheme));
-        schemeRow.setSubtitle(getString(R.string.settings_main_ui));
+        schemeRow.setSubtitle(getString(R.string.settings_appearance));
         schemeRow.setSegmentedPosition(true, true);
         Runnable syncSchemeLabel = () -> {
             ColorScheme active = uiData.getColorScheme();
@@ -864,6 +911,9 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         chipBarLp.bottomMargin = Math.round(12 * density);
         mDetailContainer.addView(accentChips, chipBarLp);
 
+        // Section: Interface & Cards
+        InlineOptionsRenderer.addSectionHeader(ctx, mDetailContainer, getString(R.string.settings_qc_sec_interface), true);
+
         // 5. Card Previews segmented cycle (Off / Muted / Full)
         M3QuickToggleRow previewRow = new M3QuickToggleRow(ctx);
         previewRow.setTitle(getString(R.string.card_preview));
@@ -940,10 +990,10 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         attachReturnToRailOnLeft(redesignRow);
         addSpacedRow(redesignRow, Math.round(4 * density));
 
-        // 8. Multiline Titles M3Switch
+        // 8. Multiline Titles M3Switch (last in Interface & Cards segmented group)
         M3QuickToggleRow multilineRow = new M3QuickToggleRow(ctx);
         multilineRow.setTitle(getString(R.string.card_multiline_title));
-        multilineRow.setSegmentedPosition(false, false);
+        multilineRow.setSegmentedPosition(false, true);
         multilineRow.bindSwitch(uiData.isCardMultilineTitleEnabled(), false);
         multilineRow.setOnClickListener(v -> {
             boolean next = !uiData.isCardMultilineTitleEnabled();
@@ -955,10 +1005,13 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         attachReturnToRailOnLeft(multilineRow);
         addSpacedRow(multilineRow, Math.round(4 * density));
 
+        // Section: Display Scale
+        InlineOptionsRenderer.addSectionHeader(ctx, mDetailContainer, getString(R.string.settings_qc_sec_scale), true);
+
         // 9. Video Grid Scale stepper
         M3QuickToggleRow gridScaleRow = new M3QuickToggleRow(ctx);
         gridScaleRow.setTitle(getString(R.string.video_grid_scale));
-        gridScaleRow.setSegmentedPosition(false, false);
+        gridScaleRow.setSegmentedPosition(true, false);
         gridScaleRow.bindValuePill(String.format(Locale.US, "%.2gx", uiData.getVideoGridScale()));
         M3QuickToggleRow.OnStepListener stepGridScale = delta -> {
             float next = nextScaleStep(uiData.getVideoGridScale(), delta);
@@ -1330,18 +1383,36 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         MainUIData uiData = MainUIData.instance(ctx);
         ColorScheme scheme = uiData.getColorScheme();
         PlayerData playerData = PlayerData.instance(ctx);
+        FormatItem format = playerData.getFormat(FormatItem.TYPE_VIDEO);
+        GeneralData generalData = GeneralData.instance(ctx);
+        SearchData searchData = SearchData.instance(ctx);
+        RemoteControlData remoteData = RemoteControlData.instance(ctx);
         SponsorBlockData sb = SponsorBlockData.instance(ctx);
         DeArrowData da = DeArrowData.instance(ctx);
         return mRawItems.size()
                 + "|" + accountName
                 + "|" + locale.getLanguage() + "_" + locale.getCountry()
                 + "|" + (scheme != null ? scheme.nameResId : 0)
+                + "|" + SidebarService.instance(ctx).getBootSectionId()
+                + "|" + SettingsHubHelper.countActiveContentFilters(ctx)
+                + "|" + searchData.getSpeechRecognizerType()
+                + "|" + (format != null && format.isPreset() ? format.getHeight() : 0)
                 + "|" + playerData.getSpeed()
+                + "|" + playerData.getUiHideTimeoutSec()
                 + "|" + playerData.isAfrEnabled()
                 + "|" + (playerData.getSubtitleStyle() != null ? playerData.getSubtitleStyle().nameResId : 0)
                 + "|" + sb.isSponsorBlockEnabled()
                 + "|" + da.isReplaceTitlesEnabled()
-                + "|" + da.isReplaceThumbnailsEnabled();
+                + "|" + da.isReplaceThumbnailsEnabled()
+                + "|" + uiData.isUnlocalizedTitlesEnabled()
+                + "|" + remoteData.isDeviceLinkEnabled()
+                + "|" + remoteData.isDialEnabled()
+                + "|" + SettingsHubHelper.countActiveKeyRemaps(ctx)
+                + "|" + (generalData.getSettingsPassword() != null)
+                + "|" + generalData.isChildModeEnabled()
+                + "|" + generalData.getHistoryState()
+                + "|" + generalData.getLocalDriveBackupFreqDays()
+                + "|" + generalData.getGDriveBackupFreqDays();
     }
 
     private String buildQuickControlsSignature() {
@@ -1483,6 +1554,7 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
             final TextView title;
             final TextView subtitle;
             final ImageView chevron;
+            private float[] mBoundRadii;
 
             ItemVH(View itemView) {
                 super(itemView);
@@ -1492,9 +1564,46 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
                 chevron = itemView.findViewById(R.id.settings_rail_chevron);
             }
 
+            void refreshSelectionState(int position) {
+                if (mBoundRadii == null) {
+                    return;
+                }
+                applyRailItemVisual(position, itemView.hasFocus(), false);
+            }
+
+            private void applyRailItemVisual(int position, boolean focused, boolean animate) {
+                boolean isSelected = position == mSelectedRailPosition;
+                int restingFill = isSelected ? mActiveBg : mRestingBg;
+                int restingTitle = isSelected ? mOnPrimaryContainer : mOnSurface;
+                int restingSub = isSelected ? ColorUtils.setAlphaComponent(mOnPrimaryContainer, 210) : mOnSurfaceVariant;
+
+                if (!animate) {
+                    M3Motion.cancelFocusAnimations(itemView);
+                }
+                M3Motion.applyCardFocusTransition(
+                        itemView,
+                        focused,
+                        focused ? restingFill : mFocusedBg,
+                        focused ? mFocusedBg : restingFill,
+                        focused ? Color.TRANSPARENT : mOutline,
+                        focused ? mOutline : Color.TRANSPARENT,
+                        focused ? 0 : mFocusStrokePx,
+                        focused ? mFocusStrokePx : 0,
+                        mOuterRadius,
+                        mBoundRadii,
+                        (fraction, currentFill) -> {
+                            int tColor = ColorUtils.blendARGB(restingTitle, mOnSecondary, focused ? fraction : 1f - fraction);
+                            int sColor = ColorUtils.blendARGB(restingSub, ColorUtils.setAlphaComponent(mOnSecondary, 200), focused ? fraction : 1f - fraction);
+                            title.setTextColor(tColor);
+                            subtitle.setTextColor(sColor);
+                            M3Motion.setImageTint(icon, tColor);
+                            M3Motion.setImageTint(chevron, sColor);
+                        });
+            }
+
             void bind(RailEntry entry, int position) {
                 Context ctx = itemView.getContext();
-                float[] radii = M3Motion.buildSegmentedRadii(mOuterRadius, mInnerRadius, entry.isFirstInGroup, entry.isLastInGroup);
+                mBoundRadii = M3Motion.buildSegmentedRadii(mOuterRadius, mInnerRadius, entry.isFirstInGroup, entry.isLastInGroup);
 
                 if (entry.type == RailEntry.TYPE_QUICK_CONTROLS) {
                     title.setText(R.string.settings_quick_controls);
@@ -1517,55 +1626,15 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
                     }
                 }
 
-                boolean isSelected = position == mSelectedRailPosition;
-                boolean hasFocus = itemView.hasFocus();
-                int baseFill = (entry.type == RailEntry.TYPE_QUICK_CONTROLS && !hasFocus && isSelected) ? mActiveBg : mRestingBg;
-                int baseTitle = (entry.type == RailEntry.TYPE_QUICK_CONTROLS && !hasFocus && isSelected) ? mOnPrimaryContainer : mOnSurface;
-
-                M3Motion.cancelFocusAnimations(itemView);
-                M3Motion.applyCardFocusTransition(
-                        itemView,
-                        hasFocus,
-                        hasFocus ? baseFill : mFocusedBg,
-                        hasFocus ? mFocusedBg : baseFill,
-                        hasFocus ? Color.TRANSPARENT : mOutline,
-                        hasFocus ? mOutline : Color.TRANSPARENT,
-                        hasFocus ? 0 : mFocusStrokePx,
-                        hasFocus ? mFocusStrokePx : 0,
-                        mOuterRadius,
-                        radii,
-                        (fraction, currentFill) -> {
-                            int tColor = ColorUtils.blendARGB(baseTitle, mOnSecondary, hasFocus ? fraction : 1f - fraction);
-                            int sColor = ColorUtils.blendARGB(mOnSurfaceVariant, ColorUtils.setAlphaComponent(mOnSecondary, 200), hasFocus ? fraction : 1f - fraction);
-                            title.setTextColor(tColor);
-                            subtitle.setTextColor(sColor);
-                            M3Motion.setImageTint(icon, tColor);
-                            M3Motion.setImageTint(chevron, sColor);
-                        });
+                applyRailItemVisual(position, itemView.hasFocus(), false);
 
                 itemView.setOnFocusChangeListener((v, focused) -> {
+                    int adapterPos = getAdapterPosition();
+                    int effectivePos = adapterPos != RecyclerView.NO_POSITION ? adapterPos : position;
                     if (focused) {
-                        onRailEntryFocused(position);
+                        onRailEntryFocused(effectivePos);
                     }
-                    M3Motion.applyCardFocusTransition(
-                            v,
-                            focused,
-                            focused ? baseFill : mFocusedBg,
-                            focused ? mFocusedBg : baseFill,
-                            focused ? Color.TRANSPARENT : mOutline,
-                            focused ? mOutline : Color.TRANSPARENT,
-                            focused ? 0 : mFocusStrokePx,
-                            focused ? mFocusStrokePx : 0,
-                            mOuterRadius,
-                            radii,
-                            (fraction, currentFill) -> {
-                                int tColor = ColorUtils.blendARGB(baseTitle, mOnSecondary, focused ? fraction : 1f - fraction);
-                                int sColor = ColorUtils.blendARGB(mOnSurfaceVariant, ColorUtils.setAlphaComponent(mOnSecondary, 200), focused ? fraction : 1f - fraction);
-                                title.setTextColor(tColor);
-                                subtitle.setTextColor(sColor);
-                                M3Motion.setImageTint(icon, tColor);
-                                M3Motion.setImageTint(chevron, sColor);
-                            });
+                    applyRailItemVisual(effectivePos, focused, true);
                     M3Motion.animateFocusScale(v, focused, M3Motion.FOCUS_SCALE_SUBTLE);
                 });
 

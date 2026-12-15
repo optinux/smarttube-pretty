@@ -41,39 +41,105 @@ public class AppDataSourceManager {
     public List<SettingsItem> getSettingItems(Context context) {
         List<SettingsItem> settingItems = new ArrayList<>();
 
+        // Account & Region
         settingItems.add(new SettingsItem(
-                context.getString(R.string.settings_accounts), () -> AccountSettingsPresenter.instance(context).show(), R.drawable.settings_account));
+                SettingsItem.ID_ACCOUNTS,
+                context.getString(R.string.settings_accounts),
+                () -> AccountSettingsPresenter.instance(context).show(),
+                R.drawable.settings_account));
         settingItems.add(new SettingsItem(
-                context.getString(R.string.settings_language_country), () -> LanguageSettingsPresenter.instance(context).show(), R.drawable.settings_language));
+                SettingsItem.ID_LANGUAGE,
+                context.getString(R.string.settings_language_country),
+                () -> LanguageSettingsPresenter.instance(context).show(),
+                R.drawable.settings_language));
+
+        // Appearance & Browse
         settingItems.add(new SettingsItem(
-                context.getString(R.string.settings_main_ui), () -> MainUISettingsPresenter.instance(context).show(), R.drawable.settings_main_ui));
+                SettingsItem.ID_APPEARANCE,
+                context.getString(R.string.settings_appearance),
+                () -> MainUISettingsPresenter.instance(context).show(),
+                R.drawable.settings_main_ui));
         settingItems.add(new SettingsItem(
-                context.getString(R.string.settings_search), () -> SearchSettingsPresenter.instance(context).show(), R.drawable.settings_search));
+                SettingsItem.ID_BROWSE,
+                context.getString(R.string.settings_browse_content),
+                () -> GeneralSettingsPresenter.instance(context).showBrowseAndContent(),
+                R.drawable.settings_browse));
         settingItems.add(new SettingsItem(
-                context.getString(R.string.settings_player), () -> PlayerSettingsPresenter.instance(context).show(), R.drawable.settings_player));
+                SettingsItem.ID_SEARCH,
+                context.getString(R.string.settings_search),
+                () -> SearchSettingsPresenter.instance(context).show(),
+                R.drawable.settings_search));
+
+        // Playback & Media
+        settingItems.add(new SettingsItem(
+                SettingsItem.ID_VIDEO_AUDIO,
+                context.getString(R.string.settings_video_audio),
+                () -> PlayerSettingsPresenter.instance(context).showVideoAndAudio(),
+                R.drawable.settings_video));
+        settingItems.add(new SettingsItem(
+                SettingsItem.ID_PLAYER_CONTROLS,
+                context.getString(R.string.settings_player_controls),
+                () -> PlayerSettingsPresenter.instance(context).showPlayerControls(),
+                R.drawable.settings_player));
+        settingItems.add(new SettingsItem(
+                SettingsItem.ID_SUBTITLES,
+                context.getString(R.string.subtitle_category_title),
+                () -> SubtitleSettingsPresenter.instance(context).show(),
+                R.drawable.settings_subtitles));
         // Don't add afr support check here.
         // Users want even fake afr settings.
         settingItems.add(new SettingsItem(
-                context.getString(R.string.auto_frame_rate), () -> AutoFrameRateSettingsPresenter.instance(context).show(), R.drawable.settings_afr));
+                SettingsItem.ID_AFR,
+                context.getString(R.string.auto_frame_rate),
+                () -> AutoFrameRateSettingsPresenter.instance(context).show(),
+                R.drawable.settings_afr));
+
+        // Extensions & Casting
         settingItems.add(new SettingsItem(
-                context.getString(R.string.subtitle_category_title), () -> SubtitleSettingsPresenter.instance(context).show(), R.drawable.settings_subtitles));
+                SettingsItem.ID_SPONSORBLOCK,
+                context.getString(R.string.content_block_provider),
+                () -> SponsorBlockSettingsPresenter.instance(context).show(),
+                R.drawable.settings_block));
         settingItems.add(new SettingsItem(
-                context.getString(R.string.settings_remote_control), () -> RemoteControlSettingsPresenter.instance(context).show(), R.drawable.settings_cast));
+                SettingsItem.ID_DEARROW,
+                context.getString(R.string.dearrow_provider),
+                () -> DeArrowSettingsPresenter.instance(context).show(),
+                R.drawable.settings_dearrow));
         settingItems.add(new SettingsItem(
-                context.getString(R.string.settings_general), () -> GeneralSettingsPresenter.instance(context).show(), R.drawable.settings_app));
+                SettingsItem.ID_CAST,
+                context.getString(R.string.settings_cast_devices),
+                () -> RemoteControlSettingsPresenter.instance(context).show(),
+                R.drawable.settings_cast));
+
+        // System & Controls
         settingItems.add(new SettingsItem(
-                context.getString(R.string.content_block_provider), () -> SponsorBlockSettingsPresenter.instance(context).show(), R.drawable.settings_block));
+                SettingsItem.ID_REMOTE_KEYS,
+                context.getString(R.string.settings_remote_shortcuts),
+                () -> GeneralSettingsPresenter.instance(context).showRemoteAndShortcuts(),
+                R.drawable.settings_remote_keys));
         settingItems.add(new SettingsItem(
-                context.getString(R.string.dearrow_provider), () -> DeArrowSettingsPresenter.instance(context).show(), R.drawable.settings_dearrow));
+                SettingsItem.ID_SYSTEM_PRIVACY,
+                context.getString(R.string.settings_system_privacy),
+                () -> GeneralSettingsPresenter.instance(context).showSystemAndPrivacy(),
+                R.drawable.settings_app));
         settingItems.add(new SettingsItem(
-                context.getString(R.string.app_backup_restore), () -> BackupSettingsPresenter.instance(context).show(), R.drawable.settings_backup));
+                SettingsItem.ID_BACKUP,
+                context.getString(R.string.app_backup_restore),
+                () -> BackupSettingsPresenter.instance(context).show(),
+                R.drawable.settings_backup));
 
         if (Helpers.equalsAny(context.getPackageName(), Utils.KNOWN_PACKAGES)) {
             settingItems.add(new SettingsItem(
-                    context.getString(R.string.settings_about), () -> AboutSettingsPresenter.instance(context).show(), R.drawable.settings_about));
+                    SettingsItem.ID_ABOUT,
+                    context.getString(R.string.settings_about),
+                    () -> AboutSettingsPresenter.instance(context).show(),
+                    R.drawable.settings_about));
         } else {
             settingItems.add(new SettingsItem(
-                    context.getString(R.string.settings_about), () -> AboutSimpleSettingsPresenter.instance(context).show(), R.drawable.settings_about));
+                    SettingsItem.ID_ABOUT,
+                    context.getString(R.string.settings_about),
+                    () -> AboutSimpleSettingsPresenter.instance(context).show(),
+                    R.drawable.settings_about));
         }
 
         return settingItems;

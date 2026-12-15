@@ -242,6 +242,10 @@ public class AppDialogPresenter extends BasePresenter<AppDialogView> {
         mCategories.add(OptionCategory.singleButton(optionItem));
     }
 
+    public void appendSectionHeader(CharSequence title) {
+        mCategories.add(OptionCategory.sectionHeader(title));
+    }
+
     public void showDialogMessage(String dialogTitle, Runnable onClose, int timeoutMs) {
         showDialog(dialogTitle, onClose);
 

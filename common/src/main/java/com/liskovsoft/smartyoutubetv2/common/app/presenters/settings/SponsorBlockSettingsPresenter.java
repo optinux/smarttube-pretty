@@ -39,10 +39,14 @@ public class SponsorBlockSettingsPresenter extends BasePresenter<Void> {
 
         appendSponsorBlockSwitch(settingsPresenter);
         appendExcludeChannelButton(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_segments));
         appendActionsCategory(settingsPresenter);
         appendColorMarkersCategory(settingsPresenter);
         appendIgnoreShortSegmentsCategory(settingsPresenter);
-        appendMiscCategory(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_options_info));
+        appendMiscSwitches(settingsPresenter);
         appendLinks(settingsPresenter);
 
         settingsPresenter.showDialog(getContext().getString(R.string.content_block_provider), onFinish);
@@ -81,6 +85,7 @@ public class SponsorBlockSettingsPresenter extends BasePresenter<Void> {
         for (SegmentAction action : actions) {
             options.add(UiOptionItem.from(
                     getColoredString(mSponsorBlockData.getLocalizedRes(action.segmentCategory), mSponsorBlockData.getColorRes(action.segmentCategory)),
+                    getActionLabel(action.actionType),
                     optionItem -> {
                         AppDialogPresenter dialogPresenter = AppDialogPresenter.instance(getContext());
 
@@ -106,6 +111,19 @@ public class SponsorBlockSettingsPresenter extends BasePresenter<Void> {
         }
 
         settingsPresenter.appendStringsCategory(getContext().getString(R.string.content_block_action_type), options);
+    }
+
+    private String getActionLabel(int actionType) {
+        if (actionType == SponsorBlockData.ACTION_SKIP_ONLY) {
+            return getContext().getString(R.string.content_block_action_only_skip);
+        }
+        if (actionType == SponsorBlockData.ACTION_SKIP_WITH_TOAST) {
+            return getContext().getString(R.string.content_block_action_toast);
+        }
+        if (actionType == SponsorBlockData.ACTION_SHOW_DIALOG) {
+            return getContext().getString(R.string.content_block_action_dialog);
+        }
+        return getContext().getString(R.string.content_block_action_none);
     }
 
     private void appendColorMarkersCategory(AppDialogPresenter settingsPresenter) {
@@ -142,23 +160,19 @@ public class SponsorBlockSettingsPresenter extends BasePresenter<Void> {
         settingsPresenter.appendSingleButton(webSiteOption);
     }
 
-    private void appendMiscCategory(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-        
-        options.add(UiOptionItem.from(getContext().getString(R.string.paid_content_notification),
+    private void appendMiscSwitches(AppDialogPresenter settingsPresenter) {
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.paid_content_notification),
                 optionItem -> mSponsorBlockData.setPaidContentNotificationEnabled(optionItem.isSelected()),
                 mSponsorBlockData.isPaidContentNotificationEnabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.skip_each_segment_once),
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.skip_each_segment_once),
                 optionItem -> mSponsorBlockData.setDontSkipSegmentAgainEnabled(optionItem.isSelected()),
                 mSponsorBlockData.isDontSkipSegmentAgainEnabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.content_block_alt_server),
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.content_block_alt_server),
                 getContext().getString(R.string.content_block_alt_server_desc),
                 optionItem -> mSponsorBlockData.enableAltServer(optionItem.isSelected()),
                 mSponsorBlockData.isAltServerEnabled()));
-
-        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.player_other), options);
     }
 
     private void appendExcludeChannelButton(AppDialogPresenter settingsPresenter) {

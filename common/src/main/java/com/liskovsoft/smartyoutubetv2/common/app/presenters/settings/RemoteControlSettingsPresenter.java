@@ -56,13 +56,18 @@ public class RemoteControlSettingsPresenter extends BasePresenter<Void> {
     private void createAndShowDialog() {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
 
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_connection));
         appendDeviceLinkSwitch(settingsPresenter);
         appendDialSwitch(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_devices));
         appendAddDeviceButton(settingsPresenter);
         appendRemoveAllDevicesButton(settingsPresenter);
-        appendMiscCategory(settingsPresenter);
 
-        settingsPresenter.showDialog(getContext().getString(R.string.settings_remote_control), this::unhold);
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_options));
+        appendOptionSwitches(settingsPresenter);
+
+        settingsPresenter.showDialog(getContext().getString(R.string.settings_cast_devices), this::unhold);
     }
 
     private void appendDeviceLinkSwitch(AppDialogPresenter settingsPresenter) {
@@ -142,19 +147,13 @@ public class RemoteControlSettingsPresenter extends BasePresenter<Void> {
         settingsPresenter.appendStringsCategory(getContext().getString(R.string.dialog_remove_all_devices), options);
     }
 
-    private void appendMiscCategory(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.finish_on_disconnect),
+    private void appendOptionSwitches(AppDialogPresenter settingsPresenter) {
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.finish_on_disconnect),
                 option -> mRemoteControlData.enableFinishOnDisconnect(option.isSelected()),
                 mRemoteControlData.isFinishOnDisconnectEnabled()));
-        //options.add(UiOptionItem.from(getContext().getString(R.string.show_connect_messages),
-        //        option -> mRemoteControlData.enableConnectMessages(option.isSelected()),
-        //        mRemoteControlData.isConnectMessagesEnabled()));
-        options.add(UiOptionItem.from(getContext().getString(R.string.disable_remote_history),
+
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.disable_remote_history),
                 option -> mRemoteControlData.disableRemoteHistory(option.isSelected()),
                 mRemoteControlData.isRemoteHistoryDisabled()));
-
-        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.player_other), options);
     }
 }

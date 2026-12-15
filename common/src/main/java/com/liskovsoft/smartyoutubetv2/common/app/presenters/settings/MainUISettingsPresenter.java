@@ -8,7 +8,6 @@ import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
-import com.liskovsoft.smartyoutubetv2.common.app.presenters.BrowsePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
 import com.liskovsoft.smartyoutubetv2.common.prefs.DeArrowData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
@@ -65,23 +64,27 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
     public void show() {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
 
-        appendTopButtonsCategory(settingsPresenter);
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_theme_colors));
         appendColorScheme(settingsPresenter);
         appendAccentColor(settingsPresenter);
-        if (Build.VERSION.SDK_INT > 19) {
-            appendCardTextScrollSpeed(settingsPresenter);
-        }
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_cards_thumbnails));
         appendCardPreviews(settingsPresenter);
         appendCardStyle(settingsPresenter);
         appendThumbSource(settingsPresenter);
-        appendChannelSortingCategory(settingsPresenter);
+        if (Build.VERSION.SDK_INT > 19) {
+            appendCardTextScrollSpeed(settingsPresenter);
+        }
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_layout_scale));
         appendScaleUI(settingsPresenter);
         if (Build.VERSION.SDK_INT > 19) {
             appendVideoGridScale(settingsPresenter);
         }
-        appendMiscCategory(settingsPresenter);
+        appendTopButtonsCategory(settingsPresenter);
+        appendDisplayOptionsCategory(settingsPresenter);
 
-        settingsPresenter.showDialog(getContext().getString(R.string.dialog_main_ui), mOnFinish);
+        settingsPresenter.showDialog(getContext().getString(R.string.settings_appearance), mOnFinish);
     }
 
     private void appendTopButtonsCategory(AppDialogPresenter settingsPresenter) {
@@ -253,22 +256,6 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
         settingsPresenter.appendRadioCategory(getContext().getString(R.string.card_content), options);
     }
 
-    private void appendChannelSortingCategory(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        for (int[] pair : new int[][] {
-                {R.string.sorting_last_viewed, MainUIData.CHANNEL_SORTING_LAST_VIEWED},
-                {R.string.sorting_alphabetically, MainUIData.CHANNEL_SORTING_NAME},
-                {R.string.sorting_by_new_content, MainUIData.CHANNEL_SORTING_NEW_CONTENT}}) {
-            options.add(UiOptionItem.from(getContext().getString(pair[0]), optionItem -> {
-                mMainUIData.setChannelCategorySorting(pair[1]);
-                BrowsePresenter.instance(getContext()).updateChannelSorting();
-            }, mMainUIData.getChannelCategorySorting() == pair[1]));
-        }
-
-        settingsPresenter.appendRadioCategory(getContext().getString(R.string.channels_section_sorting), options);
-    }
-
     private void appendScaleUI(AppDialogPresenter settingsPresenter) {
         List<OptionItem> options = new ArrayList<>();
 
@@ -311,7 +298,7 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
         settingsPresenter.appendRadioCategory(getContext().getString(R.string.video_grid_scale), options);
     }
 
-    private void appendMiscCategory(AppDialogPresenter settingsPresenter) {
+    private void appendDisplayOptionsCategory(AppDialogPresenter settingsPresenter) {
         List<OptionItem> options = new ArrayList<>();
 
         options.add(UiOptionItem.from(getContext().getString(R.string.app_corner_clock),
@@ -321,41 +308,12 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
                 },
                 mGeneralData.isGlobalClockEnabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.channels_old_look),
-                optionItem -> {
-                    mMainUIData.setUploadsOldLookEnabled(optionItem.isSelected());
-                    mRestartApp = true;
-                },
-                mMainUIData.isUploadsOldLookEnabled()));
-
         options.add(UiOptionItem.from(getContext().getString(R.string.fullscreen_mode),
                 option -> {
                     mGeneralData.setFullscreenModeEnabled(option.isSelected());
                     mRestartApp = true;
                 },
                 mGeneralData.isFullscreenModeEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.pinned_channel_rows),
-                optionItem -> {
-                    mMainUIData.setPinnedChannelRowsEnabled(optionItem.isSelected());
-                    mRestartApp = true;
-                },
-                mMainUIData.isPinnedChannelRowsEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.playlists_rows),
-                optionItem -> {
-                    mMainUIData.setPlaylistsStyle(optionItem.isSelected() ? MainUIData.PLAYLISTS_STYLE_ROWS : MainUIData.PLAYLISTS_STYLE_GRID);
-                    BrowsePresenter.instance(getContext()).updatePlaylistsStyle();
-                },
-                mMainUIData.getPlaylistsStyle() == MainUIData.PLAYLISTS_STYLE_ROWS));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.channels_filter),
-                optionItem -> mMainUIData.setChannelsFilterEnabled(optionItem.isSelected()),
-                mMainUIData.isChannelsFilterEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.channel_search_bar),
-                optionItem -> mMainUIData.setChannelSearchBarEnabled(optionItem.isSelected()),
-                mMainUIData.isChannelSearchBarEnabled()));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.tv_redesign_ui),
                 optionItem -> {
@@ -364,10 +322,6 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
                 },
                 mMainUIData.isTvRedesignEnabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.channels_auto_load),
-                optionItem -> mMainUIData.setUploadsAutoLoadEnabled(optionItem.isSelected()),
-                mMainUIData.isUploadsAutoLoadEnabled()));
-
-        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.player_other), options);
+        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.display_options), options);
     }
 }

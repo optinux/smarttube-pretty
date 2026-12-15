@@ -181,8 +181,11 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
 
         if (isExpandable && categories != null && categories.size() == 1) {
             OptionCategory category = categories.get(0);
-            if (category.options != null) {
-                onPreferenceDisplayDialog(null, mManager.createPreference(category));
+            if (category.options != null && category.type != OptionCategory.TYPE_SECTION_HEADER) {
+                Preference pref = mManager.createPreference(category);
+                if (pref != null) {
+                    onPreferenceDisplayDialog(null, pref);
+                }
             }
         } else {
             AppPreferenceFragment fragment = buildPreferenceFragment(categories, title);
@@ -830,8 +833,11 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
         private void addPreferences(PreferenceScreen screen) {
             if (mCategories != null) {
                 for (OptionCategory category : mCategories) {
-                    if (category.options != null) {
-                        screen.addPreference(mManager.createPreference(category));
+                    if (category.options != null && category.type != OptionCategory.TYPE_SECTION_HEADER) {
+                        Preference pref = mManager.createPreference(category);
+                        if (pref != null) {
+                            screen.addPreference(pref);
+                        }
                     }
                 }
             }

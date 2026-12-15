@@ -42,8 +42,11 @@ public class LanguageSettingsPresenter extends BasePresenter<Void> {
     public void show() {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
 
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_locale));
         appendLanguageCategory(settingsPresenter);
         appendCountryCategory(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_clock));
         appendTimeFormatCategory(settingsPresenter);
 
         settingsPresenter.showDialog(getContext().getString(R.string.settings_language_country), mOnFinish);

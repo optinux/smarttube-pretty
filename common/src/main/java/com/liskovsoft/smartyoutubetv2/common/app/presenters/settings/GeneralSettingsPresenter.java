@@ -74,21 +74,67 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
     }
 
     public void show() {
+        showSystemAndPrivacy();
+    }
+
+    public void showBrowseAndContent() {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
 
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_startup_sidebar));
         appendBootToSection(settingsPresenter);
         appendEnabledSections(settingsPresenter);
-        appendContextMenuItemsCategory(settingsPresenter);
-        appendHideContent(settingsPresenter);
-        appendAppExitCategory(settingsPresenter);
-        appendBackgroundPlaybackCategory(settingsPresenter);
-        appendScreenDimmingCategory(settingsPresenter);
-        appendKeyRemappingCategory(settingsPresenter);
-        appendNetworkCategory(settingsPresenter);
-        appendHistoryCategory(settingsPresenter);
-        appendMiscCategory(settingsPresenter);
 
-        settingsPresenter.showDialog(getContext().getString(R.string.settings_general), mOnFinish);
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_content_filters));
+        appendHideShortsCategory(settingsPresenter);
+        appendHideWatchedAndMixesCategory(settingsPresenter);
+        appendHideLiveAndUpcomingCategory(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_channels_playlists));
+        appendChannelSortingCategory(settingsPresenter);
+        appendChannelsAndPlaylistsCategory(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_menus));
+        appendContextMenuItemsCategory(settingsPresenter);
+
+        settingsPresenter.showDialog(getContext().getString(R.string.settings_browse_content), mOnFinish);
+    }
+
+    public void showRemoteAndShortcuts() {
+        AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_app_shortcuts));
+        appendAppExitCategory(settingsPresenter);
+        appendRemoteShortcutSwitches(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_key_remapping));
+        appendQuickSkipRemapCategory(settingsPresenter);
+        appendDpadNumberRemapCategory(settingsPresenter);
+        appendMediaKeysRemapCategory(settingsPresenter);
+        appendPageChannelKeysRemapCategory(settingsPresenter);
+
+        settingsPresenter.showDialog(getContext().getString(R.string.settings_remote_shortcuts), mOnFinish);
+    }
+
+    public void showSystemAndPrivacy() {
+        AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_privacy_parental));
+        appendHistoryCategory(settingsPresenter);
+        appendPrivacyAndParentalSwitches(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_screen_system));
+        appendScreenDimmingAmountCategory(settingsPresenter);
+        appendScreenDimmingTimeoutCategory(settingsPresenter);
+        appendScreenAndSystemSwitches(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_network));
+        appendNetworkErrorFixing(settingsPresenter);
+        appendProxyManager(settingsPresenter);
+        appendConscrypt(settingsPresenter);
+        appendDNSCategory(settingsPresenter);
+        appendNetworkEngineCategory(settingsPresenter);
+
+        settingsPresenter.showDialog(getContext().getString(R.string.settings_system_privacy), mOnFinish);
     }
 
     private void appendEnabledSections(AppDialogPresenter settingsPresenter) {
@@ -119,7 +165,7 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         settingsPresenter.appendCheckedCategory(getContext().getString(R.string.side_panel_sections), options);
     }
 
-    private void appendHideContent(AppDialogPresenter settingsPresenter) {
+    private void appendHideShortsCategory(AppDialogPresenter settingsPresenter) {
         List<OptionItem> options = new ArrayList<>();
 
         options.add(UiOptionItem.from(getContext().getString(R.string.hide_shorts_everywhere),
@@ -129,25 +175,9 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
                 },
                 mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_SHORTS_ALL)));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.hide_mixes),
-                option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_MIXES, option.isSelected()),
-                mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_MIXES)));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.hide_watched_from_watch_later),
-                option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_WATCHED_WATCH_LATER, option.isSelected()),
-                mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_WATCHED_WATCH_LATER)));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.hide_watched_from_home),
-                option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_WATCHED_HOME, option.isSelected()),
-                mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_WATCHED_HOME)));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.hide_watched_from_subscriptions),
-                option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_WATCHED_SUBSCRIPTIONS, option.isSelected()),
-                mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_WATCHED_SUBSCRIPTIONS)));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.hide_watched_from_notifications),
-                option -> mGeneralData.setHideWatchedFromNotificationsEnabled(option.isSelected()),
-                mGeneralData.isHideWatchedFromNotificationsEnabled()));
+        options.add(UiOptionItem.from(getContext().getString(R.string.hide_shorts_from_home),
+                option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_SHORTS_HOME, option.isSelected()),
+                mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_SHORTS_HOME)));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.hide_shorts),
                 option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_SHORTS_SUBSCRIPTIONS, option.isSelected()),
@@ -156,10 +186,6 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         options.add(UiOptionItem.from(getContext().getString(R.string.hide_shorts_from_search),
                 option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_SHORTS_SEARCH, option.isSelected()),
                 mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_SHORTS_SEARCH)));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.hide_shorts_from_home),
-                option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_SHORTS_HOME, option.isSelected()),
-                mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_SHORTS_HOME)));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.hide_shorts_channel),
                 option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_SHORTS_CHANNEL, option.isSelected()),
@@ -173,23 +199,122 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
                 option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_SHORTS_TRENDING, option.isSelected()),
                 mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_SHORTS_TRENDING)));
 
+        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.filter_hide_shorts), options);
+    }
+
+    private void appendHideWatchedAndMixesCategory(AppDialogPresenter settingsPresenter) {
+        List<OptionItem> options = new ArrayList<>();
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.hide_mixes),
+                option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_MIXES, option.isSelected()),
+                mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_MIXES)));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.hide_watched_from_home),
+                option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_WATCHED_HOME, option.isSelected()),
+                mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_WATCHED_HOME)));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.hide_watched_from_subscriptions),
+                option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_WATCHED_SUBSCRIPTIONS, option.isSelected()),
+                mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_WATCHED_SUBSCRIPTIONS)));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.hide_watched_from_watch_later),
+                option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_WATCHED_WATCH_LATER, option.isSelected()),
+                mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_WATCHED_WATCH_LATER)));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.hide_watched_from_notifications),
+                option -> mGeneralData.setHideWatchedFromNotificationsEnabled(option.isSelected()),
+                mGeneralData.isHideWatchedFromNotificationsEnabled()));
+
+        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.filter_hide_watched_mixes), options);
+    }
+
+    private void appendHideLiveAndUpcomingCategory(AppDialogPresenter settingsPresenter) {
+        List<OptionItem> options = new ArrayList<>();
+
         options.add(UiOptionItem.from(getContext().getString(R.string.hide_streams),
                 option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_STREAMS_SUBSCRIPTIONS, option.isSelected()),
                 mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_STREAMS_SUBSCRIPTIONS)));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.hide_upcoming),
-                option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_UPCOMING_SUBSCRIPTIONS, option.isSelected()),
-                mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_UPCOMING_SUBSCRIPTIONS)));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.hide_upcoming_home),
                 option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_UPCOMING_HOME, option.isSelected()),
                 mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_UPCOMING_HOME)));
 
+        options.add(UiOptionItem.from(getContext().getString(R.string.hide_upcoming),
+                option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_UPCOMING_SUBSCRIPTIONS, option.isSelected()),
+                mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_UPCOMING_SUBSCRIPTIONS)));
+
         options.add(UiOptionItem.from(getContext().getString(R.string.hide_upcoming_channel),
                 option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_UPCOMING_CHANNEL, option.isSelected()),
                 mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_UPCOMING_CHANNEL)));
 
-        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.hide_unwanted_content), options);
+        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.filter_hide_live_upcoming), options);
+    }
+
+    private void appendChannelSortingCategory(AppDialogPresenter settingsPresenter) {
+        List<OptionItem> options = new ArrayList<>();
+
+        for (int[] pair : new int[][] {
+                {R.string.sorting_last_viewed, MainUIData.CHANNEL_SORTING_LAST_VIEWED},
+                {R.string.sorting_alphabetically, MainUIData.CHANNEL_SORTING_NAME},
+                {R.string.sorting_by_new_content, MainUIData.CHANNEL_SORTING_NEW_CONTENT}}) {
+            options.add(UiOptionItem.from(getContext().getString(pair[0]), optionItem -> {
+                mMainUIData.setChannelCategorySorting(pair[1]);
+                BrowsePresenter.instance(getContext()).updateChannelSorting();
+            }, mMainUIData.getChannelCategorySorting() == pair[1]));
+        }
+
+        settingsPresenter.appendRadioCategory(getContext().getString(R.string.channels_section_sorting), options);
+    }
+
+    private void appendChannelsAndPlaylistsCategory(AppDialogPresenter settingsPresenter) {
+        List<OptionItem> options = new ArrayList<>();
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.pinned_channel_rows),
+                optionItem -> {
+                    mMainUIData.setPinnedChannelRowsEnabled(optionItem.isSelected());
+                    mRestartApp = true;
+                },
+                mMainUIData.isPinnedChannelRowsEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.playlists_rows),
+                optionItem -> {
+                    mMainUIData.setPlaylistsStyle(optionItem.isSelected() ? MainUIData.PLAYLISTS_STYLE_ROWS : MainUIData.PLAYLISTS_STYLE_GRID);
+                    BrowsePresenter.instance(getContext()).updatePlaylistsStyle();
+                },
+                mMainUIData.getPlaylistsStyle() == MainUIData.PLAYLISTS_STYLE_ROWS));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.channels_filter),
+                optionItem -> mMainUIData.setChannelsFilterEnabled(optionItem.isSelected()),
+                mMainUIData.isChannelsFilterEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.channel_search_bar),
+                optionItem -> mMainUIData.setChannelSearchBarEnabled(optionItem.isSelected()),
+                mMainUIData.isChannelSearchBarEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.channels_auto_load),
+                optionItem -> mMainUIData.setUploadsAutoLoadEnabled(optionItem.isSelected()),
+                mMainUIData.isUploadsAutoLoadEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.channels_old_look),
+                optionItem -> {
+                    mMainUIData.setUploadsOldLookEnabled(optionItem.isSelected());
+                    mRestartApp = true;
+                },
+                mMainUIData.isUploadsOldLookEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.remember_position_subscriptions),
+                option -> mGeneralData.setRememberSubscriptionsPositionEnabled(option.isSelected()),
+                mGeneralData.isRememberSubscriptionsPositionEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.remember_position_pinned),
+                option -> mGeneralData.setRememberPinnedPositionEnabled(option.isSelected()),
+                mGeneralData.isRememberPinnedPositionEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.select_channel_section),
+                option -> mGeneralData.setSelectChannelSectionEnabled(option.isSelected()),
+                mGeneralData.isSelectChannelSectionEnabled()));
+
+        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.channels_playlists_layout), options);
     }
 
     private void appendContextMenuItemsCategory(AppDialogPresenter settingsPresenter) {
@@ -306,12 +431,19 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         settingsPresenter.appendRadioCategory(getContext().getString(R.string.app_exit_shortcut), options);
     }
 
-    private void appendBackgroundPlaybackCategory(AppDialogPresenter settingsPresenter) {
-        OptionCategory category = AppDialogUtil.createBackgroundPlaybackCategory(getContext(), mPlayerData, mGeneralData);
-        settingsPresenter.appendRadioCategory(category.title, category.options);
+    private void appendRemoteShortcutSwitches(AppDialogPresenter settingsPresenter) {
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.return_to_launcher),
+                option -> mGeneralData.setReturnToLauncherEnabled(option.isSelected()),
+                mGeneralData.isReturnToLauncherEnabled()));
+
+        // Disable long press on buggy controllers.
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.disable_ok_long_press),
+                getContext().getString(R.string.disable_ok_long_press_desc),
+                option -> mGeneralData.setOkButtonLongPressDisabled(option.isSelected()),
+                mGeneralData.isOkButtonLongPressDisabled()));
     }
 
-    private void appendKeyRemappingCategory(AppDialogPresenter settingsPresenter) {
+    private void appendQuickSkipRemapCategory(AppDialogPresenter settingsPresenter) {
         List<OptionItem> options = new ArrayList<>();
 
         options.add(UiOptionItem.from(getContext().getString(R.string.player_quick_skip_chapters),
@@ -341,13 +473,19 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
                     mGeneralData.setDpadUpDownAction(GeneralData.ACTION_UNDEFINED);
                 },
                 mPlayerTweaksData.isQuickSkipVideosAltEnabled()));
-        
+
         options.add(UiOptionItem.from(getContext().getString(R.string.player_quick_skip_videos),
                 option -> {
                     mPlayerTweaksData.setQuickSkipVideosEnabled(option.isSelected());
                     mGeneralData.resetDpadLeftRightSettings();
                 },
                 mPlayerTweaksData.isQuickSkipVideosEnabled()));
+
+        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.remap_quick_skip), options);
+    }
+
+    private void appendDpadNumberRemapCategory(AppDialogPresenter settingsPresenter) {
+        List<OptionItem> options = new ArrayList<>();
 
         options.add(UiOptionItem.from("Play/Pause -> OK",
                 option -> mGeneralData.setRemapPlayToOKEnabled(option.isSelected()),
@@ -360,98 +498,143 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
                 },
                 mGeneralData.isRemapDpadLeftToVolumeEnabled()));
 
-        options.add(UiOptionItem.from("DPAD UP/DOWN -> Volume Up/Down",
+        OptionItem dpadUpDownVolume = UiOptionItem.from("DPAD UP/DOWN -> Volume Up/Down",
                 option -> {
                     mGeneralData.setDpadUpDownAction(option.isSelected() ? GeneralData.ACTION_VOLUME_UP_DOWN : GeneralData.ACTION_UNDEFINED);
                     mPlayerTweaksData.resetDpadUpDownSettings();
                 },
-                mGeneralData.getDpadUpDownAction() == GeneralData.ACTION_VOLUME_UP_DOWN));
+                mGeneralData.getDpadUpDownAction() == GeneralData.ACTION_VOLUME_UP_DOWN);
 
-        options.add(UiOptionItem.from("DPAD UP/DOWN -> Speed Up/Down",
+        OptionItem dpadUpDownSpeed = UiOptionItem.from("DPAD UP/DOWN -> Speed Up/Down",
                 option -> {
                     mGeneralData.setDpadUpDownAction(option.isSelected() ? GeneralData.ACTION_SPEED_UP_DOWN : GeneralData.ACTION_UNDEFINED);
                     mPlayerTweaksData.resetDpadUpDownSettings();
                 },
-                mGeneralData.getDpadUpDownAction() == GeneralData.ACTION_SPEED_UP_DOWN));
+                mGeneralData.getDpadUpDownAction() == GeneralData.ACTION_SPEED_UP_DOWN);
+
+        dpadUpDownVolume.setRadio(dpadUpDownSpeed);
+        dpadUpDownSpeed.setRadio(dpadUpDownVolume);
+
+        options.add(dpadUpDownVolume);
+        options.add(dpadUpDownSpeed);
 
         options.add(UiOptionItem.from("Numbers 3/1 -> Speed Up/Down",
                 option -> mGeneralData.setRemapNumbersToSpeedEnabled(option.isSelected()),
                 mGeneralData.isRemapNumbersToSpeedEnabled()));
 
-        options.add(UiOptionItem.from("Next/Previous -> Fast Forward/Rewind",
+        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.remap_dpad_numbers), options);
+    }
+
+    private void appendMediaKeysRemapCategory(AppDialogPresenter settingsPresenter) {
+        List<OptionItem> options = new ArrayList<>();
+
+        OptionItem nextPrevFFRW = UiOptionItem.from("Next/Previous -> Fast Forward/Rewind",
                 option -> mGeneralData.setNextPreviousAction(option.isSelected() ? GeneralData.ACTION_FAST_FORWARD_REWIND : GeneralData.ACTION_UNDEFINED),
-                mGeneralData.getNextPreviousAction() == GeneralData.ACTION_FAST_FORWARD_REWIND));
+                mGeneralData.getNextPreviousAction() == GeneralData.ACTION_FAST_FORWARD_REWIND);
 
-        options.add(UiOptionItem.from("Next/Previous -> Speed Up/Down",
+        OptionItem nextPrevSpeed = UiOptionItem.from("Next/Previous -> Speed Up/Down",
                 option -> mGeneralData.setNextPreviousAction(option.isSelected() ? GeneralData.ACTION_SPEED_UP_DOWN : GeneralData.ACTION_UNDEFINED),
-                mGeneralData.getNextPreviousAction() == GeneralData.ACTION_SPEED_UP_DOWN));
+                mGeneralData.getNextPreviousAction() == GeneralData.ACTION_SPEED_UP_DOWN);
 
-        options.add(UiOptionItem.from("Fast Forward/Rewind -> Next/Previous",
+        nextPrevFFRW.setRadio(nextPrevSpeed);
+        nextPrevSpeed.setRadio(nextPrevFFRW);
+
+        OptionItem ffrwNextPrev = UiOptionItem.from("Fast Forward/Rewind -> Next/Previous",
                 option -> mGeneralData.setFastForwardRewindAction(option.isSelected() ? GeneralData.ACTION_NEXT_PREVIOUS : GeneralData.ACTION_UNDEFINED),
-                mGeneralData.getFastForwardRewindAction() == GeneralData.ACTION_NEXT_PREVIOUS));
+                mGeneralData.getFastForwardRewindAction() == GeneralData.ACTION_NEXT_PREVIOUS);
 
-        options.add(UiOptionItem.from("Fast Forward/Rewind -> Speed Up/Down",
+        OptionItem ffrwSpeed = UiOptionItem.from("Fast Forward/Rewind -> Speed Up/Down",
                 option -> mGeneralData.setFastForwardRewindAction(option.isSelected() ? GeneralData.ACTION_SPEED_UP_DOWN : GeneralData.ACTION_UNDEFINED),
-                mGeneralData.getFastForwardRewindAction() == GeneralData.ACTION_SPEED_UP_DOWN));
+                mGeneralData.getFastForwardRewindAction() == GeneralData.ACTION_SPEED_UP_DOWN);
 
-        options.add(UiOptionItem.from("Fast Forward/Rewind -> Speed Toggle",
+        OptionItem ffrwSpeedToggle = UiOptionItem.from("Fast Forward/Rewind -> Speed Toggle",
                 option -> mGeneralData.setFastForwardRewindAction(option.isSelected() ? GeneralData.ACTION_SPEED_TOGGLE : GeneralData.ACTION_UNDEFINED),
-                mGeneralData.getFastForwardRewindAction() == GeneralData.ACTION_SPEED_TOGGLE));
+                mGeneralData.getFastForwardRewindAction() == GeneralData.ACTION_SPEED_TOGGLE);
+
+        ffrwNextPrev.setRadio(ffrwSpeed, ffrwSpeedToggle);
+        ffrwSpeed.setRadio(ffrwNextPrev, ffrwSpeedToggle);
+        ffrwSpeedToggle.setRadio(ffrwNextPrev, ffrwSpeed);
+
+        options.add(nextPrevFFRW);
+        options.add(nextPrevSpeed);
+        options.add(ffrwNextPrev);
+        options.add(ffrwSpeed);
+        options.add(ffrwSpeedToggle);
 
         options.add(UiOptionItem.from("S -> Speed Toggle",
                 option -> mGeneralData.setRemapSToSpeedToggleEnabled(option.isSelected()),
                 mGeneralData.isRemapSToSpeedToggleEnabled()));
 
-        options.add(UiOptionItem.from("Page Up/Down -> Next/Previous",
-                option -> mGeneralData.setPageUpDownAction(option.isSelected() ? GeneralData.ACTION_NEXT_PREVIOUS : GeneralData.ACTION_UNDEFINED),
-                mGeneralData.getPageUpDownAction() == GeneralData.ACTION_NEXT_PREVIOUS));
-
-        options.add(UiOptionItem.from("Page Up/Down -> Like/Dislike",
-                option -> mGeneralData.setPageUpDownAction(option.isSelected() ? GeneralData.ACTION_LIKE_DISLIKE : GeneralData.ACTION_UNDEFINED),
-                mGeneralData.getPageUpDownAction() == GeneralData.ACTION_LIKE_DISLIKE));
-
-        options.add(UiOptionItem.from("Page Up/Down -> Speed Up/Down",
-                option -> mGeneralData.setPageUpDownAction(option.isSelected() ? GeneralData.ACTION_SPEED_UP_DOWN : GeneralData.ACTION_UNDEFINED),
-                mGeneralData.getPageUpDownAction() == GeneralData.ACTION_SPEED_UP_DOWN));
-        
-        options.add(UiOptionItem.from("Page Up/Down -> Speed Down/Up",
-                option -> mGeneralData.setPageUpDownAction(option.isSelected() ? GeneralData.ACTION_SPEED_DOWN_UP : GeneralData.ACTION_UNDEFINED),
-                mGeneralData.getPageUpDownAction() == GeneralData.ACTION_SPEED_DOWN_UP));
-
-        options.add(UiOptionItem.from("Channel Up/Down -> Volume Up/Down",
-                option -> mGeneralData.setChannelUpDownAction(option.isSelected() ? GeneralData.ACTION_VOLUME_UP_DOWN : GeneralData.ACTION_UNDEFINED),
-                mGeneralData.getChannelUpDownAction() == GeneralData.ACTION_VOLUME_UP_DOWN));
-
-        options.add(UiOptionItem.from("Channel Up/Down -> Next/Previous",
-                option -> mGeneralData.setChannelUpDownAction(option.isSelected() ? GeneralData.ACTION_NEXT_PREVIOUS : GeneralData.ACTION_UNDEFINED),
-                mGeneralData.getChannelUpDownAction() == GeneralData.ACTION_NEXT_PREVIOUS));
-
-        options.add(UiOptionItem.from("Channel Up/Down -> Like/Dislike",
-                option -> mGeneralData.setChannelUpDownAction(option.isSelected() ? GeneralData.ACTION_LIKE_DISLIKE : GeneralData.ACTION_UNDEFINED),
-                mGeneralData.getChannelUpDownAction() == GeneralData.ACTION_LIKE_DISLIKE));
-
-        options.add(UiOptionItem.from("Channel Up/Down -> Speed Up/Down",
-                option -> mGeneralData.setChannelUpDownAction(option.isSelected() ? GeneralData.ACTION_SPEED_UP_DOWN : GeneralData.ACTION_UNDEFINED),
-                mGeneralData.getChannelUpDownAction() == GeneralData.ACTION_SPEED_UP_DOWN));
-
-        options.add(UiOptionItem.from("Channel Up/Down -> Speed Toggle",
-                option -> mGeneralData.setChannelUpDownAction(option.isSelected() ? GeneralData.ACTION_SPEED_TOGGLE : GeneralData.ACTION_UNDEFINED),
-                mGeneralData.getChannelUpDownAction() == GeneralData.ACTION_SPEED_TOGGLE));
-
-        options.add(UiOptionItem.from("Channel Up/Down -> Search",
-                option -> mGeneralData.setChannelUpDownAction(option.isSelected() ? GeneralData.ACTION_SEARCH : GeneralData.ACTION_UNDEFINED),
-                mGeneralData.getChannelUpDownAction() == GeneralData.ACTION_SEARCH));
-
-        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.key_remapping), options);
+        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.remap_media_keys), options);
     }
 
-    private void appendScreenDimmingCategory(AppDialogPresenter settingsPresenter) {
-        settingsPresenter.appendSingleButton(UiOptionItem.from(getContext().getString(R.string.screen_dimming), optionItem -> {
-            AppDialogPresenter presenter = AppDialogPresenter.instance(getContext());
-            appendScreenDimmingAmountCategory(presenter);
-            appendScreenDimmingTimeoutCategory(presenter);
-            presenter.showDialog(getContext().getString(R.string.screen_dimming));
-        }));
+    private void appendPageChannelKeysRemapCategory(AppDialogPresenter settingsPresenter) {
+        List<OptionItem> options = new ArrayList<>();
+
+        OptionItem pageNextPrev = UiOptionItem.from("Page Up/Down -> Next/Previous",
+                option -> mGeneralData.setPageUpDownAction(option.isSelected() ? GeneralData.ACTION_NEXT_PREVIOUS : GeneralData.ACTION_UNDEFINED),
+                mGeneralData.getPageUpDownAction() == GeneralData.ACTION_NEXT_PREVIOUS);
+
+        OptionItem pageLikeDislike = UiOptionItem.from("Page Up/Down -> Like/Dislike",
+                option -> mGeneralData.setPageUpDownAction(option.isSelected() ? GeneralData.ACTION_LIKE_DISLIKE : GeneralData.ACTION_UNDEFINED),
+                mGeneralData.getPageUpDownAction() == GeneralData.ACTION_LIKE_DISLIKE);
+
+        OptionItem pageSpeedUpDown = UiOptionItem.from("Page Up/Down -> Speed Up/Down",
+                option -> mGeneralData.setPageUpDownAction(option.isSelected() ? GeneralData.ACTION_SPEED_UP_DOWN : GeneralData.ACTION_UNDEFINED),
+                mGeneralData.getPageUpDownAction() == GeneralData.ACTION_SPEED_UP_DOWN);
+
+        OptionItem pageSpeedDownUp = UiOptionItem.from("Page Up/Down -> Speed Down/Up",
+                option -> mGeneralData.setPageUpDownAction(option.isSelected() ? GeneralData.ACTION_SPEED_DOWN_UP : GeneralData.ACTION_UNDEFINED),
+                mGeneralData.getPageUpDownAction() == GeneralData.ACTION_SPEED_DOWN_UP);
+
+        pageNextPrev.setRadio(pageLikeDislike, pageSpeedUpDown, pageSpeedDownUp);
+        pageLikeDislike.setRadio(pageNextPrev, pageSpeedUpDown, pageSpeedDownUp);
+        pageSpeedUpDown.setRadio(pageNextPrev, pageLikeDislike, pageSpeedDownUp);
+        pageSpeedDownUp.setRadio(pageNextPrev, pageLikeDislike, pageSpeedUpDown);
+
+        OptionItem chVolume = UiOptionItem.from("Channel Up/Down -> Volume Up/Down",
+                option -> mGeneralData.setChannelUpDownAction(option.isSelected() ? GeneralData.ACTION_VOLUME_UP_DOWN : GeneralData.ACTION_UNDEFINED),
+                mGeneralData.getChannelUpDownAction() == GeneralData.ACTION_VOLUME_UP_DOWN);
+
+        OptionItem chNextPrev = UiOptionItem.from("Channel Up/Down -> Next/Previous",
+                option -> mGeneralData.setChannelUpDownAction(option.isSelected() ? GeneralData.ACTION_NEXT_PREVIOUS : GeneralData.ACTION_UNDEFINED),
+                mGeneralData.getChannelUpDownAction() == GeneralData.ACTION_NEXT_PREVIOUS);
+
+        OptionItem chLikeDislike = UiOptionItem.from("Channel Up/Down -> Like/Dislike",
+                option -> mGeneralData.setChannelUpDownAction(option.isSelected() ? GeneralData.ACTION_LIKE_DISLIKE : GeneralData.ACTION_UNDEFINED),
+                mGeneralData.getChannelUpDownAction() == GeneralData.ACTION_LIKE_DISLIKE);
+
+        OptionItem chSpeedUpDown = UiOptionItem.from("Channel Up/Down -> Speed Up/Down",
+                option -> mGeneralData.setChannelUpDownAction(option.isSelected() ? GeneralData.ACTION_SPEED_UP_DOWN : GeneralData.ACTION_UNDEFINED),
+                mGeneralData.getChannelUpDownAction() == GeneralData.ACTION_SPEED_UP_DOWN);
+
+        OptionItem chSpeedToggle = UiOptionItem.from("Channel Up/Down -> Speed Toggle",
+                option -> mGeneralData.setChannelUpDownAction(option.isSelected() ? GeneralData.ACTION_SPEED_TOGGLE : GeneralData.ACTION_UNDEFINED),
+                mGeneralData.getChannelUpDownAction() == GeneralData.ACTION_SPEED_TOGGLE);
+
+        OptionItem chSearch = UiOptionItem.from("Channel Up/Down -> Search",
+                option -> mGeneralData.setChannelUpDownAction(option.isSelected() ? GeneralData.ACTION_SEARCH : GeneralData.ACTION_UNDEFINED),
+                mGeneralData.getChannelUpDownAction() == GeneralData.ACTION_SEARCH);
+
+        chVolume.setRadio(chNextPrev, chLikeDislike, chSpeedUpDown, chSpeedToggle, chSearch);
+        chNextPrev.setRadio(chVolume, chLikeDislike, chSpeedUpDown, chSpeedToggle, chSearch);
+        chLikeDislike.setRadio(chVolume, chNextPrev, chSpeedUpDown, chSpeedToggle, chSearch);
+        chSpeedUpDown.setRadio(chVolume, chNextPrev, chLikeDislike, chSpeedToggle, chSearch);
+        chSpeedToggle.setRadio(chVolume, chNextPrev, chLikeDislike, chSpeedUpDown, chSearch);
+        chSearch.setRadio(chVolume, chNextPrev, chLikeDislike, chSpeedUpDown, chSpeedToggle);
+
+        options.add(pageNextPrev);
+        options.add(pageLikeDislike);
+        options.add(pageSpeedUpDown);
+        options.add(pageSpeedDownUp);
+        options.add(chVolume);
+        options.add(chNextPrev);
+        options.add(chLikeDislike);
+        options.add(chSpeedUpDown);
+        options.add(chSpeedToggle);
+        options.add(chSearch);
+
+        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.remap_page_channel_keys), options);
     }
 
     private void appendScreenDimmingAmountCategory(AppDialogPresenter settingsPresenter) {
@@ -522,14 +705,8 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         settingsPresenter.appendRadioCategory(getContext().getString(R.string.header_history), options);
     }
 
-    private void appendMiscCategory(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.disable_screensaver),
-                option -> mGeneralData.setScreensaverDisabled(option.isSelected()),
-                mGeneralData.isScreensaverDisabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.protect_settings_with_password),
+    private void appendPrivacyAndParentalSwitches(AppDialogPresenter settingsPresenter) {
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.protect_settings_with_password),
                 option -> {
                     if (option.isSelected()) {
                         showPasswordDialog(settingsPresenter, null);
@@ -539,7 +716,7 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
                 },
                 mGeneralData.getSettingsPassword() != null));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.enable_master_password),
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.enable_master_password),
                 option -> {
                     if (option.isSelected()) {
                         showMasterPasswordDialog(settingsPresenter, null);
@@ -549,7 +726,7 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
                 },
                 mGeneralData.getMasterPassword() != null));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.child_mode),
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.child_mode),
                 getContext().getString(R.string.child_mode_desc),
                 option -> {
                     if (option.isSelected()) {
@@ -563,51 +740,16 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
                     }
                 },
                 mGeneralData.isChildModeEnabled()));
-
-        // Disable long press on buggy controllers.
-        options.add(UiOptionItem.from(getContext().getString(R.string.disable_ok_long_press),
-                getContext().getString(R.string.disable_ok_long_press_desc),
-                option -> mGeneralData.setOkButtonLongPressDisabled(option.isSelected()),
-                mGeneralData.isOkButtonLongPressDisabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.return_to_launcher),
-                option -> mGeneralData.setReturnToLauncherEnabled(option.isSelected()),
-                mGeneralData.isReturnToLauncherEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.remember_position_subscriptions),
-                option -> mGeneralData.setRememberSubscriptionsPositionEnabled(option.isSelected()),
-                mGeneralData.isRememberSubscriptionsPositionEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.remember_position_pinned),
-                option -> mGeneralData.setRememberPinnedPositionEnabled(option.isSelected()),
-                mGeneralData.isRememberPinnedPositionEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.select_channel_section),
-                option -> mGeneralData.setSelectChannelSectionEnabled(option.isSelected()),
-                mGeneralData.isSelectChannelSectionEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.disable_channels_service),
-                option -> GlobalPreferences.instance(getContext()).setChannelsServiceEnabled(!option.isSelected()),
-                !GlobalPreferences.instance(getContext()).isChannelsServiceEnabled()));
-
-        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.player_other), options);
     }
 
-    private void appendNetworkCategory(AppDialogPresenter settingsPresenter) {
-        String title = getContext().getString(R.string.network_settings);
-        settingsPresenter.appendSingleButton(UiOptionItem.from(title, optionItem -> {
-            appendNetworkErrorFixing(settingsPresenter);
+    private void appendScreenAndSystemSwitches(AppDialogPresenter settingsPresenter) {
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.disable_screensaver),
+                option -> mGeneralData.setScreensaverDisabled(option.isSelected()),
+                mGeneralData.isScreensaverDisabled()));
 
-            appendProxyManager(settingsPresenter);
-
-            appendConscrypt(settingsPresenter);
-
-            appendDNSCategory(settingsPresenter);
-
-            appendNetworkEngineCategory(settingsPresenter);
-
-            settingsPresenter.showDialog(title);
-        }));
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.disable_channels_service),
+                option -> GlobalPreferences.instance(getContext()).setChannelsServiceEnabled(!option.isSelected()),
+                !GlobalPreferences.instance(getContext()).isChannelsServiceEnabled()));
     }
 
     private void appendProxyManager(AppDialogPresenter settingsPresenter) {

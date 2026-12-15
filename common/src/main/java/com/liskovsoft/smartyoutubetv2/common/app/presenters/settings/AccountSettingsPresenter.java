@@ -65,9 +65,12 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
     private void createAndShowDialog(List<Account> accounts, List<Drawable> icons) {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
 
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_account));
         appendSelectAccountSection(accounts, icons, settingsPresenter);
         appendSignInButton(settingsPresenter);
         appendSignOutSection(accounts, icons, settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_profiles_security));
         appendProtectAccountWithPassword(settingsPresenter);
         appendSeparateSettings(settingsPresenter);
         appendSelectAccountOnBoot(settingsPresenter);

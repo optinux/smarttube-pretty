@@ -809,4 +809,66 @@
         <item quantity="one">%s second</item>
         <item quantity="other">%s seconds</item>
     </plurals>
+
+    <!-- Reorganized Settings Categories & Sections -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_browse_content">Browse &amp; Content</string>
+    <string name="settings_video_audio">Video &amp; Audio</string>
+    <string name="settings_player_controls">Player Controls</string>
+    <string name="settings_cast_devices">Cast &amp; Linked Devices</string>
+    <string name="settings_remote_shortcuts">Remote &amp; Shortcuts</string>
+    <string name="settings_system_privacy">System &amp; Privacy</string>
+
+    <string name="settings_sec_theme_colors">Theme &amp; Colors</string>
+    <string name="settings_sec_cards_thumbnails">Cards &amp; Thumbnails</string>
+    <string name="settings_sec_layout_scale">Layout &amp; Scale</string>
+    <string name="settings_sec_display">Display</string>
+    <string name="settings_sec_startup_sidebar">Startup &amp; Sidebar</string>
+    <string name="settings_sec_content_filters">Content Filters</string>
+    <string name="settings_sec_channels_playlists">Channels &amp; Playlists</string>
+    <string name="settings_sec_menus">Menus</string>
+    <string name="settings_sec_voice_search">Voice Search</string>
+    <string name="settings_sec_keyboard_behavior">Keyboard &amp; Behavior</string>
+    <string name="settings_sec_history">History</string>
+    <string name="settings_sec_video_quality">Video Quality &amp; Playback</string>
+    <string name="settings_sec_screen_aspect">Screen &amp; Aspect</string>
+    <string name="settings_sec_audio">Audio</string>
+    <string name="settings_sec_audio_behavior">Audio behavior</string>
+    <string name="settings_sec_advanced_compat">Advanced &amp; Compatibility</string>
+    <string name="settings_sec_overlay_buttons">Overlay &amp; Buttons</string>
+    <string name="settings_sec_seeking_navigation">Seeking &amp; Navigation</string>
+    <string name="settings_sec_playback_behavior">Playback Behavior</string>
+    <string name="settings_sec_subtitles_appearance">Appearance</string>
+    <string name="settings_sec_account">Account</string>
+    <string name="settings_sec_profiles_security">Profiles &amp; Security</string>
+    <string name="settings_sec_locale">Locale</string>
+    <string name="settings_sec_clock">Clock</string>
+    <string name="settings_sec_segments">Segments</string>
+    <string name="settings_sec_options_info">Options &amp; Info</string>
+    <string name="settings_sec_replacements">Replacements</string>
+    <string name="settings_sec_info">Info</string>
+    <string name="settings_sec_connection">Connection</string>
+    <string name="settings_sec_devices">Devices</string>
+    <string name="settings_sec_options">Options</string>
+    <string name="settings_sec_app_shortcuts">App Shortcuts</string>
+    <string name="settings_sec_key_remapping">Key Remapping</string>
+    <string name="settings_sec_privacy_parental">Privacy &amp; Parental</string>
+    <string name="settings_sec_screen_system">Screen &amp; System</string>
+    <string name="settings_sec_network">Network</string>
+    <string name="settings_sec_local_storage">Local Storage</string>
+    <string name="settings_sec_cloud_subscriptions">Cloud &amp; Subscriptions</string>
+    <string name="settings_sec_updates">Updates</string>
+    <string name="settings_sec_tools">Tools</string>
+    <string name="settings_sec_project_links">Project Links</string>
+    <string name="settings_sec_credits_support">Credits &amp; Support</string>
+
+    <string name="filter_hide_shorts">Hide Shorts</string>
+    <string name="filter_hide_watched_mixes">Hide Watched &amp; Mixes</string>
+    <string name="filter_hide_live_upcoming">Hide Live &amp; Upcoming</string>
+    <string name="channels_playlists_layout">Channels &amp; playlists layout</string>
+    <string name="display_options">Display options</string>
+    <string name="remap_quick_skip">Quick skip</string>
+    <string name="remap_dpad_numbers">D-pad &amp; number keys</string>
+    <string name="remap_media_keys">Media &amp; playback keys</string>
+    <string name="remap_page_channel_keys">Page &amp; channel keys</string>
 </resources>

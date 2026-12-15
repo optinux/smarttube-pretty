@@ -185,6 +185,7 @@ public class M3QuickToggleRow extends LinearLayout {
     public void bindSwitch(boolean checked, boolean animate) {
         mValuePill.setVisibility(GONE);
         mTrailingIcon.setVisibility(GONE);
+        mTrailingIcon.setRotation(0f);
         mSwitch.setVisibility(VISIBLE);
         mSwitch.setChecked(checked, animate);
     }
@@ -192,6 +193,7 @@ public class M3QuickToggleRow extends LinearLayout {
     public void bindValuePill(CharSequence text) {
         mSwitch.setVisibility(GONE);
         mTrailingIcon.setVisibility(GONE);
+        mTrailingIcon.setRotation(0f);
         boolean wasVisible = mValuePill.getVisibility() == VISIBLE;
         mValuePill.setVisibility(VISIBLE);
         if (wasVisible) {
@@ -200,6 +202,38 @@ public class M3QuickToggleRow extends LinearLayout {
             mValuePill.setText(text);
         }
         updateValuePillStyle();
+    }
+
+    public void bindExpandableValuePill(CharSequence text, boolean expanded) {
+        mSwitch.setVisibility(GONE);
+        boolean wasVisible = mValuePill.getVisibility() == VISIBLE;
+        mValuePill.setVisibility(VISIBLE);
+        if (wasVisible) {
+            M3Motion.animateTextSwap(mValuePill, text);
+        } else {
+            mValuePill.setText(text);
+        }
+        updateValuePillStyle();
+
+        mTrailingAccentTint = false;
+        mTrailingIcon.setImageDrawable(ContextCompat.getDrawable(getContext(), R.drawable.ic_m3_chevron_right));
+        mTrailingIcon.setVisibility(VISIBLE);
+        M3Motion.setImageTint(mTrailingIcon, hasFocus() ? mOnSecondaryContainer : mOnSurfaceVariant);
+        setExpandedIndicator(expanded, false);
+    }
+
+    public void setExpandedIndicator(boolean expanded, boolean animate) {
+        float targetRotation = expanded ? 90f : 0f;
+        mTrailingIcon.animate().cancel();
+        if (animate && M3Motion.areAnimationsEnabled(getContext())) {
+            mTrailingIcon.animate()
+                    .rotation(targetRotation)
+                    .setDuration(M3Motion.DURATION_FAST_MS)
+                    .setInterpolator(M3Motion.fastEffects())
+                    .start();
+        } else {
+            mTrailingIcon.setRotation(targetRotation);
+        }
     }
 
     private void updateValuePillStyle() {
@@ -216,6 +250,7 @@ public class M3QuickToggleRow extends LinearLayout {
     public void bindTrailingIcon(@DrawableRes int resId, boolean accentTint) {
         mSwitch.setVisibility(GONE);
         mValuePill.setVisibility(GONE);
+        mTrailingIcon.setRotation(0f);
         mTrailingAccentTint = accentTint;
         if (resId > 0) {
             boolean wasHidden = mTrailingIcon.getVisibility() != VISIBLE;

@@ -30,8 +30,19 @@ public class SearchSettingsPresenter extends BasePresenter<Void> {
     public void show() {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
 
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_voice_search));
         appendSpeechRecognizerCategory(settingsPresenter);
-        appendMiscCategory(settingsPresenter);
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.instant_voice_search),
+                option -> mSearchData.setInstantVoiceSearchEnabled(option.isSelected()),
+                mSearchData.isInstantVoiceSearchEnabled()));
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_keyboard_behavior));
+        appendKeyboardAndBehaviorSwitches(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_history));
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.disable_search_history),
+                option -> mSearchData.setSearchHistoryDisabled(option.isSelected()),
+                mSearchData.isSearchHistoryDisabled()));
 
         settingsPresenter.showDialog(getContext().getString(R.string.dialog_search), () -> {
             if (mSearchData.isSearchHistoryDisabled()) {
@@ -55,45 +66,30 @@ public class SearchSettingsPresenter extends BasePresenter<Void> {
         settingsPresenter.appendRadioCategory(getContext().getString(R.string.speech_engine), options);
     }
 
-    private void appendMiscCategory(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        //options.add(UiOptionItem.from(getContext().getString(R.string.disable_popular_searches),
-        //        option -> mSearchData.disablePopularSearches(option.isSelected()),
-        //        mSearchData.isPopularSearchesDisabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.typing_corrections),
-                option -> mSearchData.setTypingCorrectionDisabled(option.isSelected()),
-                mSearchData.isTypingCorrectionDisabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.search_exit_shortcut) + ": " + getContext().getString(R.string.app_double_back_exit),
-                option -> mGeneralData.setSearchExitShortcut(option.isSelected() ? GeneralData.EXIT_DOUBLE_BACK : GeneralData.EXIT_SINGLE_BACK),
-                mGeneralData.getSearchExitShortcut() == GeneralData.EXIT_DOUBLE_BACK));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.disable_search_history),
-                option -> mSearchData.setSearchHistoryDisabled(option.isSelected()),
-                mSearchData.isSearchHistoryDisabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.search_background_playback),
-                option -> mSearchData.setTempBackgroundModeEnabled(option.isSelected()),
-                mSearchData.isTempBackgroundModeEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.instant_voice_search),
-                option -> mSearchData.setInstantVoiceSearchEnabled(option.isSelected()),
-                mSearchData.isInstantVoiceSearchEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.focus_on_search_results),
+    private void appendKeyboardAndBehaviorSwitches(AppDialogPresenter settingsPresenter) {
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.focus_on_search_results),
                 option -> mSearchData.setFocusOnResultsEnabled(option.isSelected()),
                 mSearchData.isFocusOnResultsEnabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.keyboard_auto_show),
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.keyboard_auto_show),
                 option -> mSearchData.setKeyboardAutoShowEnabled(option.isSelected()),
                 mSearchData.isKeyboardAutoShowEnabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.keyboard_fix),
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.typing_corrections),
+                option -> mSearchData.setTypingCorrectionDisabled(option.isSelected()),
+                mSearchData.isTypingCorrectionDisabled()));
+
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.keyboard_fix),
                 option -> mSearchData.setKeyboardFixEnabled(option.isSelected()),
                 mSearchData.isKeyboardFixEnabled()));
 
-        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.player_other), options);
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.search_background_playback),
+                option -> mSearchData.setTempBackgroundModeEnabled(option.isSelected()),
+                mSearchData.isTempBackgroundModeEnabled()));
+
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(
+                getContext().getString(R.string.search_exit_shortcut) + ": " + getContext().getString(R.string.app_double_back_exit),
+                option -> mGeneralData.setSearchExitShortcut(option.isSelected() ? GeneralData.EXIT_DOUBLE_BACK : GeneralData.EXIT_SINGLE_BACK),
+                mGeneralData.getSearchExitShortcut() == GeneralData.EXIT_DOUBLE_BACK));
     }
 }

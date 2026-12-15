@@ -66,6 +66,8 @@ public class AppPreferenceManager {
                 return createChatPreference(category);
             case OptionCategory.TYPE_COMMENTS:
                 return createCommentsPreference(category);
+            case OptionCategory.TYPE_SECTION_HEADER:
+                return null;
         }
 
         throw  new IllegalStateException("Can't find matched preference for type: " + category.type);

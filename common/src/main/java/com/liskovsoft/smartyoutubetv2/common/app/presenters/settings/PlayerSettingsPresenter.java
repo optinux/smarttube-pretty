@@ -47,31 +47,56 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
     }
 
     public void show() {
+        showVideoAndAudio();
+    }
+
+    public void showVideoAndAudio() {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
 
-        appendPlaybackModeCategory(settingsPresenter);
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_video_quality));
         appendVideoPresetsCategory(settingsPresenter);
-        appendPlayerButtonsCategory(settingsPresenter);
-        appendVideoBufferCategory(settingsPresenter);
-        appendVideoZoomCategory(settingsPresenter);
+        appendPlaybackModeCategory(settingsPresenter);
         appendVideoSpeedCategory(settingsPresenter);
+        appendVideoBufferCategory(settingsPresenter);
+        appendBackgroundPlaybackCategory(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_screen_aspect));
+        appendVideoZoomCategory(settingsPresenter);
+        appendPixelRatioCategory(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_audio));
         appendAudioLanguageCategory(settingsPresenter);
         appendAudioDelayCategory(settingsPresenter);
         appendMasterVolumeCategory(settingsPresenter);
-        appendOKButtonCategory(settingsPresenter);
-        appendUIAutoHideCategory(settingsPresenter);
-        appendSeekTypeCategory(settingsPresenter);
-        appendSeekingPreviewCategory(settingsPresenter);
-        AppDialogUtil.appendSeekIntervalDialogItems(getContext(), settingsPresenter, mPlayerData, false);
-        appendEndingTimeCategory(settingsPresenter);
-        appendPixelRatioCategory(settingsPresenter);
-        appendSleepTimerCategory(settingsPresenter);
-        appendPlayerUICategory(settingsPresenter);
-        appendPlaybackBehaviorCategory(settingsPresenter);
+        appendAudioBehaviorCategory(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_advanced_compat));
         appendCodecAndFormatTweaksCategory(settingsPresenter);
         appendDeveloperCategory(settingsPresenter);
 
-        settingsPresenter.showDialog(getContext().getString(R.string.settings_player), mOnFinish);
+        settingsPresenter.showDialog(getContext().getString(R.string.settings_video_audio), mOnFinish);
+    }
+
+    public void showPlayerControls() {
+        AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_overlay_buttons));
+        appendPlayerButtonsCategory(settingsPresenter);
+        appendPlayerUICategory(settingsPresenter);
+        appendUIAutoHideCategory(settingsPresenter);
+        appendEndingTimeCategory(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_seeking_navigation));
+        appendOKButtonCategory(settingsPresenter);
+        appendSeekTypeCategory(settingsPresenter);
+        appendSeekingPreviewCategory(settingsPresenter);
+        AppDialogUtil.appendSeekIntervalDialogItems(getContext(), settingsPresenter, mPlayerData, false);
+        appendSleepTimerCategory(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_playback_behavior));
+        appendPlaybackBehaviorCategory(settingsPresenter);
+
+        settingsPresenter.showDialog(getContext().getString(R.string.settings_player_controls), mOnFinish);
     }
 
     private void appendOKButtonCategory(AppDialogPresenter settingsPresenter) {
@@ -377,6 +402,30 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
         settingsPresenter.appendCheckedCategory(getContext().getString(R.string.dialog_player_ui), options);
     }
 
+    private void appendBackgroundPlaybackCategory(AppDialogPresenter settingsPresenter) {
+        OptionCategory category = AppDialogUtil.createBackgroundPlaybackCategory(getContext(), mPlayerData, mGeneralData);
+        settingsPresenter.appendRadioCategory(category.title, category.options);
+    }
+
+    private void appendAudioBehaviorCategory(AppDialogPresenter settingsPresenter) {
+        List<OptionItem> options = new ArrayList<>();
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_audio_focus),
+                option -> mPlayerTweaksData.setAudioFocusEnabled(option.isSelected()),
+                mPlayerTweaksData.isAudioFocusEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_auto_volume),
+                option -> mPlayerTweaksData.setPlayerAutoVolumeEnabled(option.isSelected()),
+                mPlayerTweaksData.isPlayerAutoVolumeEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_time_stretching),
+                getContext().getString(R.string.player_time_stretching_desc),
+                option -> mPlayerTweaksData.setAudioTimeStretchingEnabled(option.isSelected()),
+                mPlayerTweaksData.isAudioTimeStretchingEnabled()));
+
+        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.settings_sec_audio_behavior), options);
+    }
+
     private void appendPlaybackBehaviorCategory(AppDialogPresenter settingsPresenter) {
         List<OptionItem> options = new ArrayList<>();
 
@@ -403,19 +452,6 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
         options.add(UiOptionItem.from(getContext().getString(R.string.remember_position_of_short_videos),
                 option -> mPlayerTweaksData.setRememberPositionOfShortVideosEnabled(option.isSelected()),
                 mPlayerTweaksData.isRememberPositionOfShortVideosEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_audio_focus),
-                option -> mPlayerTweaksData.setAudioFocusEnabled(option.isSelected()),
-                mPlayerTweaksData.isAudioFocusEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_auto_volume),
-                option -> mPlayerTweaksData.setPlayerAutoVolumeEnabled(option.isSelected()),
-                mPlayerTweaksData.isPlayerAutoVolumeEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_time_stretching),
-                getContext().getString(R.string.player_time_stretching_desc),
-                option -> mPlayerTweaksData.setAudioTimeStretchingEnabled(option.isSelected()),
-                mPlayerTweaksData.isAudioTimeStretchingEnabled()));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.player_chapter_notification2),
                 option -> mPlayerTweaksData.setChapterNotificationEnabled(option.isSelected()),

@@ -46,20 +46,24 @@ public class AboutSettingsPresenter extends BasePresenter<Void> {
         String country = LocaleUtility.getCurrentLocale(getContext()).getCountry();
 
         if (UpdateManager.instance(getContext()).isConfigured()) {
+            settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_updates));
             appendUpdateCheckButton(settingsPresenter);
             appendAutoUpdateSwitch(settingsPresenter);
             appendUpdateChangelogButton(settingsPresenter);
         }
 
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_tools));
         appendInstallBridge(settingsPresenter);
 
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_project_links));
+        appendLinks(settingsPresenter);
+
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_credits_support));
+        appendCredits(settingsPresenter);
         if (!Helpers.equalsAny(country, "RU", "UA")) {
             appendDonation(settingsPresenter);
             appendFeedback(settingsPresenter);
         }
-
-        appendLinks(settingsPresenter);
-        appendCredits(settingsPresenter);
 
         settingsPresenter.showDialog(mainTitle);
     }
