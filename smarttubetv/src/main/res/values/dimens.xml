@@ -61,9 +61,8 @@
     <!-- Old value: 167dp -->
     <dimen name="lb_browse_rows_margin_top">126dp</dimen>
 
-    <!-- Increase this value to hide left strip from Browse fragment (when headers collapsed) -->
-    <!-- Old value: 238dp -->
-    <dimen name="lb_browse_rows_margin_start">268dp</dimen>
+    <!-- Match lb_browse_headers_width so the main UI shifts cleanly beside the solid sidebar -->
+    <dimen name="lb_browse_rows_margin_start">270dp</dimen>
 
     <!-- Make search bar more compact so more buttons could be added after it. -->
     <dimen name="lb_search_bar_items_width">580dp</dimen>
@@ -122,8 +121,8 @@
     <dimen name="grid_horizontal_margin">25dp</dimen>
     <dimen name="tv_grid_item_vertical_spacing">22dp</dimen>
 
-    <!-- Browse headers fading scrim & spacing -->
-    <dimen name="lb_browse_header_fading_length">52dp</dimen>
+    <!-- Solid sidebar (no fading edge over content) & spacing -->
+    <dimen name="lb_browse_header_fading_length">0dp</dimen>
     <dimen name="browse_headers_vertical_spacing">6dp</dimen>
     <dimen name="tv_browse_headers_vertical_spacing">8dp</dimen>
 

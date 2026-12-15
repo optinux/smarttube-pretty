@@ -10,7 +10,6 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
-import androidx.core.view.ViewCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentTransaction;
 import androidx.leanback.app.BrowseSupportFragment;
@@ -61,8 +60,6 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
     private boolean mIsFragmentCreated;
     private boolean mFocusOnContent;
     private boolean mIsTitleModeInitialized;
-    private View mDrawerScrimView;
-    private int mLastDrawerScrimLayoutDir = -1;
     private CrashRestorer mCrashRestorer;
 
     @Override
@@ -102,59 +99,8 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
         View root = super.onCreateView(inflater, container, savedInstanceState);
 
         mProgressBarManager.setRootView((ViewGroup) root);
-        setupDrawerScrim(root);
 
         return root;
-    }
-
-    private void setupDrawerScrim(View root) {
-        if (root == null || !ViewUtil.isTvRedesignEnabled(root.getContext())) {
-            return;
-        }
-        ViewGroup browseFrame = root.findViewById(R.id.browse_frame);
-        View headersDock = root.findViewById(R.id.browse_headers_dock);
-        if (browseFrame == null || headersDock == null) {
-            return;
-        }
-
-        mDrawerScrimView = new View(root.getContext());
-        mDrawerScrimView.setId(ViewCompat.generateViewId());
-        mDrawerScrimView.setBackgroundResource(R.drawable.tv_drawer_scrim);
-        mDrawerScrimView.setClickable(false);
-        mDrawerScrimView.setFocusable(false);
-        mDrawerScrimView.setFocusableInTouchMode(false);
-        ViewCompat.setImportantForAccessibility(mDrawerScrimView, ViewCompat.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        mDrawerScrimView.setVisibility(View.GONE);
-        mDrawerScrimView.setAlpha(0f);
-
-        int headersDockIndex = browseFrame.indexOfChild(headersDock);
-        browseFrame.addView(
-                mDrawerScrimView,
-                Math.max(0, headersDockIndex),
-                new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-        updateDrawerScrimDirection(browseFrame);
-        mDrawerScrimView.addOnLayoutChangeListener(
-                (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                    int width = right - left;
-                    int oldWidth = oldRight - oldLeft;
-                    int layoutDir = ViewCompat.getLayoutDirection(browseFrame);
-                    if (width != oldWidth || layoutDir != mLastDrawerScrimLayoutDir) {
-                        updateDrawerScrimDirection(browseFrame);
-                    }
-                });
-    }
-
-    private void updateDrawerScrimDirection(View anchor) {
-        if (mDrawerScrimView == null || anchor == null) {
-            return;
-        }
-        int layoutDir = ViewCompat.getLayoutDirection(anchor);
-        mLastDrawerScrimLayoutDir = layoutDir;
-        float targetScaleX = layoutDir == ViewCompat.LAYOUT_DIRECTION_RTL ? -1f : 1f;
-        if (mDrawerScrimView.getScaleX() != targetScaleX) {
-            mDrawerScrimView.setScaleX(targetScaleX);
-        }
     }
 
     @Override
@@ -251,8 +197,9 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
         // This title replaces badge in case one is null
         //setTitle(getString(R.string.browse_title));
 
-        // Set fastLane (or headers) background color
-        setBrandColor(ViewUtil.getThemeColor(getContext(), R.attr.m3SurfaceContainerLow, R.color.m3_grey_surface_container_low));
+        // Set solid M3 Expressive navigation surface (surfaceContainer) + trailing hairline divider
+        setBrandColor(ViewUtil.getThemeColor(getContext(), R.attr.m3SurfaceContainer, R.color.m3_grey_surface_container));
+        setBrandDividerColor(ViewUtil.getThemeColor(getContext(), R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant));
 
         // Set search orb M3 Expressive colors
         int orbBg = ViewUtil.getThemeColor(getContext(), R.attr.m3OrbBackground, R.color.m3_grey_surface_container_high);
@@ -473,11 +420,6 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
     @Override
     public void onDestroyView() {
         mSectionFragmentFactory.cleanup();
-        if (mDrawerScrimView != null) {
-            mDrawerScrimView.animate().cancel();
-            mDrawerScrimView = null;
-        }
-        mLastDrawerScrimLayoutDir = -1;
         mIsTitleModeInitialized = false;
 
         super.onDestroyView();
@@ -508,57 +450,12 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
 
         mIsFragmentCreated = false;
         syncTitleSettingsMode(isShowingHeaders(), false);
-        updateDrawerScrim(isShowingHeaders(), false);
     }
 
     @Override
     protected void onHeadersStateChanged(boolean showingHeaders) {
         syncTitleSettingsMode(showingHeaders, mIsTitleModeInitialized);
-        updateDrawerScrim(showingHeaders, mIsTitleModeInitialized);
         mIsTitleModeInitialized = true;
-    }
-
-    private void updateDrawerScrim(boolean showingHeaders, boolean animate) {
-        if (mDrawerScrimView == null || !ViewUtil.isTvRedesignEnabled(getContext())) {
-            return;
-        }
-        mDrawerScrimView.animate().cancel();
-        boolean shouldAnimate = animate
-                && M3Motion.areAnimationsEnabled(getContext())
-                && ViewCompat.isAttachedToWindow(mDrawerScrimView);
-        if (showingHeaders) {
-            updateDrawerScrimDirection(mDrawerScrimView);
-            if (mDrawerScrimView.getVisibility() != View.VISIBLE) {
-                mDrawerScrimView.setAlpha(shouldAnimate ? 0f : 1f);
-                mDrawerScrimView.setVisibility(View.VISIBLE);
-            }
-            if (shouldAnimate) {
-                mDrawerScrimView.animate()
-                        .alpha(1f)
-                        .setDuration(M3Motion.SPRING_DEFAULT_EFFECTS_MS)
-                        .setInterpolator(M3Motion.defaultEffects())
-                        .withEndAction(null)
-                        .start();
-            } else {
-                mDrawerScrimView.setAlpha(1f);
-            }
-        } else {
-            if (shouldAnimate && mDrawerScrimView.getVisibility() == View.VISIBLE) {
-                mDrawerScrimView.animate()
-                        .alpha(0f)
-                        .setDuration(M3Motion.SPRING_FAST_EFFECTS_MS)
-                        .setInterpolator(M3Motion.fastEffects())
-                        .withEndAction(() -> {
-                            if (mDrawerScrimView != null && !isShowingHeaders()) {
-                                mDrawerScrimView.setVisibility(View.GONE);
-                            }
-                        })
-                        .start();
-            } else {
-                mDrawerScrimView.setAlpha(0f);
-                mDrawerScrimView.setVisibility(View.GONE);
-            }
-        }
     }
 
     private void syncTitleSettingsMode(boolean showingHeaders, boolean animate) {

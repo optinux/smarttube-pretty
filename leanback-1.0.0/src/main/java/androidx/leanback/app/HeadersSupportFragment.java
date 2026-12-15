@@ -18,11 +18,9 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
-import android.graphics.Shader;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
@@ -93,6 +91,8 @@ public class HeadersSupportFragment extends BaseRowSupportFragment {
     private boolean mHeadersGone = false;
     private int mBackgroundColor;
     private boolean mBackgroundColorSet;
+    private int mDividerColor;
+    private boolean mDividerColorSet;
 
     private static final PresenterSelector sHeaderPresenter = new ClassPresenterSelector()
             .addClassPresenter(DividerRow.class, new DividerPresenter())
@@ -177,16 +177,14 @@ public class HeadersSupportFragment extends BaseRowSupportFragment {
         if (listView == null) {
             return;
         }
+        Drawable existingBg = listView.getBackground();
         listView.setBackground(null);
         if (mBackgroundColorSet) {
-            updateFadingEdgeToBrandColor(mBackgroundColor);
+            updateSidebarSurface(mBackgroundColor);
+        } else if (existingBg instanceof ColorDrawable) {
+            updateSidebarSurface(((ColorDrawable) existingBg).getColor());
         } else {
-            Drawable d = listView.getBackground();
-            if (d instanceof ColorDrawable) {
-                updateFadingEdgeToBrandColor(((ColorDrawable) d).getColor());
-            } else {
-                updateFadingEdgeToBrandColor(0xFF161920);
-            }
+            updateSidebarSurface(0xFF1D212A);
         }
         updateListViewVisibility();
     }
@@ -197,16 +195,13 @@ public class HeadersSupportFragment extends BaseRowSupportFragment {
             getView().setVisibility(mHeadersGone ? View.GONE : View.VISIBLE);
             View fadingView = getView().findViewById(R.id.fade_out_edge);
             if (!mHeadersGone) {
+                if (fadingView != null) {
+                    fadingView.setVisibility(View.VISIBLE);
+                }
                 if (mHeadersEnabled) {
                     listView.setChildrenVisibility(View.VISIBLE);
-                    if (fadingView != null) {
-                        fadingView.setVisibility(View.VISIBLE);
-                    }
                 } else {
                     listView.setChildrenVisibility(View.INVISIBLE);
-                    if (fadingView != null) {
-                        fadingView.setVisibility(View.INVISIBLE);
-                    }
                 }
             }
         }
@@ -264,69 +259,57 @@ public class HeadersSupportFragment extends BaseRowSupportFragment {
 
         if (getVerticalGridView() != null) {
             getVerticalGridView().setBackground(null);
-            updateFadingEdgeToBrandColor(mBackgroundColor);
+            updateSidebarSurface(mBackgroundColor);
         }
     }
 
-    private void updateFadingEdgeToBrandColor(int backgroundColor) {
+    void setDividerColor(int color) {
+        mDividerColor = color;
+        mDividerColorSet = true;
+
+        if (getVerticalGridView() != null && mBackgroundColorSet) {
+            updateSidebarSurface(mBackgroundColor);
+        }
+    }
+
+    private void updateSidebarSurface(int backgroundColor) {
         View root = getView();
         if (root == null) {
             return;
         }
-        View fadingView = root.findViewById(R.id.fade_out_edge);
-        if (fadingView == null) {
+        View panelBackground = root.findViewById(R.id.fade_out_edge);
+        if (panelBackground == null) {
             return;
         }
         int panelWidthPx = root.getResources().getDimensionPixelSize(R.dimen.lb_browse_headers_width);
-        int fadeLengthPx = root.getResources().getDimensionPixelSize(R.dimen.lb_browse_header_fading_length);
-        int totalWidthPx = panelWidthPx + fadeLengthPx;
-        ViewGroup.LayoutParams lp = fadingView.getLayoutParams();
-        if (lp != null && lp.width != totalWidthPx) {
-            lp.width = totalWidthPx;
-            fadingView.setLayoutParams(lp);
+        ViewGroup.LayoutParams lp = panelBackground.getLayoutParams();
+        if (lp != null && lp.width != panelWidthPx) {
+            lp.width = panelWidthPx;
+            panelBackground.setLayoutParams(lp);
         }
+        float density = root.getResources().getDisplayMetrics().density;
+        int dividerWidthPx = Math.max(1, Math.round(density));
+        int dividerColor = mDividerColorSet ? ColorUtils.setAlphaComponent(mDividerColor, 255) : Color.TRANSPARENT;
         boolean initialRtl = ViewCompat.getLayoutDirection(root) == ViewCompat.LAYOUT_DIRECTION_RTL;
-        fadingView.setBackground(new SidebarScrimDrawable(backgroundColor, panelWidthPx, fadeLengthPx, initialRtl));
+        panelBackground.setBackground(new SolidSidebarDrawable(backgroundColor, dividerColor, dividerWidthPx, initialRtl));
     }
 
     /**
-     * Draws a solid sidebar panel color whose trailing edge fades smoothly into the content area.
+     * Draws a solid opaque Material 3 Expressive sidebar surface with an optional 1dp vertical
+     * outlineVariant hairline divider along the trailing edge separating it from body content.
      */
-    private static final class SidebarScrimDrawable extends Drawable {
-        // Solid opaque panel color; only the trailing edge fades into the content
-        private static final int SURFACE_SOLID_ALPHA = 255;
-        private static final float BRIGHT_SURFACE_LUMINANCE_THRESHOLD = 0.25f;
-        private static final int DARK_FALLBACK_SURFACE_COLOR = 0xFF0F1115;
-        private static final float DARK_FALLBACK_BLEND_RATIO = 0.72f;
-
-        // Multi-stop smooth fade across the trailing edge from solid (255) to transparent (0)
-        private static final float[] EDGE_FADE_PROGRESS_STOPS = {0.00f, 0.18f, 0.38f, 0.60f, 0.82f, 1.00f};
-        private static final int[] EDGE_FADE_ALPHAS = {
-                SURFACE_SOLID_ALPHA,
-                228,
-                168,
-                94,
-                28,
-                0
-        };
-
-        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final int mBaseColor;
-        private final int mPanelWidthPx;
-        private final int mFadeLengthPx;
+    private static final class SolidSidebarDrawable extends Drawable {
+        private final Paint mSurfacePaint = new Paint();
+        private final Paint mDividerPaint = new Paint();
+        private final int mDividerWidthPx;
+        private final boolean mHasDivider;
         private final boolean mInitialRtl;
-        private int mLastWidth = -1;
-        private int mLastLayoutDirection = -1;
 
-        SidebarScrimDrawable(int brandColor, int panelWidthPx, int fadeLengthPx, boolean initialRtl) {
-            // Ensure dark surface readability even if a light/bright surface token is active
-            int opaque = ColorUtils.setAlphaComponent(brandColor, SURFACE_SOLID_ALPHA);
-            if (ColorUtils.calculateLuminance(opaque) > BRIGHT_SURFACE_LUMINANCE_THRESHOLD) {
-                opaque = ColorUtils.blendARGB(opaque, DARK_FALLBACK_SURFACE_COLOR, DARK_FALLBACK_BLEND_RATIO);
-            }
-            mBaseColor = opaque;
-            mPanelWidthPx = Math.max(1, panelWidthPx);
-            mFadeLengthPx = Math.max(1, fadeLengthPx);
+        SolidSidebarDrawable(int surfaceColor, int dividerColor, int dividerWidthPx, boolean initialRtl) {
+            mSurfacePaint.setColor(ColorUtils.setAlphaComponent(surfaceColor, 255));
+            mHasDivider = Color.alpha(dividerColor) > 0 && dividerWidthPx > 0;
+            mDividerPaint.setColor(dividerColor);
+            mDividerWidthPx = dividerWidthPx;
             mInitialRtl = initialRtl;
         }
 
@@ -336,13 +319,15 @@ public class HeadersSupportFragment extends BaseRowSupportFragment {
             if (b.isEmpty()) {
                 return;
             }
-            int dir = getLayoutDirectionCompat();
-            if (b.width() != mLastWidth || dir != mLastLayoutDirection) {
-                mLastWidth = b.width();
-                mLastLayoutDirection = dir;
-                rebuildShader(b, dir == ViewCompat.LAYOUT_DIRECTION_RTL);
+            canvas.drawRect(b, mSurfacePaint);
+            if (mHasDivider) {
+                boolean rtl = getLayoutDirectionCompat() == ViewCompat.LAYOUT_DIRECTION_RTL;
+                if (rtl) {
+                    canvas.drawRect(b.left, b.top, b.left + mDividerWidthPx, b.bottom, mDividerPaint);
+                } else {
+                    canvas.drawRect(b.right - mDividerWidthPx, b.top, b.right, b.bottom, mDividerPaint);
+                }
             }
-            canvas.drawRect(b, mPaint);
         }
 
         private int getLayoutDirectionCompat() {
@@ -352,42 +337,23 @@ public class HeadersSupportFragment extends BaseRowSupportFragment {
             return mInitialRtl ? ViewCompat.LAYOUT_DIRECTION_RTL : ViewCompat.LAYOUT_DIRECTION_LTR;
         }
 
-        private void rebuildShader(Rect b, boolean rtl) {
-            float total = Math.max(1f, (float) (mPanelWidthPx + mFadeLengthPx));
-            float edgeStop = Math.min(0.95f, mPanelWidthPx / total);
-            float fadeSpan = 1f - edgeStop;
-
-            int[] colors = new int[EDGE_FADE_PROGRESS_STOPS.length + 1];
-            float[] stops = new float[EDGE_FADE_PROGRESS_STOPS.length + 1];
-            colors[0] = ColorUtils.setAlphaComponent(mBaseColor, SURFACE_SOLID_ALPHA);
-            stops[0] = 0f;
-            for (int i = 0; i < EDGE_FADE_PROGRESS_STOPS.length; i++) {
-                int alpha = EDGE_FADE_ALPHAS[i];
-                colors[i + 1] = alpha == 0 ? Color.TRANSPARENT : ColorUtils.setAlphaComponent(mBaseColor, alpha);
-                stops[i + 1] = edgeStop + fadeSpan * EDGE_FADE_PROGRESS_STOPS[i];
-            }
-
-            float startX = rtl ? b.right : b.left;
-            float endX = rtl ? b.left : b.right;
-            mPaint.setShader(new LinearGradient(
-                    startX, 0f, endX, 0f, colors, stops, Shader.TileMode.CLAMP));
-        }
-
         @Override
         public void setAlpha(int alpha) {
-            mPaint.setAlpha(alpha);
+            mSurfacePaint.setAlpha(alpha);
+            mDividerPaint.setAlpha(alpha);
             invalidateSelf();
         }
 
         @Override
         public void setColorFilter(@Nullable ColorFilter colorFilter) {
-            mPaint.setColorFilter(colorFilter);
+            mSurfacePaint.setColorFilter(colorFilter);
+            mDividerPaint.setColorFilter(colorFilter);
             invalidateSelf();
         }
 
         @Override
         public int getOpacity() {
-            return PixelFormat.TRANSLUCENT;
+            return PixelFormat.OPAQUE;
         }
     }
 

@@ -719,6 +719,8 @@ public class BrowseSupportFragment extends BaseSupportFragment {
     private int mHeadersState = HEADERS_ENABLED;
     private int mBrandColor = Color.TRANSPARENT;
     private boolean mBrandColorSet;
+    private int mBrandDividerColor = Color.TRANSPARENT;
+    private boolean mBrandDividerColorSet;
 
     BrowseFrameLayout mBrowseFrame;
     private ScaleFrameLayout mScaleFrameLayout;
@@ -796,6 +798,18 @@ public class BrowseSupportFragment extends BaseSupportFragment {
     @ColorInt
     public int getBrandColor() {
         return mBrandColor;
+    }
+
+    /**
+     * Sets the trailing vertical divider color drawn along the sidebar edge.
+     */
+    public void setBrandDividerColor(@ColorInt int color) {
+        mBrandDividerColor = color;
+        mBrandDividerColorSet = true;
+
+        if (mHeadersSupportFragment != null) {
+            mHeadersSupportFragment.setDividerColor(mBrandDividerColor);
+        }
     }
 
     /**
@@ -1247,8 +1261,7 @@ public class BrowseSupportFragment extends BaseSupportFragment {
         mContainerListMarginStart = (int) ta.getDimension(
                 R.styleable.LeanbackTheme_browseRowsMarginStart, context.getResources()
                 .getDimensionPixelSize(R.dimen.lb_browse_rows_margin_start));
-        mHeadersTotalWidth = context.getResources().getDimensionPixelSize(R.dimen.lb_browse_headers_width)
-                + context.getResources().getDimensionPixelSize(R.dimen.lb_browse_header_fading_length);
+        mHeadersTotalWidth = context.getResources().getDimensionPixelSize(R.dimen.lb_browse_headers_width);
         mContainerListAlignTop = (int) ta.getDimension(
                 R.styleable.LeanbackTheme_browseRowsMarginTop, context.getResources()
                 .getDimensionPixelSize(R.dimen.lb_browse_rows_margin_top));
@@ -1368,6 +1381,9 @@ public class BrowseSupportFragment extends BaseSupportFragment {
         View dock = root.findViewById(R.id.browse_headers_dock);
         dock.setOnClickListener(v -> startHeadersTransitionInternal(true));
 
+        if (mBrandDividerColorSet) {
+            mHeadersSupportFragment.setDividerColor(mBrandDividerColor);
+        }
         if (mBrandColorSet) {
             mHeadersSupportFragment.setBackgroundColor(mBrandColor);
         }
@@ -1547,11 +1563,10 @@ public class BrowseSupportFragment extends BaseSupportFragment {
     }
 
     private void expandMainFragment(boolean expand) {
-        // Keep main fragment & backdrop full-bleed (marginStart = 0) so the sidebar overlays
-        // without resizing or shifting the backdrop on expand/collapse.
         MarginLayoutParams params = (MarginLayoutParams) mScaleFrameLayout.getLayoutParams();
-        if (params.getMarginStart() != 0) {
-            params.setMarginStart(0);
+        int targetMarginStart = !expand ? mContainerListMarginStart : 0;
+        if (params.getMarginStart() != targetMarginStart) {
+            params.setMarginStart(targetMarginStart);
             mScaleFrameLayout.setLayoutParams(params);
         }
         mMainFragmentAdapter.setExpand(expand);

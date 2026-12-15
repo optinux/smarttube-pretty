@@ -118,8 +118,11 @@ public final class ThemePaletteHelper {
         if (isMaterialYou) {
             palette = buildMaterialYouPalette(context, scheme.isOled, systemSeed);
             if (customAccent != 0) {
+                applySurfaceTokens(palette, customAccent, scheme.isOled);
                 applyAccentTokens(palette, customAccent);
+                palette.orbBackground = palette.surfaceContainerHigh;
                 palette.orbFocusedBackground = palette.primaryContainer;
+                palette.orbIconColor = palette.onSurface;
             }
         } else {
             palette = new M3Palette(false);

@@ -102,9 +102,6 @@
     <color name="tv_scrim_mid">#8C0B0D12</color>
     <color name="tv_scrim_strong">#D90B0D12</color>
     <color name="tv_scrim_bottom">#EB0B0D12</color>
-    <color name="tv_drawer_scrim_start">#EB090B0F</color>
-    <color name="tv_drawer_scrim_mid">#B3090B0F</color>
-    <color name="tv_drawer_scrim_end">#4D090B0F</color>
 
     <color name="m3_seekbar_track">#4DFFFFFF</color>
     <color name="m3_seekbar_buffer">#80CFD8DC</color>
