@@ -2,7 +2,9 @@ package com.liskovsoft.smartyoutubetv2.common.app.presenters.settings;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.os.Build.VERSION;
 
+import com.liskovsoft.leanbackassistant.channels.UpdateChannelsWorker;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
@@ -747,9 +749,18 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
                 option -> mGeneralData.setScreensaverDisabled(option.isSelected()),
                 mGeneralData.isScreensaverDisabled()));
 
-        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.disable_channels_service),
-                option -> GlobalPreferences.instance(getContext()).setChannelsServiceEnabled(!option.isSelected()),
-                !GlobalPreferences.instance(getContext()).isChannelsServiceEnabled()));
+        if (VERSION.SDK_INT >= 21) {
+            settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.disable_channels_service),
+                    option -> {
+                        if (!option.isSelected()) {
+                            UpdateChannelsWorker.schedule(getContext());
+                        } else {
+                            UpdateChannelsWorker.cancel(getContext());
+                        }
+                        GlobalPreferences.instance(getContext()).setChannelsServiceEnabled(!option.isSelected());
+                    },
+                    !GlobalPreferences.instance(getContext()).isChannelsServiceEnabled()));
+        }
     }
 
     private void appendProxyManager(AppDialogPresenter settingsPresenter) {
