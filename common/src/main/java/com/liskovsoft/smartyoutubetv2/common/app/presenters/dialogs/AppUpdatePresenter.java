@@ -45,15 +45,15 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
 
     private final UpdateManager mUpdateManager;
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+
+    private AlertDialog mCheckingDialog;
+    private UpdateDialogHelper.ProgressDialogController mProgressDialog;
     private final Runnable mInstallConfirmTimeoutRunnable = () -> {
         if (mProgressDialog != null) {
             mProgressDialog.dismiss();
             mProgressDialog = null;
         }
     };
-
-    private AlertDialog mCheckingDialog;
-    private UpdateDialogHelper.ProgressDialogController mProgressDialog;
     private UpdateDownloader.DownloadHandle mActiveDownload;
     private File mPendingApkFile;
     private UpdateManifest mPendingManifest;
