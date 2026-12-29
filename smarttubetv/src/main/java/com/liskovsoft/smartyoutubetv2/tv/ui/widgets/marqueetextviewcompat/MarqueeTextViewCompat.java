@@ -9,6 +9,7 @@ import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.text.Layout;
+import android.text.TextUtils;
 import android.text.TextUtils.TruncateAt;
 import android.util.AttributeSet;
 import android.util.TypedValue;
@@ -39,6 +40,7 @@ public class MarqueeTextViewCompat extends TextView {
     private static final float ORIGINAL_SPEED = 0.5f; // Don't change. The original marquee speed.
     private static final float DEFAULT_SPEED = ORIGINAL_SPEED * 2;
     private static final float BASE_FPS = 60f;
+    private static final int MAX_HARDWARE_LAYER_WIDTH_PX = 4096;
     private static volatile int sCachedFps;
 
     private int mFps = 60;
@@ -170,7 +172,8 @@ public class MarqueeTextViewCompat extends TextView {
         mTextView.setLayoutDirection(getLayoutDirection());
         mTextView.setTextDirection(getTextDirection());
         mTextView.setTextAlignment(getTextAlignment());
-        mTextView.setPadding(getPaddingLeft(), getPaddingTop(), getPaddingRight(), getPaddingBottom());
+        // Horizontal padding is applied via clip bounds in onDraw so scrolling text stays inside the pill.
+        mTextView.setPadding(0, getPaddingTop(), 0, getPaddingBottom());
         if (getShadowRadius() > 0f) {
             mTextView.setShadowLayer(getShadowRadius(), getShadowDx(), getShadowDy(), getShadowColor());
         }
@@ -194,11 +197,16 @@ public class MarqueeTextViewCompat extends TextView {
 
     @Override
     public void setText(CharSequence text, BufferType type) {
+        CharSequence previous = getText();
         super.setText(text, type);
-        mTextViewDirty = true;
-        if (mTextView != null && !isStaticMode()) {
-            mTextView.setText(text);
-            if (!isLayoutRequested()) {
+        if (!TextUtils.equals(previous, text)) {
+            mLeftX = 0f;
+            mTextViewDirty = true;
+            stopScroll();
+            if (mTextView != null && !isStaticMode()) {
+                mTextView.setText(text);
+            }
+            if (mLaidOut && !isLayoutRequested()) {
                 requestLayout();
             }
         }
@@ -257,56 +265,77 @@ public class MarqueeTextViewCompat extends TextView {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (isStaticMode() || mTextView == null) {
-            // When text width is smaller than view width, do not scroll
+        if (isStaticMode() || !mIsScrolling || mTextView == null) {
+            // When static or waiting for the initial marquee delay, draw cleanly ellipsized text.
             super.onDraw(canvas);
-        } else if (getLayoutDirection() == LAYOUT_DIRECTION_RTL) {
-            onDrawRTL(canvas);
-        } else {
-            onDrawLTR(canvas);
+            return;
         }
-    }
 
-    private void onDrawLTR(Canvas canvas) {
-        // When left shift exceeds actual text length + space, reset mLeftX to create loop scrolling
-        if (mLeftX < -mTextView.getMeasuredWidth() - mSpace) {
-            mLeftX += (mTextView.getMeasuredWidth() + mSpace);
+        int clipLeft = getPaddingLeft();
+        int clipRight = getWidth() - getPaddingRight();
+        if (clipRight <= clipLeft) {
+            return;
         }
 
         int save = canvas.save();
-        canvas.translate(mLeftX, 0f);
+        canvas.clipRect(clipLeft, 0, clipRight, getHeight());
+        if (getLayoutDirection() == LAYOUT_DIRECTION_RTL) {
+            onDrawRTL(canvas, clipLeft, clipRight);
+        } else {
+            onDrawLTR(canvas, clipLeft, clipRight);
+        }
+        canvas.restoreToCount(save);
+    }
+
+    private void onDrawLTR(Canvas canvas, int clipLeft, int clipRight) {
+        int textWidth = mTextView.getMeasuredWidth();
+        if (textWidth <= 0) {
+            return;
+        }
+        int visibleWidth = clipRight - clipLeft;
+        float cycle = textWidth + mSpace;
+
+        // When left shift exceeds actual text length + space, reset mLeftX to create loop scrolling
+        if (mLeftX <= -cycle) {
+            mLeftX += cycle;
+        }
+
+        int save = canvas.save();
+        canvas.translate(clipLeft + mLeftX, 0f);
         mTextView.draw(canvas);
         canvas.restoreToCount(save);
 
-        // When text is fully displayed, draw second copy on the right side of visible area
-        // to create continuous scrolling effect
-        if (mLeftX + (mTextView.getMeasuredWidth() - getWidth()) < 0) {
+        // When the first copy leaves room on the right, draw a second copy for seamless looping
+        if (mLeftX + cycle < visibleWidth) {
             int save2 = canvas.save();
-            canvas.translate(mTextView.getMeasuredWidth() + mLeftX + mSpace, 0f);
+            canvas.translate(clipLeft + mLeftX + cycle, 0f);
             mTextView.draw(canvas);
             canvas.restoreToCount(save2);
         }
     }
 
-    private void onDrawRTL(Canvas canvas) {
+    private void onDrawRTL(Canvas canvas, int clipLeft, int clipRight) {
+        int textWidth = mTextView.getMeasuredWidth();
+        if (textWidth <= 0) {
+            return;
+        }
+        float cycle = textWidth + mSpace;
+
         // When right shift exceeds actual text length + space, reset mLeftX to create loop scrolling
-        if (mLeftX > mTextView.getMeasuredWidth() + mSpace) {
-            mLeftX -= (mTextView.getMeasuredWidth() + mSpace);
+        if (mLeftX >= cycle) {
+            mLeftX -= cycle;
         }
 
+        float firstLeft = clipRight - textWidth + mLeftX;
         int save = canvas.save();
-        canvas.translate(-(mTextView.getMeasuredWidth() - getWidth()) + mLeftX, 0f);
+        canvas.translate(firstLeft, 0f);
         mTextView.draw(canvas);
         canvas.restoreToCount(save);
 
-        // When text is fully displayed, draw second copy on the left side of visible area
-        // to create continuous scrolling effect
-        if (mLeftX - (mTextView.getMeasuredWidth() - getWidth()) > 0) {
+        // When the first copy leaves room on the left, draw a second copy for seamless looping
+        if (firstLeft - mSpace > clipLeft) {
             int save2 = canvas.save();
-            canvas.translate(
-                    -mTextView.getMeasuredWidth() - mSpace + mLeftX - (mTextView.getMeasuredWidth() - getWidth()),
-                    0f
-            );
+            canvas.translate(firstLeft - cycle, 0f);
             mTextView.draw(canvas);
             canvas.restoreToCount(save2);
         }
@@ -461,7 +490,7 @@ public class MarqueeTextViewCompat extends TextView {
         super.setPadding(left, top, right, bottom);
         mTextViewDirty = true;
         if (mTextView != null) {
-            mTextView.setPadding(left, top, right, bottom);
+            mTextView.setPadding(0, top, 0, bottom);
         }
     }
 
@@ -547,11 +576,15 @@ public class MarqueeTextViewCompat extends TextView {
                 layoutMarqueeTextView();
                 mTextViewDirty = false;
             }
-            if (mTextView.getLayerType() != View.LAYER_TYPE_HARDWARE) {
-                mTextView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            int desiredLayer = mTextView.getMeasuredWidth() <= MAX_HARDWARE_LAYER_WIDTH_PX
+                    ? View.LAYER_TYPE_HARDWARE
+                    : View.LAYER_TYPE_NONE;
+            if (mTextView.getLayerType() != desiredLayer) {
+                mTextView.setLayerType(desiredLayer, null);
             }
             updateFps();
             restartScroll();
+            invalidate();
         }
     }
     

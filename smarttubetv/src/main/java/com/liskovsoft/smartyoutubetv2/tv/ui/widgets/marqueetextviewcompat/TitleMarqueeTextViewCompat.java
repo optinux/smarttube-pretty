@@ -38,7 +38,14 @@ public class TitleMarqueeTextViewCompat extends MarqueeTextViewCompat {
 
     @Override
     protected void updateMarquee() {
+        Utils.removeCallbacks(mUpdateMarquee);
         Utils.postDelayed(mUpdateMarquee, 1_000);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        Utils.removeCallbacks(mUpdateMarquee);
+        super.onDetachedFromWindow();
     }
 
     private void init() {

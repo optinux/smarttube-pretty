@@ -8,6 +8,7 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -68,6 +69,9 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
     private SearchOrbView mLanguageView;
     private SearchOrbView mExitPip;
     private TextView mPipTitle;
+    private ViewGroup mStartGroup;
+    private View mEndGroup;
+    private int mDefaultPipMaxWidthPx;
     private int mSearchVisibility = View.INVISIBLE;
     private int mBrandingVisibility = View.INVISIBLE;
     private M3ClockView mGlobalClockContainer;
@@ -256,7 +260,9 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         mExitPip = findViewById(R.id.exit_pip);
         mPipTitle = findViewById(R.id.pip_title);
         mExitPip.setOnOrbClickedListener(v -> ViewManager.instance(getContext()).startView(PlaybackView.class));
-        ViewUtil.enableMarquee(mPipTitle);
+        mPipTitle.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+        mPipTitle.setMarqueeRepeatLimit(-1);
+        mPipTitle.setHorizontallyScrolling(true);
         ViewUtil.setTextScrollSpeed(mPipTitle, mainUIData.getCardTextScrollSpeed());
         TooltipCompatHandler.setTooltipText(mExitPip, getContext().getString(R.string.return_to_background_video));
 
@@ -280,14 +286,17 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         setClipChildren(false);
         setClipToPadding(false);
         if (mAccountView != null && mAccountView.getParent() instanceof ViewGroup) {
-            ViewGroup startGroup = (ViewGroup) mAccountView.getParent();
-            startGroup.setClipChildren(false);
-            startGroup.setClipToPadding(false);
+            mStartGroup = (ViewGroup) mAccountView.getParent();
+            mStartGroup.setClipChildren(false);
+            mStartGroup.setClipToPadding(false);
         }
         if (mGlobalClockContainer != null && mGlobalClockContainer.getParent() instanceof ViewGroup) {
-            ViewGroup endGroup = (ViewGroup) mGlobalClockContainer.getParent();
-            endGroup.setClipChildren(false);
-            endGroup.setClipToPadding(false);
+            mEndGroup = (View) mGlobalClockContainer.getParent();
+            ((ViewGroup) mEndGroup).setClipChildren(false);
+            ((ViewGroup) mEndGroup).setClipToPadding(false);
+        } else if (mTitleBadgeView != null && mTitleBadgeView.getParent() instanceof View
+                && ((View) mTitleBadgeView.getParent()).getParent() instanceof View) {
+            mEndGroup = (View) ((View) mTitleBadgeView.getParent()).getParent();
         }
 
         int orbBg = ViewUtil.getThemeColor(getContext(), R.attr.m3OrbBackground, R.color.m3_grey_surface_container_high);
@@ -328,11 +337,17 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
 
         mPipTitle.setTextColor(onSurface);
         if (tvRedesign) {
+            mDefaultPipMaxWidthPx = Math.round(280f * density);
             mPipTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-            mPipTitle.setMaxWidth(Math.round(280f * density));
+            mPipTitle.setMaxWidth(mDefaultPipMaxWidthPx);
             mPipTitle.setIncludeFontPadding(false);
             mPipTitle.setSingleLine(true);
             mPipTitle.setGravity(Gravity.CENTER_VERTICAL);
+        } else {
+            int currentMax = mPipTitle.getMaxWidth();
+            mDefaultPipMaxWidthPx = currentMax > 0
+                    ? currentMax
+                    : getResources().getDimensionPixelSize(R.dimen.pip_title_max_width);
         }
         mPipTitle.setBackground(ViewUtil.createRoundedDrawable(surfaceContainerHigh, outlineVariant, hairlinePx, pillRadius));
         mPipTitle.setPaddingRelative(padH, padV, padH, padV);
@@ -635,15 +650,81 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         updateAccountIcon();
     }
 
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        updatePipTitleMaxWidth();
+    }
+
+    private void updatePipTitleMaxWidth() {
+        if (mPipTitle == null || mPipTitle.getVisibility() != View.VISIBLE
+                || mStartGroup == null || getWidth() <= 0 || mDefaultPipMaxWidthPx <= 0) {
+            return;
+        }
+
+        int innerWidth = getWidth() - getPaddingLeft() - getPaddingRight();
+        int endWidth = (mEndGroup != null && mEndGroup.getVisibility() == View.VISIBLE)
+                ? mEndGroup.getWidth() : 0;
+        int gapPx = getResources().getDimensionPixelSize(R.dimen.search_bar_right_items_margin);
+
+        int prefixWidth = 0;
+        int count = mStartGroup.getChildCount();
+        for (int i = 0; i < count; i++) {
+            View child = mStartGroup.getChildAt(i);
+            if (child == null || child.getVisibility() == View.GONE) {
+                continue;
+            }
+            if (child == mPipTitle) {
+                prefixWidth += getHorizontalMargins(child);
+                break;
+            }
+            prefixWidth += child.getWidth() + getHorizontalMargins(child);
+        }
+
+        int available = innerWidth - prefixWidth - (endWidth > 0 ? endWidth + gapPx : 0);
+        if (available <= 0) {
+            return;
+        }
+
+        int minWidthPx = Math.round(48f * getResources().getDisplayMetrics().density);
+        int targetMax = Math.max(minWidthPx, Math.min(mDefaultPipMaxWidthPx, available));
+        if (targetMax != mPipTitle.getMaxWidth()) {
+            mPipTitle.setMaxWidth(targetMax);
+            post(this::requestLayout);
+        }
+    }
+
+    private static int getHorizontalMargins(@NonNull View view) {
+        ViewGroup.LayoutParams lp = view.getLayoutParams();
+        if (lp instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) lp;
+            return mlp.getMarginStart() + mlp.getMarginEnd();
+        }
+        return 0;
+    }
+
+    private static String formatPipTitle(@Nullable Video video) {
+        if (video == null) {
+            return "";
+        }
+        String title = video.getTitle() != null ? video.getTitle().trim() : "";
+        String author = video.getAuthor() != null ? video.getAuthor().trim() : "";
+        if (!title.isEmpty() && !author.isEmpty()) {
+            return title + " - " + author;
+        }
+        return !title.isEmpty() ? title : author;
+    }
+
     private void applyPipParameters() {
         if (mExitPip != null) {
-            int newVisibility = PlaybackPresenter.instance(getContext()).isRunningInBackground() ? mSearchVisibility : View.INVISIBLE;
+            int newVisibility = PlaybackPresenter.instance(getContext()).isRunningInBackground() ? mSearchVisibility : View.GONE;
             mExitPip.setVisibility(newVisibility);
             mPipTitle.setVisibility(newVisibility);
 
             if (newVisibility == View.VISIBLE) {
                 Video video = PlaybackPresenter.instance(getContext()).getVideo();
-                mPipTitle.setText(video != null ? String.format("%s - %s", video.getTitle(), video.getAuthor()) : "");
+                mPipTitle.setText(formatPipTitle(video));
+                updatePipTitleMaxWidth();
             }
             applySettingsProgress(mSettingsProgress);
             updateSettingsInteractiveState(mInSettingsMode);
