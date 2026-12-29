@@ -48,7 +48,14 @@ public final class UpdateInstaller {
         return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri);
     }
 
-    public static void install(Context context, File apkFile, long targetVersionCode) throws IOException {
+    /**
+     * Launches APK installation.
+     *
+     * @return {@code true} if a {@link PackageInstaller} session was committed (status callbacks
+     *         will arrive at {@link UpdateInstallReceiver}), or {@code false} if the fallback
+     *         {@code ACTION_VIEW} system installer was launched directly.
+     */
+    public static boolean install(Context context, File apkFile, long targetVersionCode) throws IOException {
         if (apkFile == null || !apkFile.isFile()) {
             throw new IOException("APK file does not exist");
         }
@@ -59,13 +66,14 @@ public final class UpdateInstaller {
         if (Build.VERSION.SDK_INT >= 21) {
             try {
                 installViaPackageInstaller(appContext, apkFile);
-                return;
+                return true;
             } catch (Exception e) {
                 Log.w(TAG, "PackageInstaller failed, falling back to ACTION_VIEW: %s", e.getMessage());
             }
         }
 
         installViaActionView(appContext, apkFile);
+        return false;
     }
 
     @TargetApi(21)

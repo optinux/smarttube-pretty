@@ -2,21 +2,125 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:orientation="vertical"
     android:paddingStart="24dp"
-    android:paddingTop="16dp"
+    android:paddingTop="22dp"
     android:paddingEnd="24dp"
-    android:paddingBottom="12dp">
+    android:paddingBottom="18dp">
+
+    <TextView
+        android:id="@+id/update_progress_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="2"
+        android:text="@string/update_downloading"
+        android:textColor="@color/dialog_text_color"
+        android:textSize="20sp" />
+
+    <TextView
+        android:id="@+id/update_progress_subtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:singleLine="true"
+        android:textColor="@color/dialog_text_variant_color"
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:id="@+id/update_steps_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:layout_marginBottom="14dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/update_step_download"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingStart="6dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="5dp"
+            android:singleLine="true"
+            android:text="@string/update_step_download"
+            android:textColor="@color/dialog_text_variant_color"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/update_step_sep_1"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="›"
+            android:textColor="@color/dialog_text_variant_color"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/update_step_verify"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingStart="6dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="5dp"
+            android:singleLine="true"
+            android:text="@string/update_step_verify"
+            android:textColor="@color/dialog_text_variant_color"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/update_step_sep_2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="›"
+            android:textColor="@color/dialog_text_variant_color"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/update_step_install"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingStart="6dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="5dp"
+            android:singleLine="true"
+            android:text="@string/update_step_install"
+            android:textColor="@color/dialog_text_variant_color"
+            android:textSize="12sp" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/update_progress_status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp"
+        android:layout_marginBottom="10dp"
         android:fontFamily="sans-serif-medium"
         android:text="@string/update_downloading"
         android:textColor="@color/dialog_text_color"
-        android:textSize="16sp" />
+        android:textSize="15sp" />
 
     <ProgressBar
         android:id="@+id/update_progress_bar"
@@ -35,7 +139,33 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:fontFamily="sans-serif"
-        android:fontFeatureSettings="tnum"
         android:textColor="@color/dialog_text_variant_color"
-        android:textSize="14sp" />
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:id="@+id/update_progress_actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:gravity="center_vertical|end"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/update_progress_btn_secondary"
+            style="@style/AppDialogButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@android:string/cancel" />
+
+        <Button
+            android:id="@+id/update_progress_btn_primary"
+            style="@style/AppDialogButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:text="@string/update_retry"
+            android:visibility="gone" />
+    </LinearLayout>
 </LinearLayout>

@@ -144,6 +144,18 @@ public final class UpdateVerifier {
         }
     }
 
+    public static String getInstalledVersionName(Context context) {
+        if (context == null) {
+            return null;
+        }
+        try {
+            PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            return info != null ? info.versionName : null;
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
+    }
+
     @SuppressWarnings("deprecation")
     private static long getVersionCode(PackageInfo info) {
         if (info == null) {

@@ -403,6 +403,33 @@ public final class ThemePaletteHelper {
                 false, Color.TRANSPARENT, primary, secondaryContainer, onSecondaryContainer, outline, density);
     }
 
+    /**
+     * Styles a custom dialog action button with the same Material 3 Expressive pill/focus treatment
+     * used for standard AlertDialog buttons. Safe to call on buttons that start {@code View.GONE}.
+     */
+    public static void styleDialogButton(Context context, @Nullable android.widget.Button btn, boolean isPrimary) {
+        if (context == null || btn == null) {
+            return;
+        }
+        float density = context.getResources().getDisplayMetrics().density;
+        int primary = resolveThemeColorCached(context, "m3Primary", 0xFFFF897D);
+        int onPrimary = resolveThemeColorCached(context, "m3OnPrimary", 0xFF410E0B);
+        int primaryContainer = resolveThemeColorCached(context, "m3PrimaryContainer", 0xFF5B1D1D);
+        int onPrimaryContainer = resolveThemeColorCached(context, "m3OnPrimaryContainer", 0xFFFFDAD6);
+        int secondaryContainer = resolveThemeColorCached(context, "m3SecondaryContainer", 0xFF2D3340);
+        int onSecondaryContainer = resolveThemeColorCached(context, "m3OnSecondaryContainer", 0xFFF2F4F8);
+        int outline = resolveThemeColorCached(context, "m3Outline", 0xFFF4C2BD);
+        int onSurface = resolveThemeColorCached(context, "m3OnSurface", 0xFFECEDF2);
+
+        if (isPrimary) {
+            styleDialogButtonInternal(
+                    btn, true, primaryContainer, onPrimaryContainer, primary, onPrimary, outline, density);
+        } else {
+            styleDialogButtonInternal(
+                    btn, false, Color.TRANSPARENT, onSurface, secondaryContainer, onSecondaryContainer, outline, density);
+        }
+    }
+
     private static void styleSingleDialogButton(
             @Nullable android.widget.Button btn,
             boolean isPrimary,
@@ -415,6 +442,18 @@ public final class ThemePaletteHelper {
         if (btn == null || btn.getVisibility() != android.view.View.VISIBLE) {
             return;
         }
+        styleDialogButtonInternal(btn, isPrimary, restFill, restText, focusedFill, focusedText, outlineColor, density);
+    }
+
+    private static void styleDialogButtonInternal(
+            android.widget.Button btn,
+            boolean isPrimary,
+            int restFill,
+            int restText,
+            int focusedFill,
+            int focusedText,
+            int outlineColor,
+            float density) {
         btn.setAllCaps(false);
         btn.setMinHeight(Math.round(48f * density));
         btn.setMinimumHeight(Math.round(48f * density));

@@ -16,6 +16,7 @@ public final class UpdatePrefs {
     private static final String KEY_DOWNLOAD_SHA256 = "download_sha256";
     private static final String KEY_PENDING_APK_PATH = "pending_apk_path";
     private static final String KEY_PENDING_VERSION_CODE = "pending_version_code";
+    private static final String KEY_SKIPPED_VERSION_CODE = "skipped_version_code";
 
     @SuppressLint("StaticFieldLeak")
     private static UpdatePrefs sInstance;
@@ -90,5 +91,17 @@ public final class UpdatePrefs {
                 .remove(KEY_PENDING_APK_PATH)
                 .remove(KEY_PENDING_VERSION_CODE)
                 .apply();
+    }
+
+    public long getSkippedVersionCode() {
+        return mPrefs.getLong(KEY_SKIPPED_VERSION_CODE, -1L);
+    }
+
+    public void setSkippedVersionCode(long versionCode) {
+        mPrefs.edit().putLong(KEY_SKIPPED_VERSION_CODE, versionCode).apply();
+    }
+
+    public void clearSkippedVersionCode() {
+        mPrefs.edit().remove(KEY_SKIPPED_VERSION_CODE).apply();
     }
 }

@@ -322,6 +322,25 @@ public final class UpdateDownloader {
         return new File(context.getApplicationContext().getCacheDir(), "updates");
     }
 
+    public static File getApkFile(Context context, long versionCode) {
+        return new File(getUpdatesDir(context), "SmartTube-Pretty-v" + versionCode + ".apk");
+    }
+
+    public static boolean isVerifiedApkCached(Context context, long versionCode, String expectedSha256) {
+        if (context == null || versionCode <= 0 || expectedSha256 == null) {
+            return false;
+        }
+        File targetFile = getApkFile(context, versionCode);
+        if (!targetFile.isFile()) {
+            return false;
+        }
+        try {
+            return UpdateVerifier.verifySha256(targetFile, expectedSha256);
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     public static void cleanupUpdatesDir(Context context) {
         File dir = getUpdatesDir(context);
         if (!dir.isDirectory()) {

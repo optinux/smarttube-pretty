@@ -36,8 +36,8 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
     private static final boolean TRANSLUCENT = true;
     private static final int TIMER_DELAY = 1000;
     // Override style value 'lb_error_message_max_lines'
-    private static final int NORMAL_MAX_LINES = 7;
-    private static final int EXPANDED_MAX_LINES = 15;
+    private static final int NORMAL_MAX_LINES = 5;
+    private static final int EXPANDED_MAX_LINES = 8;
     private static final float MAX_CARD_WIDTH_DP = 560f;
     private static final float MIN_CARD_WIDTH_DP = 360f;
     private static final Typeface TYPEFACE_BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD);
@@ -47,6 +47,7 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
     private final ErrorFragmentData mDialogData;
     private View mCardContainer;
     private TextView mTitleView;
+    private int mComputedMaxLines = -1;
     private boolean mEnteredOnce;
     private final MainFragmentAdapter<Fragment> mMainFragmentAdapter =
             new MainFragmentAdapter<Fragment>(this) {
@@ -200,6 +201,7 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
         messageView.setGravity(Gravity.CENTER);
         messageView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
         messageView.setLineSpacing(0f, 1.25f);
+        messageView.setEllipsize(TextUtils.TruncateAt.END);
         messageView.setMaxWidth(Math.max(0, maxCardWidthPx - cardPadH * 2));
         if (messageView.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
             ViewGroup.MarginLayoutParams msgLp = (ViewGroup.MarginLayoutParams) messageView.getLayoutParams();
@@ -214,20 +216,50 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
         }
 
         final int[] lastAvailWidth = {-1};
+        final int[] lastAvailHeight = {-1};
         root.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             int availWidth = Math.max(0, (right - left) - safeH * 2);
-            if (availWidth <= 0 || availWidth == lastAvailWidth[0]) {
+            int availHeight = Math.max(0, (bottom - top) - safeV * 2);
+            if (availWidth <= 0 && availHeight <= 0) {
                 return;
             }
-            lastAvailWidth[0] = availWidth;
-            int cappedCardWidth = Math.min(maxCardWidthPx, availWidth);
-            int maxContentWidth = Math.max(0, cappedCardWidth - cardPadH * 2);
-            container.setMinimumWidth(Math.min(minCardWidthPx, cappedCardWidth));
-            if (mTitleView != null) {
-                mTitleView.setMaxWidth(maxContentWidth);
+            if (availWidth > 0 && availWidth != lastAvailWidth[0]) {
+                lastAvailWidth[0] = availWidth;
+                int cappedCardWidth = Math.min(maxCardWidthPx, availWidth);
+                int maxContentWidth = Math.max(0, cappedCardWidth - cardPadH * 2);
+                container.setMinimumWidth(Math.min(minCardWidthPx, cappedCardWidth));
+                if (mTitleView != null) {
+                    mTitleView.setMaxWidth(maxContentWidth);
+                }
+                messageView.setMaxWidth(maxContentWidth);
             }
-            messageView.setMaxWidth(maxContentWidth);
+            if (availHeight > 0 && availHeight != lastAvailHeight[0]) {
+                lastAvailHeight[0] = availHeight;
+                updateMessageMaxLines(availHeight, cardPadV, density, imageView, messageView, buttonView);
+            }
         });
+    }
+
+    private void updateMessageMaxLines(
+            int availHeight,
+            int cardPadV,
+            float density,
+            @Nullable ImageView imageView,
+            @NonNull TextView messageView,
+            @Nullable Button buttonView) {
+        boolean hasImage = imageView != null && imageView.getVisibility() == View.VISIBLE;
+        boolean hasTitle = mTitleView != null && mTitleView.getVisibility() == View.VISIBLE;
+        boolean hasButton = buttonView != null && buttonView.getVisibility() == View.VISIBLE;
+        int reservedPx = cardPadV * 2
+                + Math.round(10f * density)
+                + (hasImage ? Math.round(78f * density) : 0)
+                + (hasTitle ? Math.round(72f * density) : 0)
+                + (hasButton ? Math.round(88f * density) : 0);
+        int remainingPx = Math.max(0, availHeight - reservedPx);
+        int lineHeight = Math.max(1, messageView.getLineHeight());
+        int baseMaxLines = hasImage ? NORMAL_MAX_LINES : EXPANDED_MAX_LINES;
+        mComputedMaxLines = Math.max(2, Math.min(baseMaxLines, remainingPx / lineHeight));
+        messageView.setMaxLines(mComputedMaxLines);
     }
 
     private void setDialogContent() {
@@ -266,9 +298,11 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
 
         TextView mTextView = (TextView) Helpers.getField(this, "mTextView");
         if (mTextView != null) {
-            if (mImageView != null) {
-                mTextView.setMaxLines(mImageView.getVisibility() == View.GONE ? EXPANDED_MAX_LINES : NORMAL_MAX_LINES);
-            }
+            int baseMaxLines = (mImageView != null && mImageView.getVisibility() == View.GONE)
+                    ? EXPANDED_MAX_LINES
+                    : NORMAL_MAX_LINES;
+            mTextView.setMaxLines(mComputedMaxLines > 0 ? Math.min(baseMaxLines, mComputedMaxLines) : baseMaxLines);
+            mTextView.setEllipsize(TextUtils.TruncateAt.END);
             mTextView.setTextColor(tvRedesign
                     ? ViewUtil.getTvOnSurfaceVariantColor(context)
                     : ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface));

@@ -9,6 +9,8 @@ import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.common.R;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -20,7 +22,7 @@ public final class UpdateManager {
     private static final long AUTO_CHECK_COOLDOWN_MS = 30 * 60 * 1000L; // 30 minutes
 
     public interface CheckCallback {
-        void onUpdateAvailable(UpdateManifest manifest, boolean requiresUpgrade);
+        void onUpdateAvailable(UpdateManifest manifest, boolean requiresUpgrade, boolean alreadyDownloaded);
         void onUpToDate();
         void onError(Exception error);
     }
@@ -33,10 +35,27 @@ public final class UpdateManager {
         void onError(Exception error);
     }
 
+    public interface InstallStartCallback {
+        void onPackageInstallerCommitted();
+        void onFallbackInstallerLaunched();
+        void onError(Exception error);
+    }
+
     public interface InstallListener {
+        void onInstallConfirmationLaunched();
         void onInstallSucceeded();
         void onInstallCancelled();
         void onInstallFailed(String message);
+    }
+
+    private static final class PendingCheck {
+        final boolean forceCheck;
+        final CheckCallback callback;
+
+        PendingCheck(boolean forceCheck, CheckCallback callback) {
+            this.forceCheck = forceCheck;
+            this.callback = callback;
+        }
     }
 
     @SuppressLint("StaticFieldLeak")
@@ -46,8 +65,9 @@ public final class UpdateManager {
     private final UpdateDownloader mDownloader;
     private final ExecutorService mExecutor;
     private final Handler mMainHandler;
+    private final List<PendingCheck> mPendingChecks = new ArrayList<>();
     private volatile InstallListener mInstallListener;
-    private volatile boolean mCheckInFlight;
+    private boolean mCheckInFlight;
 
     private UpdateManager(Context context) {
         mContext = context.getApplicationContext();
@@ -92,12 +112,20 @@ public final class UpdateManager {
             prefs.clearPendingInstall();
             mExecutor.execute(() -> UpdateDownloader.cleanupUpdatesDir(mContext));
         }
+        long skippedVersion = prefs.getSkippedVersionCode();
+        if (skippedVersion > 0 && installedVersion >= skippedVersion) {
+            prefs.clearSkippedVersionCode();
+        }
     }
 
     public void checkForUpdates(boolean forceCheck, CheckCallback callback) {
+        if (callback == null) {
+            return;
+        }
+
         String manifestUrl = getManifestUrl();
         if (manifestUrl == null) {
-            post(() -> callback.onUpToDate());
+            post(callback::onUpToDate);
             return;
         }
 
@@ -112,10 +140,13 @@ public final class UpdateManager {
             }
         }
 
-        if (mCheckInFlight) {
-            return;
+        synchronized (mPendingChecks) {
+            mPendingChecks.add(new PendingCheck(forceCheck, callback));
+            if (mCheckInFlight) {
+                return;
+            }
+            mCheckInFlight = true;
         }
-        mCheckInFlight = true;
 
         mExecutor.execute(() -> {
             try {
@@ -123,20 +154,56 @@ public final class UpdateManager {
                 prefs.setLastCheckTimeMs(System.currentTimeMillis());
 
                 long installedVersion = UpdateVerifier.getInstalledVersionCode(mContext);
-                if (installedVersion > 0 && manifest.getVersionCode() > installedVersion) {
-                    boolean requiresUpgrade = manifest.getMinSupportedVersionCode() > 0
-                            && installedVersion < manifest.getMinSupportedVersionCode();
-                    post(() -> callback.onUpdateAvailable(manifest, requiresUpgrade));
-                } else {
-                    post(callback::onUpToDate);
+                long skippedVersion = prefs.getSkippedVersionCode();
+                if (skippedVersion > 0 && installedVersion >= skippedVersion) {
+                    prefs.clearSkippedVersionCode();
+                    skippedVersion = -1L;
                 }
+
+                boolean updateAvailable = installedVersion > 0 && manifest.getVersionCode() > installedVersion;
+                boolean requiresUpgrade = updateAvailable
+                        && manifest.getMinSupportedVersionCode() > 0
+                        && installedVersion < manifest.getMinSupportedVersionCode();
+                boolean alreadyDownloaded = updateAvailable
+                        && UpdateDownloader.isVerifiedApkCached(mContext, manifest.getVersionCode(), manifest.getSha256());
+
+                final long finalSkippedVersion = skippedVersion;
+                final List<PendingCheck> callers = drainPendingChecks();
+                post(() -> {
+                    for (PendingCheck pending : callers) {
+                        if (updateAvailable) {
+                            boolean isSkipped = !pending.forceCheck
+                                    && !requiresUpgrade
+                                    && manifest.getVersionCode() == finalSkippedVersion;
+                            if (isSkipped) {
+                                pending.callback.onUpToDate();
+                            } else {
+                                pending.callback.onUpdateAvailable(manifest, requiresUpgrade, alreadyDownloaded);
+                            }
+                        } else {
+                            pending.callback.onUpToDate();
+                        }
+                    }
+                });
             } catch (Exception e) {
                 Log.w(TAG, "Update check failed: %s", e.getMessage());
-                post(() -> callback.onError(e));
-            } finally {
-                mCheckInFlight = false;
+                final List<PendingCheck> callers = drainPendingChecks();
+                post(() -> {
+                    for (PendingCheck pending : callers) {
+                        pending.callback.onError(e);
+                    }
+                });
             }
         });
+    }
+
+    private List<PendingCheck> drainPendingChecks() {
+        synchronized (mPendingChecks) {
+            List<PendingCheck> callers = new ArrayList<>(mPendingChecks);
+            mPendingChecks.clear();
+            mCheckInFlight = false;
+            return callers;
+        }
     }
 
     public UpdateDownloader.DownloadHandle downloadAndVerify(UpdateManifest manifest, DownloadCallback callback) {
@@ -145,7 +212,7 @@ public final class UpdateManager {
         mExecutor.execute(() -> {
             File downloadedFile = null;
             try {
-                String safeName = "SmartTube-Pretty-v" + manifest.getVersionCode() + ".apk";
+                String safeName = UpdateDownloader.getApkFile(mContext, manifest.getVersionCode()).getName();
                 downloadedFile = mDownloader.downloadApk(
                         mContext,
                         manifest.getApkUrl(),
@@ -183,6 +250,32 @@ public final class UpdateManager {
         return handle;
     }
 
+    /**
+     * Stages and commits the APK installation on a background thread so PackageInstaller I/O
+     * and fsync never block the UI thread.
+     */
+    public void installApk(File apkFile, long targetVersionCode, InstallStartCallback callback) {
+        mExecutor.execute(() -> {
+            try {
+                boolean committedSession = UpdateInstaller.install(mContext, apkFile, targetVersionCode);
+                if (callback != null) {
+                    post(() -> {
+                        if (committedSession) {
+                            callback.onPackageInstallerCommitted();
+                        } else {
+                            callback.onFallbackInstallerLaunched();
+                        }
+                    });
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Install launch failed: %s", e.getMessage());
+                if (callback != null) {
+                    post(() -> callback.onError(e));
+                }
+            }
+        });
+    }
+
     public interface SimpleFileCallback {
         void onSuccess(File file);
         void onError(Exception error);
@@ -208,6 +301,13 @@ public final class UpdateManager {
         return handle;
     }
 
+    void notifyInstallConfirmationLaunched() {
+        InstallListener listener = mInstallListener;
+        if (listener != null) {
+            post(listener::onInstallConfirmationLaunched);
+        }
+    }
+
     void notifyInstallSucceeded() {
         InstallListener listener = mInstallListener;
         if (listener != null) {
@@ -222,11 +322,13 @@ public final class UpdateManager {
         }
     }
 
-    void notifyInstallFailed(String message) {
+    boolean notifyInstallFailed(String message) {
         InstallListener listener = mInstallListener;
         if (listener != null) {
             post(() -> listener.onInstallFailed(message));
+            return true;
         }
+        return false;
     }
 
     private void post(Runnable runnable) {

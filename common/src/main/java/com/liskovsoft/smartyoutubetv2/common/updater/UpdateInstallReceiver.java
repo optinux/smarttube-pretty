@@ -34,9 +34,13 @@ public class UpdateInstallReceiver extends BroadcastReceiver {
                 confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 try {
                     context.startActivity(confirmIntent);
+                    UpdateManager.instance(context).notifyInstallConfirmationLaunched();
                 } catch (Exception e) {
                     Log.e(TAG, "Failed to launch installer confirmation: %s", e.getMessage());
-                    UpdateManager.instance(context).notifyInstallFailed(e.getMessage());
+                    if (!UpdateManager.instance(context).notifyInstallFailed(e.getMessage())) {
+                        MessageHelpers.showLongMessage(context,
+                                e.getMessage() != null ? e.getMessage() : context.getString(R.string.update_install_failed));
+                    }
                 }
             }
             return;
@@ -55,8 +59,9 @@ public class UpdateInstallReceiver extends BroadcastReceiver {
             String detail = message != null && !message.trim().isEmpty()
                     ? message
                     : context.getString(R.string.update_install_failed);
-            MessageHelpers.showLongMessage(context, detail);
-            UpdateManager.instance(context).notifyInstallFailed(detail);
+            if (!UpdateManager.instance(context).notifyInstallFailed(detail)) {
+                MessageHelpers.showLongMessage(context, detail);
+            }
         } else {
             UpdateManager.instance(context).notifyInstallCancelled();
         }

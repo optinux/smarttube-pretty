@@ -163,10 +163,16 @@ jobs:
 
           try:
               log_output = subprocess.check_output(
-                  ["git", "log", "-n", "10", "--pretty=format:%s"],
+                  ["git", "log", "-n", "10", "--no-merges", "--pretty=format:%s"],
                   text=True,
               )
               changelog = [line.strip() for line in log_output.splitlines() if line.strip()]
+              if not changelog:
+                  log_output = subprocess.check_output(
+                      ["git", "log", "-n", "10", "--pretty=format:%s"],
+                      text=True,
+                  )
+                  changelog = [line.strip() for line in log_output.splitlines() if line.strip()]
           except Exception:
               changelog = [f"Release {version_name}"]
 

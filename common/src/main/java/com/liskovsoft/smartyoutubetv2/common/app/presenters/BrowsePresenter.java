@@ -602,6 +602,27 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         getView().addSection(0, newSection);
     }
 
+    public void unpinErrorItem(String title) {
+        if (title == null) {
+            return;
+        }
+
+        int id = title.hashCode();
+        BrowseSection target = null;
+        for (BrowseSection section : mErrorSections) {
+            if (section.getId() == id) {
+                target = section;
+                break;
+            }
+        }
+        if (target != null) {
+            mErrorSections.remove(target);
+            if (getView() != null) {
+                getView().removeSection(target);
+            }
+        }
+    }
+
     private void appendToSections(String title, int resId, ErrorFragmentData data) {
         int id = title.hashCode();
         Helpers.removeIf(mSections, section -> section.getId() == id);
