@@ -14,7 +14,6 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.TrackSelectorUtil;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
-import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
@@ -54,38 +53,27 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
 
     public void showVideoAndAudio() {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
-        boolean userFriendly = MainUIData.instance(getContext()).isUserFriendlyUiEnabled();
 
         settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_video_quality));
-        if (!userFriendly) {
-            appendVideoPresetsCategory(settingsPresenter);
-        }
+        appendVideoPresetsCategory(settingsPresenter);
         appendPlaybackModeCategory(settingsPresenter);
         appendVideoSpeedCategory(settingsPresenter);
-        if (!userFriendly) {
-            appendVideoBufferCategory(settingsPresenter);
-        }
+        appendVideoBufferCategory(settingsPresenter);
         appendBackgroundPlaybackCategory(settingsPresenter);
 
         settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_screen_aspect));
         appendVideoZoomCategory(settingsPresenter);
-        if (!userFriendly) {
-            appendPixelRatioCategory(settingsPresenter);
-        }
+        appendPixelRatioCategory(settingsPresenter);
 
         settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_audio));
         appendAudioLanguageCategory(settingsPresenter);
-        if (!userFriendly) {
-            appendAudioDelayCategory(settingsPresenter);
-        }
+        appendAudioDelayCategory(settingsPresenter);
         appendMasterVolumeCategory(settingsPresenter);
-        if (!userFriendly) {
-            appendAudioBehaviorCategory(settingsPresenter);
+        appendAudioBehaviorCategory(settingsPresenter);
 
-            settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_advanced_compat));
-            appendCodecAndFormatTweaksCategory(settingsPresenter);
-            appendDeveloperCategory(settingsPresenter);
-        }
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_advanced_compat));
+        appendCodecAndFormatTweaksCategory(settingsPresenter);
+        appendDeveloperCategory(settingsPresenter);
 
         settingsPresenter.showDialog(getContext().getString(R.string.settings_video_audio), mOnFinish);
     }

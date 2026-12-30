@@ -81,27 +81,22 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
 
     public void showBrowseAndContent() {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
-        boolean userFriendly = mMainUIData.isUserFriendlyUiEnabled();
 
         settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_startup_sidebar));
         appendBootToSection(settingsPresenter);
-        if (!userFriendly) {
-            appendEnabledSections(settingsPresenter);
-        }
+        appendEnabledSections(settingsPresenter);
 
         settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_content_filters));
         appendHideShortsCategory(settingsPresenter);
         appendHideWatchedAndMixesCategory(settingsPresenter);
         appendHideLiveAndUpcomingCategory(settingsPresenter);
 
-        if (!userFriendly) {
-            settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_channels_playlists));
-            appendChannelSortingCategory(settingsPresenter);
-            appendChannelsAndPlaylistsCategory(settingsPresenter);
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_channels_playlists));
+        appendChannelSortingCategory(settingsPresenter);
+        appendChannelsAndPlaylistsCategory(settingsPresenter);
 
-            settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_menus));
-            appendContextMenuItemsCategory(settingsPresenter);
-        }
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_menus));
+        appendContextMenuItemsCategory(settingsPresenter);
 
         settingsPresenter.showDialog(getContext().getString(R.string.settings_browse_content), mOnFinish);
     }
@@ -124,25 +119,22 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
 
     public void showSystemAndPrivacy() {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
-        boolean userFriendly = mMainUIData.isUserFriendlyUiEnabled();
 
         settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_privacy_parental));
         appendHistoryCategory(settingsPresenter);
         appendPrivacyAndParentalSwitches(settingsPresenter);
 
-        if (!userFriendly) {
-            settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_screen_system));
-            appendScreenDimmingAmountCategory(settingsPresenter);
-            appendScreenDimmingTimeoutCategory(settingsPresenter);
-            appendScreenAndSystemSwitches(settingsPresenter);
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_screen_system));
+        appendScreenDimmingAmountCategory(settingsPresenter);
+        appendScreenDimmingTimeoutCategory(settingsPresenter);
+        appendScreenAndSystemSwitches(settingsPresenter);
 
-            settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_network));
-            appendNetworkErrorFixing(settingsPresenter);
-            appendProxyManager(settingsPresenter);
-            appendConscrypt(settingsPresenter);
-            appendDNSCategory(settingsPresenter);
-            appendNetworkEngineCategory(settingsPresenter);
-        }
+        settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_network));
+        appendNetworkErrorFixing(settingsPresenter);
+        appendProxyManager(settingsPresenter);
+        appendConscrypt(settingsPresenter);
+        appendDNSCategory(settingsPresenter);
+        appendNetworkEngineCategory(settingsPresenter);
 
         settingsPresenter.showDialog(getContext().getString(R.string.settings_system_privacy), mOnFinish);
     }

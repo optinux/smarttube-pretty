@@ -32,7 +32,6 @@ import com.liskovsoft.sharedutils.helpers.KeyHelpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.sharedutils.helpers.PermissionHelpers;
 import com.liskovsoft.smartyoutubetv2.common.misc.MotherActivity;
-import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SearchData;
 import com.liskovsoft.smartyoutubetv2.tv.BuildConfig;
 import com.liskovsoft.smartyoutubetv2.tv.R;
@@ -140,18 +139,6 @@ public class ChannelHeaderPresenter extends RowPresenter {
         View header = holder.view;
         Context context = header.getContext();
         boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
-        if (tvRedesign && MainUIData.instance(context).isUserFriendlyUiEnabled()) {
-            View searchFrame = header.findViewById(R.id.lb_search_frame);
-            if (searchFrame != null) {
-                searchFrame.setVisibility(View.GONE);
-            }
-            header.setFocusable(false);
-            header.setFocusableInTouchMode(false);
-            if (header instanceof ViewGroup) {
-                ((ViewGroup) header).setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
-            }
-            return;
-        }
         SearchData searchData = SearchData.instance(context);
         mIsKeyboardAutoShowEnabled = searchData.isKeyboardAutoShowEnabled();
         mIsKeyboardFixEnabled = searchData.isKeyboardFixEnabled();
@@ -544,21 +531,6 @@ public class ChannelHeaderPresenter extends RowPresenter {
         ChannelHeaderViewHolder headerVh = vh instanceof ChannelHeaderViewHolder ? (ChannelHeaderViewHolder) vh : null;
         SearchBar searchBar = headerVh != null ? headerVh.mSearchBar : vh.view.findViewById(R.id.lb_search_bar);
         Context context = searchBar.getContext();
-        if (ViewUtil.isTvRedesignEnabled(context) && MainUIData.instance(context).isUserFriendlyUiEnabled()) {
-            if (headerVh != null) {
-                bindHeaderText(
-                        context,
-                        headerVh.mHeaderInfoContainer,
-                        headerVh.mHeaderTitleView,
-                        headerVh.mHeaderMetaView,
-                        provider.getChannelName(),
-                        provider.getChannelMetadata());
-            } else {
-                bindHeaderText(vh.view, provider.getChannelName(), provider.getChannelMetadata());
-            }
-            releaseSpeechRecognizer(vh, searchBar);
-            return;
-        }
         SearchOrbView searchOrbView = headerVh != null ? headerVh.mSearchOrb : searchBar.findViewById(R.id.lb_search_bar_search_orb);
         SpeechOrbView speechOrbView = headerVh != null ? headerVh.mSpeechOrb : searchBar.findViewById(R.id.lb_search_bar_speech_orb);
         SearchEditText searchTextEditor = headerVh != null ? headerVh.mSearchTextEditor : searchBar.findViewById(R.id.lb_search_text_editor);

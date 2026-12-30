@@ -925,9 +925,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
 
         void setQualityInfo(String content) {
             if (content != null) {
-                boolean show = mPlayerData.isQualityInfoEnabled()
-                        && !com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData.instance(mQualityInfo.getContext()).isUserFriendlyUiEnabled();
-                if (show) {
+                if (mPlayerData.isQualityInfoEnabled()) {
                     mQualityInfo.setText(content);
                     if (mQualityInfo.getVisibility() != View.VISIBLE) {
                         mQualityInfo.setVisibility(View.VISIBLE);

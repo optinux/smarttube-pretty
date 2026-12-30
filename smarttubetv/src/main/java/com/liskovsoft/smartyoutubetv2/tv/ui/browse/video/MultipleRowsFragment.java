@@ -488,13 +488,6 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         if (mRowsAdapter == null || mHeroSpotlightRow == null) {
             return;
         }
-        if (getMainUIData().isUserFriendlyUiEnabled()) {
-            if (mShelfChipRow != null) {
-                mRowsAdapter.remove(mShelfChipRow);
-                mShelfChipRow = null;
-            }
-            return;
-        }
         int insertOffset = (mShelfChipRow == null) ? 1 : 0;
         List<ChipItem> chips = new ArrayList<>();
         int listRowCount = 0;

@@ -23,7 +23,6 @@ import com.bumptech.glide.request.target.Target;
 import com.bumptech.glide.request.transition.Transition;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
-import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.tweaks.MaxControlsVideoPlayerGlue;
@@ -80,16 +79,6 @@ import java.util.concurrent.TimeUnit;
  */
 public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> implements OnActionLongClickedListener {
     private static final long TEN_SECONDS = TimeUnit.SECONDS.toMillis(10);
-    private static final int USER_FRIENDLY_PLAYER_BUTTONS =
-            PlayerTweaksData.PLAYER_BUTTON_PLAY_PAUSE
-                    | PlayerTweaksData.PLAYER_BUTTON_PREVIOUS
-                    | PlayerTweaksData.PLAYER_BUTTON_NEXT
-                    | PlayerTweaksData.PLAYER_BUTTON_VIDEO_SPEED
-                    | PlayerTweaksData.PLAYER_BUTTON_HIGH_QUALITY
-                    | PlayerTweaksData.PLAYER_BUTTON_SUBTITLES
-                    | PlayerTweaksData.PLAYER_BUTTON_LIKE
-                    | PlayerTweaksData.PLAYER_BUTTON_OPEN_CHANNEL
-                    | PlayerTweaksData.PLAYER_BUTTON_SUBSCRIBE;
     private static final String TAG = VideoPlayerGlue.class.getSimpleName();
     private final PlaybackControlsRow.SkipPreviousAction mSkipPreviousAction;
     private final PlaybackControlsRow.SkipNextAction mSkipNextAction;
@@ -99,7 +88,6 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
     private final OnActionClickedListener mActionListener;
     private final PlayerTweaksData mPlayerTweaksData;
     private final GeneralData mGeneralData;
-    private final MainUIData mMainUIData;
     private int mPreviousAction = KeyEvent.ACTION_UP;
     private CustomTarget<Drawable> mChannelIconTarget;
 
@@ -111,7 +99,6 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
 
         mPlayerTweaksData = PlayerTweaksData.instance(getContext());
         mGeneralData = GeneralData.instance(getContext());
-        mMainUIData = MainUIData.instance(getContext());
 
         mActionListener = actionListener;
 
@@ -151,68 +138,61 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         putAction(new SoundOffAction(context));
     }
 
-    private boolean isButtonEnabled(int buttonFlag) {
-        if (mMainUIData.isUserFriendlyUiEnabled()) {
-            return (USER_FRIENDLY_PLAYER_BUTTONS & buttonFlag) == buttonFlag;
-        }
-        return mPlayerTweaksData.isPlayerButtonEnabled(buttonFlag);
-    }
-
     @Override
     protected void onCreatePrimaryActions(ArrayObjectAdapter adapter) {
         // Order matters, super.onCreatePrimaryActions() will create the play / pause action.
         // Will display as follows:
         // play/pause, previous, rewind, fast forward, next
         //   > /||      |<        <<        >>         >|
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PLAY_PAUSE)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PLAY_PAUSE)) {
             super.onCreatePrimaryActions(adapter);
         }
 
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PREVIOUS)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PREVIOUS)) {
             adapter.add(mSkipPreviousAction);
         }
         //adapter.add(mRewindAction);
         //adapter.add(mFastForwardAction);
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_NEXT)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_NEXT)) {
             adapter.add(mSkipNextAction);
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_REPEAT_MODE)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_REPEAT_MODE)) {
             adapter.add(mActions.get(R.id.action_repeat));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_SPEED)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_SPEED)) {
             adapter.add(mActions.get(R.id.action_video_speed));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PIP)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PIP)) {
             adapter.add(mActions.get(R.id.action_pip));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SCREEN_DIMMING)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SCREEN_DIMMING)) {
             adapter.add(mActions.get(R.id.action_screen_dimming));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_CHAT)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_CHAT)) {
             adapter.add(mActions.get(R.id.action_chat));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SEARCH)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SEARCH)) {
             adapter.add(mActions.get(R.id.action_search));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SHARE)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SHARE)) {
             adapter.add(mActions.get(R.id.action_share));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SEEK_INTERVAL)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SEEK_INTERVAL)) {
             adapter.add(mActions.get(R.id.action_seek_interval));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_ZOOM)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_ZOOM)) {
             adapter.add(mActions.get(R.id.action_video_zoom));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_ROTATE)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_ROTATE)) {
             adapter.add(mActions.get(R.id.action_rotate));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_FLIP)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_FLIP)) {
             adapter.add(mActions.get(R.id.action_flip));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SOUND_OFF)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SOUND_OFF)) {
             adapter.add(mActions.get(R.id.action_sound_off));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_AFR)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_AFR)) {
             adapter.add(mActions.get(R.id.action_afr));
         }
     }
@@ -226,37 +206,37 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         // Origin: {@link androidx.leanback.widget.ControlBarPresenter#MAX_CONTROLS}
         // Custom mod: {@link com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.ControlBarPresenter#MAX_CONTROLS}
 
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_HIGH_QUALITY)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_HIGH_QUALITY)) {
             adapter.add(mActions.get(R.id.lb_control_high_quality));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_OPEN_CHANNEL)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_OPEN_CHANNEL)) {
             adapter.add(mActions.get(R.id.action_channel));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_LIKE)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_LIKE)) {
             adapter.add(mActions.get(R.id.action_thumbs_up));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_DISLIKE)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_DISLIKE)) {
             adapter.add(mActions.get(R.id.action_thumbs_down));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SUBTITLES)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SUBTITLES)) {
             adapter.add(mActions.get(R.id.lb_control_closed_captioning));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_ADD_TO_PLAYLIST)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_ADD_TO_PLAYLIST)) {
             adapter.add(mActions.get(R.id.action_playlist_add));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SUBSCRIBE)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SUBSCRIBE)) {
             adapter.add(mActions.get(R.id.action_subscribe));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_INFO)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_INFO)) {
             adapter.add(mActions.get(R.id.action_info));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PLAYBACK_QUEUE)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PLAYBACK_QUEUE)) {
             adapter.add(mActions.get(R.id.action_playback_queue));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_CONTENT_BLOCK)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_CONTENT_BLOCK)) {
             adapter.add(mActions.get(R.id.action_content_block));
         }
-        if (isButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_STATS)) {
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_VIDEO_STATS)) {
             adapter.add(mActions.get(R.id.action_video_stats));
         }
     }
@@ -560,9 +540,7 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
      * Long press actions usually more important than short ones. So, try to use it first in case long click is disabled.
      */
     private boolean checkShortActionDisabled(Action action) {
-        if (!mMainUIData.isUserFriendlyUiEnabled()
-                && !mGeneralData.isOkButtonLongPressDisabled()
-                && mPlayerTweaksData.isButtonLongClickEnabled()) {
+        if (!mGeneralData.isOkButtonLongPressDisabled() && mPlayerTweaksData.isButtonLongClickEnabled()) {
             return false;
         }
 

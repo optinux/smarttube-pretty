@@ -303,43 +303,6 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         refreshSections(selectSection);
     }
 
-    private int resolveBootSectionId() {
-        int bootSectionId = getSidebarService().getBootSectionId();
-
-        // Empty Home on first run fix. Switch to something non-empty.
-        if (!getSignInService().isSigned() && VideoStateService.instance(getContext()).isEmpty()) {
-            bootSectionId = MediaGroup.TYPE_MUSIC;
-        }
-
-        return bootSectionId;
-    }
-
-    private boolean isSectionAllowedInUserFriendlyUi(int sectionId, int bootSectionId) {
-        return sectionId == MediaGroup.TYPE_HOME
-                || sectionId == MediaGroup.TYPE_SUBSCRIPTIONS
-                || sectionId == MediaGroup.TYPE_SHORTS
-                || sectionId == MediaGroup.TYPE_HISTORY
-                || sectionId == MediaGroup.TYPE_USER_PLAYLISTS
-                || sectionId == MediaGroup.TYPE_SETTINGS
-                || (sectionId == MediaGroup.TYPE_MUSIC && bootSectionId == MediaGroup.TYPE_MUSIC);
-    }
-
-    private boolean isSectionVisible(BrowseSection section, int bootSectionId) {
-        if (section == null || !section.isEnabled()) {
-            return false;
-        }
-        if (!getMainUIData().isUserFriendlyUiEnabled() || !section.isDefault()) {
-            return true;
-        }
-        return isSectionAllowedInUserFriendlyUi(section.getId(), bootSectionId);
-    }
-
-    private boolean isHiddenByUserFriendlyUi(int sectionId) {
-        return getMainUIData().isUserFriendlyUiEnabled()
-                && mSectionsMapping.containsKey(sectionId)
-                && !isSectionAllowedInUserFriendlyUi(sectionId, resolveBootSectionId());
-    }
-
     private void refreshSections(boolean selectSection) {
         if (getView() == null) {
             return;
@@ -348,10 +311,12 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         // clean up (profile changed etc)
         getView().removeAllSections();
 
-        int bootSectionId = resolveBootSectionId();
-        mBootSectionIndex = 0;
-        boolean bootSectionMatched = false;
-        int homeSectionIndex = -1;
+        int bootSectionId = getSidebarService().getBootSectionId();
+
+        // Empty Home on first run fix. Switch to something non-empty.
+        if (!getSignInService().isSigned() && VideoStateService.instance(getContext()).isEmpty()) {
+            bootSectionId = MediaGroup.TYPE_MUSIC;
+        }
 
         int index = 0;
 
@@ -364,22 +329,14 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                 section.setEnabled(true);
             }
 
-            if (isSectionVisible(section, bootSectionId)) {
+            if (section.isEnabled()) {
                 if (section.getId() == bootSectionId) {
                     mBootSectionIndex = index;
-                    bootSectionMatched = true;
-                }
-                if (section.getId() == MediaGroup.TYPE_HOME) {
-                    homeSectionIndex = index;
                 }
                 getView().addSection(index++, section);
             } else {
                 getView().removeSection(section);
             }
-        }
-
-        if (!bootSectionMatched && homeSectionIndex != -1) {
-            mBootSectionIndex = homeSectionIndex;
         }
 
         if (selectSection) {
@@ -1046,9 +1003,8 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
             }
         }
 
-        int bootSectionId = resolveBootSectionId();
         for (BrowseSection section : mSections) {
-            if (isSectionVisible(section, bootSectionId)) {
+            if (section.isEnabled()) {
                 sectionIndex++;
                 if (section.getId() == sectionId) {
                     return sectionIndex;
@@ -1177,7 +1133,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
         int sectionIndex = findSectionIndex(sectionId);
 
-        if (sectionIndex == -1 && !isHiddenByUserFriendlyUi(sectionId)) {
+        if (sectionIndex == -1) {
             enableSection(sectionId, true);
             sectionIndex = findSectionIndex(sectionId);
             getSidebarService().enableSection(sectionId, false); // enable temporally (till restart)

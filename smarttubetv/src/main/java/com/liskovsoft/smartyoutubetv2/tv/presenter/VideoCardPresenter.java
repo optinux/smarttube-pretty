@@ -99,10 +99,9 @@ public class VideoCardPresenter extends LongClickPresenter {
             mCardPreviewType = getCardPreviewType(context);
             mThumbQuality = getThumbQuality(context);
 
-            boolean userFriendly = uiData.isUserFriendlyUiEnabled();
-            mIsCardMultilineTitleEnabled = userFriendly || isCardMultilineTitleEnabled(context);
-            mIsCardMultilineSubtitleEnabled = !userFriendly && isCardMultilineSubtitleEnabled(context);
-            mIsCardTextAutoScrollEnabled = !userFriendly && isCardTextAutoScrollEnabled(context);
+            mIsCardMultilineTitleEnabled = isCardMultilineTitleEnabled(context);
+            mIsCardMultilineSubtitleEnabled = isCardMultilineSubtitleEnabled(context);
+            mIsCardTextAutoScrollEnabled = isCardTextAutoScrollEnabled(context);
             mCardTextScrollSpeed = getCardTextScrollSpeed(context);
 
             updateDimensions(context);

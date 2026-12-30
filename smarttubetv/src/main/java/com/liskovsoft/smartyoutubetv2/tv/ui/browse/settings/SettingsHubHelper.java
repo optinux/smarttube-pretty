@@ -79,8 +79,6 @@ final class SettingsHubHelper {
             return entries;
         }
 
-        boolean userFriendly = MainUIData.instance(ctx).isUserFriendlyUiEnabled();
-
         List<SettingsItem> accountGroup = new ArrayList<>();
         List<SettingsItem> appearanceGroup = new ArrayList<>();
         List<SettingsItem> playbackGroup = new ArrayList<>();
@@ -92,14 +90,6 @@ final class SettingsHubHelper {
                 continue;
             }
             int id = resolveItemId(item);
-            if (userFriendly && (id == SettingsItem.ID_SEARCH
-                    || id == SettingsItem.ID_PLAYER_CONTROLS
-                    || id == SettingsItem.ID_AFR
-                    || id == SettingsItem.ID_DEARROW
-                    || id == SettingsItem.ID_REMOTE_KEYS
-                    || id == SettingsItem.ID_BACKUP)) {
-                continue;
-            }
             if (id == SettingsItem.ID_ACCOUNTS || id == SettingsItem.ID_LANGUAGE) {
                 accountGroup.add(item);
             } else if (id == SettingsItem.ID_APPEARANCE || id == SettingsItem.ID_BROWSE || id == SettingsItem.ID_SEARCH) {

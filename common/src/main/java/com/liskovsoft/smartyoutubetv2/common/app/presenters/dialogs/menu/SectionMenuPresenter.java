@@ -96,9 +96,7 @@ public class SectionMenuPresenter extends BaseMenuPresenter {
         appendReturnToBackgroundVideoButton();
         appendRefreshButton();
         appendUnpinVideoFromSidebarButton();
-        if (!MainUIData.instance(getContext()).isUserFriendlyUiEnabled()) {
-            appendUnpinSectionFromSidebarButton();
-        }
+        appendUnpinSectionFromSidebarButton();
         appendMarkAllChannelsWatchedButton();
         appendAccountSelectionButton();
         appendMoveSectionButton();
@@ -129,9 +127,7 @@ public class SectionMenuPresenter extends BaseMenuPresenter {
         appendReturnToBackgroundVideoButton();
         appendRefreshButton();
         appendUnpinVideoFromSidebarButton();
-        if (!MainUIData.instance(getContext()).isUserFriendlyUiEnabled()) {
-            appendUnpinSectionFromSidebarButton();
-        }
+        appendUnpinSectionFromSidebarButton();
         appendAccountSelectionButton();
         appendMoveSectionButton();
         appendRenameSectionButton();
@@ -275,15 +271,6 @@ public class SectionMenuPresenter extends BaseMenuPresenter {
     }
 
     @Override
-    protected boolean isMenuItemEnabled(MainUIData mainUIData, long menuItem) {
-        if (mainUIData.isUserFriendlyUiEnabled()) {
-            return menuItem == MainUIData.MENU_ITEM_PIN_TO_SIDEBAR
-                    || menuItem == MainUIData.MENU_ITEM_CLEAR_HISTORY;
-        }
-        return super.isMenuItemEnabled(mainUIData, menuItem);
-    }
-
-    @Override
     protected void updateEnabledMenuItems() {
         super.updateEnabledMenuItems();
 
@@ -291,10 +278,10 @@ public class SectionMenuPresenter extends BaseMenuPresenter {
 
         mIsReturnToBackgroundVideoEnabled = true;
         mIsRefreshEnabled = true;
-        mIsMarkAllChannelsWatchedEnabled = !mainUIData.isUserFriendlyUiEnabled();
-        mIsMoveSectionUpEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_MOVE_SECTION_UP);
-        mIsMoveSectionDownEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_MOVE_SECTION_DOWN);
-        mIsRenameSectionEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_RENAME_SECTION);
+        mIsMarkAllChannelsWatchedEnabled = true;
+        mIsMoveSectionUpEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_MOVE_SECTION_UP);
+        mIsMoveSectionDownEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_MOVE_SECTION_DOWN);
+        mIsRenameSectionEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_RENAME_SECTION);
     }
 
     private void initMenuMapping() {
@@ -310,9 +297,6 @@ public class SectionMenuPresenter extends BaseMenuPresenter {
 
     private void appendContextMenuItem(ContextMenuProvider provider) {
         MainUIData mainUIData = MainUIData.instance(getContext());
-        if (mainUIData.isUserFriendlyUiEnabled()) {
-            return;
-        }
         if (mainUIData.isMenuItemEnabled(provider.getId()) && provider.isEnabled(getVideo())) {
             mDialogPresenter.appendSingleButton(
                     UiOptionItem.from(getContext().getString(provider.getTitleResId()), optionItem -> provider.onClicked(getVideo(), getCallback()))

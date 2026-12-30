@@ -1012,10 +1012,6 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
             result = TextUtils.concat( result, " ", Video.TERTIARY_TEXT_DELIM, " ", Utils.color(getContext().getString(R.string.badge_live), ContextCompat.getColor(getContext(), R.color.m3_badge_live_bg)));
         }
 
-        if (getContext() != null && MainUIData.instance(getContext()).isUserFriendlyUiEnabled()) {
-            return result;
-        }
-
         if (getContext() != null && video.likeCount != null) {
             result = TextUtils.concat(result, " ", Video.TERTIARY_TEXT_DELIM, " ", video.likeCount, Helpers.NON_BREAKING_SPACE, Helpers.THUMB_UP); // color of thumb cannot be changed
         }

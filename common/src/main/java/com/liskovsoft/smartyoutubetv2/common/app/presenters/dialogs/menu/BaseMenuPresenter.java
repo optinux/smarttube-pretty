@@ -533,22 +533,18 @@ public abstract class BaseMenuPresenter extends BasePresenter<Void> {
         getDialogPresenter().appendSingleButton(AppDialogUtil.createExcludeFromContentBlockButton(getContext(), original, mServiceManager, this::closeDialog));
     }
 
-    protected boolean isMenuItemEnabled(MainUIData mainUIData, long menuItem) {
-        return mainUIData.isMenuItemEnabled(menuItem);
-    }
-
     protected void updateEnabledMenuItems() {
         MainUIData mainUIData = MainUIData.instance(getContext());
         
-        mIsPinToSidebarEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_PIN_TO_SIDEBAR);
-        mIsSaveRemovePlaylistEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_SAVE_REMOVE_PLAYLIST);
-        mIsCreatePlaylistEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_CREATE_PLAYLIST);
-        mIsRenamePlaylistEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_RENAME_PLAYLIST);
-        mIsAccountSelectionEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_SELECT_ACCOUNT);
-        mIsAddToNewPlaylistEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_ADD_TO_NEW_PLAYLIST);
-        mIsToggleHistoryEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_TOGGLE_HISTORY);
-        mIsClearHistoryEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_CLEAR_HISTORY);
-        mIsUpdateCheckEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_UPDATE_CHECK);
-        mIsExcludeFromContentBlockEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_EXCLUDE_FROM_CONTENT_BLOCK);
+        mIsPinToSidebarEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_PIN_TO_SIDEBAR);
+        mIsSaveRemovePlaylistEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_SAVE_REMOVE_PLAYLIST);
+        mIsCreatePlaylistEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_CREATE_PLAYLIST);
+        mIsRenamePlaylistEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_RENAME_PLAYLIST);
+        mIsAccountSelectionEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_SELECT_ACCOUNT);
+        mIsAddToNewPlaylistEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_ADD_TO_NEW_PLAYLIST);
+        mIsToggleHistoryEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_TOGGLE_HISTORY);
+        mIsClearHistoryEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_CLEAR_HISTORY);
+        mIsUpdateCheckEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_UPDATE_CHECK);
+        mIsExcludeFromContentBlockEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_EXCLUDE_FROM_CONTENT_BLOCK);
     }
 }

@@ -8,7 +8,6 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem;
-import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
 
 import java.util.HashSet;
@@ -45,35 +44,26 @@ public class HQDialogController extends BasePlayerController {
     }
 
     private void onHighQualityClicked() {
-        boolean userFriendly = MainUIData.instance(getContext()).isUserFriendlyUiEnabled();
-        mCategoriesInt.clear();
-
         fitVideoIntoDialog();
 
-        addQualityCategories(userFriendly);
+        addQualityCategories();
         addAudioLanguage();
-        if (!userFriendly) {
-            addPresetsCategory();
-        }
+        addPresetsCategory();
         addVideoZoomCategory();
-        if (!userFriendly) {
-            addNetworkEngine();
-            addVideoBufferCategory();
-            addAudioDelayCategory();
-            addPitchEffectCategory();
-        }
+        addNetworkEngine();
+        addVideoBufferCategory();
+        addAudioDelayCategory();
+        addPitchEffectCategory();
         addSleepTimerCategory();
         //addBackgroundPlaybackCategory();
 
         appendOptions(mCategoriesInt);
-        if (!userFriendly) {
-            appendOptions(mCategories);
-        }
+        appendOptions(mCategories);
 
         mAppDialogPresenter.showDialog(getContext().getString(R.string.playback_settings), this::onDialogHide);
     }
 
-    private void addQualityCategories(boolean userFriendly) {
+    private void addQualityCategories() {
         if (getPlayer() == null) {
             return;
         }
@@ -81,20 +71,19 @@ public class HQDialogController extends BasePlayerController {
         List<FormatItem> videoFormats = getPlayer().getVideoFormats();
         String videoFormatsTitle = getContext().getString(R.string.title_video_formats);
 
+        List<FormatItem> audioFormats = getPlayer().getAudioFormats();
+        String audioFormatsTitle = getContext().getString(R.string.title_audio_formats);
+
         addCategoryInt(OptionCategory.from(
                 VIDEO_FORMATS_ID,
                 OptionCategory.TYPE_RADIO_LIST,
                 videoFormatsTitle,
                 UiOptionItem.from(videoFormats, this::selectFormatOption, getContext().getString(R.string.option_disabled))));
-        if (!userFriendly) {
-            List<FormatItem> audioFormats = getPlayer().getAudioFormats();
-            String audioFormatsTitle = getContext().getString(R.string.title_audio_formats);
-            addCategoryInt(OptionCategory.from(
-                    AUDIO_FORMATS_ID,
-                    OptionCategory.TYPE_RADIO_LIST,
-                    audioFormatsTitle,
-                    UiOptionItem.from(audioFormats, this::selectFormatOption, getContext().getString(R.string.option_disabled))));
-        }
+        addCategoryInt(OptionCategory.from(
+                AUDIO_FORMATS_ID,
+                OptionCategory.TYPE_RADIO_LIST,
+                audioFormatsTitle,
+                UiOptionItem.from(audioFormats, this::selectFormatOption, getContext().getString(R.string.option_disabled))));
     }
 
     private void selectFormatOption(OptionItem option) {

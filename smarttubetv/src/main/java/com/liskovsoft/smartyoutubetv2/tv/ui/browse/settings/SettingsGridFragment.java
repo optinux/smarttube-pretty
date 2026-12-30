@@ -40,7 +40,6 @@ import com.liskovsoft.sharedutils.locale.LocaleUtility;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsItem;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
-import com.liskovsoft.smartyoutubetv2.common.app.presenters.BrowsePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.settings.MainUISettingsPresenter;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.DeArrowData;
@@ -803,7 +802,6 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         int onSurface = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
         int onSurfaceVariant = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
         M3QuickToggleRow.ThemeTokens rowTokens = M3QuickToggleRow.ThemeTokens.resolve(ctx);
-        boolean userFriendly = uiData.isUserFriendlyUiEnabled();
 
         // Header
         TextView heading = new TextView(ctx);
@@ -920,35 +918,10 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         // Section: Interface & Cards
         InlineOptionsRenderer.addSectionHeader(ctx, mDetailContainer, getString(R.string.settings_qc_sec_interface), true);
 
-        // 5. User-friendly UI M3Switch (non-destructive simplified mode)
-        M3QuickToggleRow friendlyRow = new M3QuickToggleRow(ctx, rowTokens);
-        friendlyRow.setId(View.generateViewId());
-        friendlyRow.setTitle(getString(R.string.user_friendly_ui));
-        friendlyRow.setSubtitle(getString(R.string.user_friendly_ui_desc));
-        friendlyRow.setSegmentedPosition(true, false);
-        friendlyRow.bindSwitch(userFriendly, false);
-        friendlyRow.setOnClickListener(v -> {
-            boolean next = !uiData.isUserFriendlyUiEnabled();
-            uiData.setUserFriendlyUiEnabled(next);
-            uiData.persistNow();
-            BrowsePresenter.instance(ctx).updateSections();
-            refreshRailPreservingQuickControls();
-            markNeedsRestart();
-            renderSelectedDetail(false);
-            if (mDetailContainer != null) {
-                View target = findQuickToggleByTitle(mDetailContainer, getString(R.string.user_friendly_ui));
-                if (target != null) {
-                    target.requestFocus();
-                }
-            }
-        });
-        attachReturnToRailOnLeft(friendlyRow);
-        addSpacedRow(friendlyRow, Math.round(4 * density));
-
-        // 6. Card Previews segmented cycle (Off / Muted / Full)
+        // 5. Card Previews segmented cycle (Off / Muted / Full)
         M3QuickToggleRow previewRow = new M3QuickToggleRow(ctx, rowTokens);
         previewRow.setTitle(getString(R.string.card_preview));
-        previewRow.setSegmentedPosition(false, false);
+        previewRow.setSegmentedPosition(true, false);
         Runnable syncPreviewLabel = () -> {
             int mode = uiData.getCardPreviewType();
             int res = mode == MainUIData.CARD_PREVIEW_FULL ? R.string.card_preview_full
@@ -969,10 +942,10 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         attachReturnToRailOnLeft(previewRow);
         addSpacedRow(previewRow, Math.round(4 * density));
 
-        // 7. Global Clock M3Switch
+        // 6. Global Clock M3Switch
         M3QuickToggleRow clockRow = new M3QuickToggleRow(ctx, rowTokens);
         clockRow.setTitle(getString(R.string.app_corner_clock));
-        clockRow.setSegmentedPosition(false, userFriendly);
+        clockRow.setSegmentedPosition(false, false);
         clockRow.bindSwitch(generalData.isGlobalClockEnabled(), false);
         clockRow.setOnClickListener(v -> {
             boolean next = !generalData.isGlobalClockEnabled();
@@ -984,87 +957,83 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         attachReturnToRailOnLeft(clockRow);
         addSpacedRow(clockRow, Math.round(4 * density));
 
-        if (!userFriendly) {
-            // 8. Rounded Card Corners M3Switch
-            M3QuickToggleRow cornersRow = new M3QuickToggleRow(ctx, rowTokens);
-            cornersRow.setTitle(getString(R.string.rounded_card_corners));
-            cornersRow.setSegmentedPosition(false, false);
-            cornersRow.bindSwitch(uiData.isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS), false);
-            cornersRow.setOnClickListener(v -> {
-                boolean next = !uiData.isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS);
-                if (next) {
-                    uiData.setUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS);
-                } else {
-                    uiData.setUiTweakDisabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS);
-                }
-                uiData.persistNow();
-                cornersRow.bindSwitch(next, true);
-                markNeedsRestart();
-                refreshLivePreview();
-                mLastQuickControlsSignature = buildQuickControlsSignature();
-            });
-            attachReturnToRailOnLeft(cornersRow);
-            addSpacedRow(cornersRow, Math.round(4 * density));
+        // 7. Rounded Card Corners M3Switch
+        M3QuickToggleRow cornersRow = new M3QuickToggleRow(ctx, rowTokens);
+        cornersRow.setTitle(getString(R.string.rounded_card_corners));
+        cornersRow.setSegmentedPosition(false, false);
+        cornersRow.bindSwitch(uiData.isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS), false);
+        cornersRow.setOnClickListener(v -> {
+            boolean next = !uiData.isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS);
+            if (next) {
+                uiData.setUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS);
+            } else {
+                uiData.setUiTweakDisabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS);
+            }
+            uiData.persistNow();
+            cornersRow.bindSwitch(next, true);
+            markNeedsRestart();
+            refreshLivePreview();
+            mLastQuickControlsSignature = buildQuickControlsSignature();
+        });
+        attachReturnToRailOnLeft(cornersRow);
+        addSpacedRow(cornersRow, Math.round(4 * density));
 
-            // 8b. Redesigned Android TV UI M3Switch (defaults to on)
-            M3QuickToggleRow redesignRow = new M3QuickToggleRow(ctx, rowTokens);
-            redesignRow.setTitle(getString(R.string.tv_redesign_ui));
-            redesignRow.setSegmentedPosition(false, false);
-            redesignRow.bindSwitch(uiData.isTvRedesignEnabled(), false);
-            redesignRow.setOnClickListener(v -> {
-                boolean next = !uiData.isTvRedesignEnabled();
-                uiData.setTvRedesignEnabled(next);
-                uiData.persistNow();
-                redesignRow.bindSwitch(next, true);
-                markNeedsRestart();
-                mLastQuickControlsSignature = buildQuickControlsSignature();
-            });
-            attachReturnToRailOnLeft(redesignRow);
-            addSpacedRow(redesignRow, Math.round(4 * density));
+        // 7b. Redesigned Android TV UI M3Switch (defaults to on)
+        M3QuickToggleRow redesignRow = new M3QuickToggleRow(ctx, rowTokens);
+        redesignRow.setTitle(getString(R.string.tv_redesign_ui));
+        redesignRow.setSegmentedPosition(false, false);
+        redesignRow.bindSwitch(uiData.isTvRedesignEnabled(), false);
+        redesignRow.setOnClickListener(v -> {
+            boolean next = !uiData.isTvRedesignEnabled();
+            uiData.setTvRedesignEnabled(next);
+            uiData.persistNow();
+            redesignRow.bindSwitch(next, true);
+            markNeedsRestart();
+            mLastQuickControlsSignature = buildQuickControlsSignature();
+        });
+        attachReturnToRailOnLeft(redesignRow);
+        addSpacedRow(redesignRow, Math.round(4 * density));
 
-            // 9. Multiline Titles M3Switch (last in Interface & Cards segmented group)
-            M3QuickToggleRow multilineRow = new M3QuickToggleRow(ctx, rowTokens);
-            multilineRow.setTitle(getString(R.string.card_multiline_title));
-            multilineRow.setSegmentedPosition(false, true);
-            multilineRow.bindSwitch(uiData.isCardMultilineTitleEnabled(), false);
-            multilineRow.setOnClickListener(v -> {
-                boolean next = !uiData.isCardMultilineTitleEnabled();
-                uiData.setCardMultilineTitleEnabled(next);
-                uiData.persistNow();
-                multilineRow.bindSwitch(next, true);
-                mLastQuickControlsSignature = buildQuickControlsSignature();
-            });
-            attachReturnToRailOnLeft(multilineRow);
-            addSpacedRow(multilineRow, Math.round(4 * density));
-        }
+        // 8. Multiline Titles M3Switch (last in Interface & Cards segmented group)
+        M3QuickToggleRow multilineRow = new M3QuickToggleRow(ctx, rowTokens);
+        multilineRow.setTitle(getString(R.string.card_multiline_title));
+        multilineRow.setSegmentedPosition(false, true);
+        multilineRow.bindSwitch(uiData.isCardMultilineTitleEnabled(), false);
+        multilineRow.setOnClickListener(v -> {
+            boolean next = !uiData.isCardMultilineTitleEnabled();
+            uiData.setCardMultilineTitleEnabled(next);
+            uiData.persistNow();
+            multilineRow.bindSwitch(next, true);
+            mLastQuickControlsSignature = buildQuickControlsSignature();
+        });
+        attachReturnToRailOnLeft(multilineRow);
+        addSpacedRow(multilineRow, Math.round(4 * density));
 
         // Section: Display Scale
         InlineOptionsRenderer.addSectionHeader(ctx, mDetailContainer, getString(R.string.settings_qc_sec_scale), true);
 
-        if (!userFriendly) {
-            // 10. Video Grid Scale stepper
-            M3QuickToggleRow gridScaleRow = new M3QuickToggleRow(ctx, rowTokens);
-            gridScaleRow.setTitle(getString(R.string.video_grid_scale));
-            gridScaleRow.setSegmentedPosition(true, false);
-            gridScaleRow.bindValuePill(String.format(Locale.US, "%.2gx", uiData.getVideoGridScale()));
-            M3QuickToggleRow.OnStepListener stepGridScale = delta -> {
-                float next = nextScaleStep(uiData.getVideoGridScale(), delta);
-                uiData.setVideoGridScale(next);
-                uiData.persistNow();
-                gridScaleRow.bindValuePill(String.format(Locale.US, "%.2gx", next));
-                markNeedsRestart();
-                mLastQuickControlsSignature = buildQuickControlsSignature();
-            };
-            gridScaleRow.setOnClickListener(v -> stepGridScale.onStep(1));
-            gridScaleRow.setOnStepListener(stepGridScale);
-            attachReturnToRailOnLeft(gridScaleRow);
-            addSpacedRow(gridScaleRow, Math.round(4 * density));
-        }
+        // 9. Video Grid Scale stepper
+        M3QuickToggleRow gridScaleRow = new M3QuickToggleRow(ctx, rowTokens);
+        gridScaleRow.setTitle(getString(R.string.video_grid_scale));
+        gridScaleRow.setSegmentedPosition(true, false);
+        gridScaleRow.bindValuePill(String.format(Locale.US, "%.2gx", uiData.getVideoGridScale()));
+        M3QuickToggleRow.OnStepListener stepGridScale = delta -> {
+            float next = nextScaleStep(uiData.getVideoGridScale(), delta);
+            uiData.setVideoGridScale(next);
+            uiData.persistNow();
+            gridScaleRow.bindValuePill(String.format(Locale.US, "%.2gx", next));
+            markNeedsRestart();
+            mLastQuickControlsSignature = buildQuickControlsSignature();
+        };
+        gridScaleRow.setOnClickListener(v -> stepGridScale.onStep(1));
+        gridScaleRow.setOnStepListener(stepGridScale);
+        attachReturnToRailOnLeft(gridScaleRow);
+        addSpacedRow(gridScaleRow, Math.round(4 * density));
 
-        // 11. UI Scale stepper (last in segmented group)
+        // 10. UI Scale stepper (last in segmented group)
         M3QuickToggleRow uiScaleRow = new M3QuickToggleRow(ctx, rowTokens);
         uiScaleRow.setTitle(getString(R.string.settings_ui_scale));
-        uiScaleRow.setSegmentedPosition(userFriendly, true);
+        uiScaleRow.setSegmentedPosition(false, true);
         uiScaleRow.bindValuePill(String.format(Locale.US, "%.2gx", uiData.getUIScale()));
         M3QuickToggleRow.OnStepListener stepUiScale = delta -> {
             float next = nextScaleStep(uiData.getUIScale(), delta);
@@ -1078,10 +1047,6 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         uiScaleRow.setOnStepListener(stepUiScale);
         attachReturnToRailOnLeft(uiScaleRow);
         addSpacedRow(uiScaleRow, Math.round(6 * density));
-
-        if (userFriendly) {
-            InlineOptionsRenderer.addInfoMessage(ctx, mDetailContainer, getString(R.string.settings_user_friendly_hint));
-        }
 
         refreshLivePreview();
         mLastQuickControlsSignature = buildQuickControlsSignature();
@@ -1211,8 +1176,6 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         int onPrimaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnPrimaryContainer, R.color.m3_grey_on_primary_container);
         int onSurface = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
         int onSurfaceVariant = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
-        M3QuickToggleRow.ThemeTokens rowTokens = M3QuickToggleRow.ThemeTokens.resolve(ctx);
-        boolean userFriendly = uiData.isUserFriendlyUiEnabled();
 
         boolean rounded = uiData.isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS);
         float cardRadius = rounded ? ctx.getResources().getDimension(R.dimen.m3_card_large_corner_radius) : 4f * density;
@@ -1432,7 +1395,6 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         SponsorBlockData sb = SponsorBlockData.instance(ctx);
         DeArrowData da = DeArrowData.instance(ctx);
         return mRawItems.size()
-                + "|" + uiData.isUserFriendlyUiEnabled()
                 + "|" + accountName
                 + "|" + locale.getLanguage() + "_" + locale.getCountry()
                 + "|" + (scheme != null ? scheme.nameResId : 0)
@@ -1472,52 +1434,10 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
                 + "|" + generalData.isGlobalClockEnabled()
                 + "|" + uiData.isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS)
                 + "|" + uiData.isTvRedesignEnabled()
-                + "|" + uiData.isUserFriendlyUiEnabled()
                 + "|" + uiData.isCardMultilineTitleEnabled()
                 + "|" + uiData.getVideoGridScale()
                 + "|" + uiData.getUIScale()
                 + "|" + mNeedsRestart;
-    }
-
-    private void refreshRailPreservingQuickControls() {
-        if (!isAdded() || getContext() == null) {
-            return;
-        }
-        mRailEntries.clear();
-        mRailEntries.addAll(SettingsHubHelper.buildRailEntries(getContext(), mRawItems));
-        mLastRailStateSignature = buildRailSummarySignature();
-        mSelectedRailPosition = 0;
-        if (mRailAdapter != null) {
-            mRailAdapter.notifyDataSetChanged();
-        }
-    }
-
-    @Nullable
-    private View findQuickToggleByTitle(ViewGroup group, String titleText) {
-        if (titleText == null) {
-            return null;
-        }
-        for (int i = 0; i < group.getChildCount(); i++) {
-            View child = group.getChildAt(i);
-            if (child instanceof M3QuickToggleRow && child.isFocusable()) {
-                if (child instanceof ViewGroup && containsText((ViewGroup) child, titleText)) {
-                    return child;
-                }
-            }
-        }
-        return null;
-    }
-
-    private boolean containsText(ViewGroup group, String needle) {
-        for (int i = 0; i < group.getChildCount(); i++) {
-            View c = group.getChildAt(i);
-            if (c instanceof TextView && needle.equals(String.valueOf(((TextView) c).getText()))) {
-                return true;
-            } else if (c instanceof ViewGroup && containsText((ViewGroup) c, needle)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private void flushPendingCategoryFinish() {
