@@ -1,94 +1,69 @@
 # SmartTube Pretty
 
-A fork of [SmartTube](https://github.com/yuliskov/SmartTube) combining a **Material 3 Expressive** Android TV interface with an incremental **hybrid Rust core** for performance- and memory-sensitive backend work.
-
-## What's Changed
-
-- **Material 3 Expressive TV theming**: New surface/container color tokens, typography overrides, and updated dark/accent color schemes.
-- **Redesigned cards & navigation**: Rounded video, channel, tag, and settings cards with focus outlines, updated browse headers, and refreshed search bar/orb styling.
-- **Updated player & dialogs**: Restyled playback controls, seek/thumbs bars, tooltips, preference lists, sign-in/error dialogs, and live chat items.
-- **Hybrid Rust core (`:rustcore` / `rust-core/`)**:
-  - Native library (`libsmarttube_core.so`) bridged via thin JNI (`RustCoreBridge`) for `arm64-v8a` (16 KB page-aligned), `armeabi-v7a` (32-bit Android TV), and `x86` (Android API 21+, with automatic runtime fallback to Java on API < 21 or when disabled).
-  - **Media extensions**: SponsorBlock, DeArrow, and Return YouTube Dislike JSON parsing, segment matching, and bounded TTL/LRU caches (HTTP I/O stays in Android's `OkHttpManager` to preserve proxy, DoH, Cronet, and Conscrypt settings).
-  - **DASH & format builders**: Active DASH manifest planning (`ExoMediaSourceFactory` -> `HybridDashManifestBuilder`), plus MPD XML builder/parser, OTF segment parser, and Storyboard spec parser.
-  - **Persistence, filtering & RSS**: Byte-compatible `VideoStateService` serialization/deserialization, `BlockedChannelData` persistence and single-call bulk page filtering in `VideoGroup`, and Atom RSS feed parsing.
-  - ExoPlayer playback, Material 3 TV frontend/UI, and upstream `MediaServiceCore`/`SharedModules` submodules remain untouched.
-
-## Download
-
 [![Build and Release APK](https://github.com/Optinux/smarttube-pretty/actions/workflows/CI.yml/badge.svg)](https://github.com/Optinux/smarttube-pretty/actions/workflows/CI.yml)
 
-Pre-built signed release APKs and the in-app update manifest are published automatically to [**GitHub Releases**](https://github.com/Optinux/smarttube-pretty/releases) on every `master` push and release tag:
+A redesigned fork of [SmartTube](https://github.com/yuliskov/SmartTube) for Android TV featuring a modern **Material 3 Expressive** interface, faster under-the-hood performance, and built-in automatic updates.
+
+![SmartTube Pretty browse view with Hero Spotlight](docs/screenshots/home.png)
+
+## Highlights
+
+- **Material 3 Expressive TV design**: Clean dark surfaces, rounded cards, clear focus outlines, larger 10-foot typography, and customizable color themes (including OLED dark modes and a custom accent color picker).
+- **Spotlight & effortless browsing**: Featured Hero Spotlight banner with previews, quick-jump shelf chips, and a refreshed navigation sidebar.
+- **Two-pane Settings Hub**: Reorganized settings with Quick Controls for themes, accent colors, card styling, and display scaling.
+- **Refreshed Player & Search**: Streamlined playback controls, cleaner seek previews, a pill search bar with suggestion chips, and restyled dialogs and live chat.
+- **Faster & lighter under the hood**: Performance-sensitive tasks like SponsorBlock, DeArrow, channel filtering, and watch history run in a native Rust core for snappier browsing and lower memory use.
+- **All SmartTube essentials**: Keeps upstream SmartTube's ad-free playback, SponsorBlock, DeArrow, Return YouTube Dislike, 4K/8K HDR playback, casting, and works without Google Services.
+
+## Screenshots
+
+| Video Player | Settings Hub |
+| :---: | :---: |
+| ![SmartTube Pretty video player controls](docs/screenshots/player.png) | ![SmartTube Pretty two-pane Settings Hub](docs/screenshots/settings.png) |
+| **Navigation Sidebar** | **Search** |
+| ![SmartTube Pretty navigation sidebar](docs/screenshots/sidebar.png) | ![SmartTube Pretty search results](docs/screenshots/search.png) |
+
+## Download & Install
+
+Pre-built signed APKs are published automatically to [**GitHub Releases**](https://github.com/Optinux/smarttube-pretty/releases) on every push to `master` and on release tags.
 
 1. Open the [**latest release**](https://github.com/Optinux/smarttube-pretty/releases/latest).
-2. Download the APK for your device (most Android TV devices use `arm64-v8a`, older 32-bit devices use `armeabi-v7a`, or pick `universal`).
-3. Once installed, future updates can be installed directly in-app (About -> **Check for updates** or automatic launch check).
+2. Download the APK that matches your device:
+   - `arm64-v8a` — most modern Android TVs and streaming boxes
+   - `armeabi-v7a` — older 32-bit Android TVs and Fire TV devices
+   - `universal` — works on any device if you're unsure
+3. Install the APK on your TV. Future updates can be installed directly inside the app (**Settings → About → Check for updates**, or automatic checks on launch).
 
-## Building
+<details>
+<summary>Building from source</summary>
 
 ### Prerequisites
 
 - **OpenJDK 17**
-- **Android SDK** with **Android NDK r25c (`25.2.9519653`)**
-- **Rust stable** (`rustup`) with Android targets: `aarch64-linux-android`, `armv7-linux-androideabi`, `i686-linux-android`
+- **Android SDK** with **NDK `25.2.9519653`**
+- **Rust stable** with Android targets (`aarch64-linux-android`, `armv7-linux-androideabi`, `i686-linux-android`)
 - **`cargo-ndk` `4.1.2`**
-
-One-time toolchain setup:
-
-```bash
-sdkmanager "ndk;25.2.9519653"
-rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android
-cargo install cargo-ndk --version 4.1.2 --locked
-```
 
 ### Build & Install
 
 ```bash
-git clone https://github.com/Optinux/smarttube-pretty.git
+git clone --recursive https://github.com/Optinux/smarttube-pretty.git
 cd smarttube-pretty
-git submodule update --init --recursive
-./gradlew clean assembleStstableDebug
+./gradlew assembleStstableDebug
 ```
 
-Build release split APKs (`arm64-v8a`, `armeabi-v7a`, `x86`, `universal`):
-
-```bash
-./gradlew clean assembleStstableRelease
-```
-
-Install debug build directly over ADB:
+To install a debug build over ADB:
 
 ```bash
 adb connect <device_ip_address>
-./gradlew clean installStstableDebug
+./gradlew installStstableDebug
 ```
 
-Build with the pure-Java fallback (skipping Rust compilation):
+See [`.github/workflows/CI.yml`](.github/workflows/CI.yml) for release build steps and automated test commands.
 
-```bash
-./gradlew assembleStstableDebug -PrustCoreEnabled=false -PskipRustBuild=true
-```
-
-Build the F-Droid flavor in a **separate** Gradle invocation (so Google Services is not applied to `stfdroid`):
-
-```bash
-./gradlew :smarttubetv:assembleStfdroidDebug
-```
-
-### Running Tests
-
-```bash
-cargo test --manifest-path rust-core/Cargo.toml --locked
-./gradlew :rustcore:testDebugUnitTest
-./gradlew :common:testStstableDebugUnitTest \
-  --tests "com.liskovsoft.smartyoutubetv2.common.misc.hybrid.*" \
-  --tests "com.liskovsoft.smartyoutubetv2.common.misc.DialServerRecoveryTest" \
-  --tests "com.liskovsoft.smartyoutubetv2.common.updater.UpdateChangelogFormatterTest" \
-  --tests "com.liskovsoft.smartyoutubetv2.common.updater.UpdateVerifierTest"
-./gradlew :smarttubetv:testStstableDebugUnitTest
-```
+</details>
 
 ## Upstream & License
 
-- **Original project**: [yuliskov/SmartTube](https://github.com/yuliskov/SmartTube) — refer there for full documentation, compatibility notes, and FAQ.
+- **Original project**: [yuliskov/SmartTube](https://github.com/yuliskov/SmartTube) — see upstream for core feature docs, device compatibility, and FAQ.
 - **License**: [MIT](LICENSE)
