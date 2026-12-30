@@ -34,6 +34,53 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'
 
+      - name: Set up Android NDK r25c
+        run: |
+          NDK_VERSION="25.2.9519653"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$SDK_ROOT" -name sdkmanager 2>/dev/null | head -n 1)
+          fi
+          if [ ! -d "$SDK_ROOT/ndk/$NDK_VERSION" ]; then
+            if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+              echo "::error::sdkmanager not found under $SDK_ROOT"
+              exit 1
+            fi
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" "ndk;$NDK_VERSION"
+          fi
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Cache Rust cargo-ndk and target artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/cargo-ndk
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            rust-core/target/
+          key: ${{ runner.os }}-rust-ndk-4.1.2-${{ hashFiles('rust-core/Cargo.toml', 'rust-core/smarttube-core/Cargo.toml', 'rust-core/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-rust-ndk-4.1.2-
+
+      - name: Set up Rust toolchain and cargo-ndk
+        run: |
+          CARGO_NDK_VERSION="4.1.2"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          fi
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android
+          INSTALLED_CARGO_NDK=$(cargo ndk --version 2>/dev/null | awk '{print $2}' || true)
+          if [ "$INSTALLED_CARGO_NDK" != "$CARGO_NDK_VERSION" ]; then
+            cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
+          fi
+
       - name: Configure Signing Keystore
         if: github.event_name != 'pull_request'
         env:
@@ -104,6 +151,18 @@ jobs:
       - name: Grant Gradle permissions
         run: chmod +x gradlew
 
+      - name: Run Rust core, JNI bridge & unit tests
+        run: |
+          cargo test --manifest-path rust-core/Cargo.toml --locked
+          ./gradlew :rustcore:testDebugUnitTest --stacktrace
+          ./gradlew :common:testStstableDebugUnitTest \
+            --tests "com.liskovsoft.smartyoutubetv2.common.misc.hybrid.*" \
+            --tests "com.liskovsoft.smartyoutubetv2.common.misc.DialServerRecoveryTest" \
+            --tests "com.liskovsoft.smartyoutubetv2.common.updater.UpdateChangelogFormatterTest" \
+            --tests "com.liskovsoft.smartyoutubetv2.common.updater.UpdateVerifierTest" \
+            --stacktrace
+          ./gradlew :smarttubetv:testStstableDebugUnitTest --stacktrace
+
       - name: Build Debug APK (Pull Request Check)
         if: github.event_name == 'pull_request'
         run: ./gradlew clean assembleStstableDebug --stacktrace
@@ -111,6 +170,30 @@ jobs:
       - name: Build Signed Release APKs
         if: github.event_name != 'pull_request'
         run: ./gradlew clean assembleStstableRelease --stacktrace
+
+      - name: Verify packaged native Rust libraries
+        run: |
+          JNI_DIR="rustcore/build/generated/rustJniLibs"
+          for abi in arm64-v8a armeabi-v7a x86; do
+            SO="$JNI_DIR/$abi/libsmarttube_core.so"
+            if [ ! -f "$SO" ]; then
+              echo "::error::Missing native Rust library: $SO"
+              exit 1
+            fi
+          done
+          READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          LOAD_LINES=$("$READELF" -l "$JNI_DIR/arm64-v8a/libsmarttube_core.so" | awk '$1 == "LOAD" {print $NF}')
+          if [ -z "$LOAD_LINES" ]; then
+            echo "::error::No LOAD segments found in arm64-v8a/libsmarttube_core.so"
+            exit 1
+          fi
+          while read -r align; do
+            if [ "$align" != "0x4000" ]; then
+              echo "::error::Expected 16 KB (0x4000) LOAD alignment on arm64-v8a, got $align"
+              exit 1
+            fi
+          done <<< "$LOAD_LINES"
+          echo "Verified all 3 ABIs and arm64-v8a 16 KB LOAD alignment."
 
       - name: Compute Checksums and Generate Update Manifest
         if: github.event_name != 'pull_request'
