@@ -72,7 +72,21 @@ public class RustPhase5BridgeTest {
 
         RustCoreBridge.setEnabled(false);
         assertNull(RustCoreBridge.parseVideoStateData(raw));
+        assertNull(RustCoreBridge.parseVideoStateData(raw, 10));
         assertNull(RustCoreBridge.parseRssFeed(readFixture("rss_feed_typical.xml")));
+    }
+
+    @Test
+    public void videoStateCodecBoundedDeduplicatesAndCapsEntries() {
+        String raw = "one&sf;10&sf;100&sf;1.0&si;two&sf;20&sf;100&sf;1.0&si;three&sf;30&sf;100&sf;1.0&si;one&sf;40&sf;100&sf;1.0%OB%true";
+        RustVideoStateSnapshot snapshot =
+                RustCoreBridge.parseVideoStateData(raw.getBytes(StandardCharsets.UTF_8), 2);
+        assertNotNull(snapshot);
+        assertTrue(snapshot.isHistoryBroken);
+        assertEquals(2, snapshot.entries.size());
+        assertEquals("three", snapshot.entries.get(0).videoId);
+        assertEquals("one", snapshot.entries.get(1).videoId);
+        assertEquals(40, snapshot.entries.get(1).positionMs);
     }
 
     @Test

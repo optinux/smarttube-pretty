@@ -132,6 +132,53 @@ public class Phase5ParityTest {
         );
     }
 
+    @Test
+    public void boundedVideoStateDecodeMatchesJavaLruMapAndPreservesMix() {
+        Video video = new Video();
+        video.videoId = "one";
+        Video mix = new Video();
+        mix.videoId = "one";
+        mix.badge = "Mix";
+        mix.playlistId = "RDxxx";
+        Video two = new Video();
+        two.videoId = "two";
+
+        String data = Helpers.merge("&si;",
+                new VideoStateService.State(video, 10, 100),
+                new VideoStateService.State(mix, 20, 100),
+                new VideoStateService.State(two, 30, 100),
+                new VideoStateService.State(video, 40, 100));
+        String raw = Helpers.mergeData(data, true);
+
+        HybridVideoStateCodec.DecodedVideoStates decoded =
+                HybridVideoStateCodec.decodeStateUpdaterData(raw, 301);
+        assertNotNull(decoded);
+        assertTrue(decoded.isHistoryBroken);
+        assertEquals(3, decoded.states.size());
+        assertTrue(decoded.states.get(0).video.isMix());
+        assertEquals("two", decoded.states.get(1).video.videoId);
+        assertFalse(decoded.states.get(2).video.isMix());
+        assertEquals(40, decoded.states.get(2).positionMs);
+
+        // Capacity cap evicts eldest entries in recency order
+        StringBuilder overflow = new StringBuilder();
+        for (int i = 0; i < 350; i++) {
+            Video v = new Video();
+            v.videoId = "video" + i;
+            if (overflow.length() > 0) {
+                overflow.append("&si;");
+            }
+            overflow.append(new VideoStateService.State(v, i, 1000));
+        }
+        HybridVideoStateCodec.DecodedVideoStates capped =
+                HybridVideoStateCodec.decodeStateUpdaterData(overflow.toString(), 301);
+        assertNotNull(capped);
+        assertFalse(capped.isHistoryBroken);
+        assertEquals(301, capped.states.size());
+        assertEquals(49, capped.states.get(0).positionMs);
+        assertEquals(349, capped.states.get(300).positionMs);
+    }
+
     private static String normalizeNameJava(String name) {
         if (name == null) return null;
         String result = name.split("\u00A0|\u2022", 2)[0].trim();

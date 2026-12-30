@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use crate::format_common::{
     format_java_float, java_split_str, parse_helpers_str, parse_java_bool, parse_java_float,
     parse_java_int, parse_java_long,
@@ -123,8 +125,144 @@ fn encode_snapshot(is_history_broken: bool, entries: &[ParsedVideoStateEntry]) -
     w.into_vec()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum DedupKey {
+    Computed(i32, bool),
+    Unique(usize),
+}
+
+fn java_string_hash(s: &str) -> i32 {
+    let mut h: i32 = 0;
+    for unit in s.encode_utf16() {
+        h = h.wrapping_mul(31).wrapping_add(unit as i32);
+    }
+    h
+}
+
+fn has_words(s: Option<&str>) -> bool {
+    match s {
+        Some(text) => text.chars().any(|c| c.is_alphabetic() || c == '_'),
+        None => false,
+    }
+}
+
+/// Mirrors `Video.isMix()` for deserialized entries (`isLiveEnd == false`, `durationMs == 0`,
+/// `mediaItem == null`).
+fn is_mix(entry: &ParsedVideoStateEntry) -> bool {
+    !entry.is_live
+        && (entry.playlist_id.is_some() || entry.channel_id.is_some())
+        && has_words(entry.badge.as_deref())
+}
+
+/// Mirrors `Video.firstValidHash()` for deserialized entries (`mediaItem == null`).
+fn first_valid_hash(entry: &ParsedVideoStateEntry) -> i32 {
+    if let Some(ref s) = entry.video_id {
+        let h = java_string_hash(s);
+        if h != -1 {
+            return h;
+        }
+    }
+    if let Some(ref s) = entry.playlist_id {
+        let h = java_string_hash(s);
+        if h != -1 {
+            return h;
+        }
+    }
+    if let Some(ref s) = entry.reload_page_key {
+        let h = java_string_hash(s);
+        if h != -1 {
+            return h;
+        }
+    }
+    if let Some(ref s) = entry.playlist_params {
+        let h = java_string_hash(s);
+        if h != -1 {
+            return h;
+        }
+    }
+    if let Some(ref s) = entry.channel_id {
+        let h = java_string_hash(s);
+        if h != -1 {
+            return h;
+        }
+    }
+    if entry.section_id != -1 {
+        return entry.section_id;
+    }
+    if let Some(ref s) = entry.channel_group_id {
+        let h = java_string_hash(s);
+        if h != -1 {
+            return h;
+        }
+    }
+    -1
+}
+
+/// Mirrors `Video.equals()` / `Video.hashCode()` for deserialized entries.
+fn video_dedup_key(entry: &ParsedVideoStateEntry, index: usize) -> DedupKey {
+    let item_hash = first_valid_hash(entry);
+    if item_hash != -1 {
+        let hash = (-31i32).wrapping_add(item_hash);
+        if hash != -1 {
+            return DedupKey::Computed(hash.wrapping_abs(), is_mix(entry));
+        }
+    }
+    DedupKey::Unique(index)
+}
+
+fn parse_state_spec(spec: &str) -> ParsedVideoStateEntry {
+    let split = java_split_str(spec, FIELD_DELIM);
+    let raw_video = parse_helpers_str(split.first().copied());
+    let position_ms = parse_java_long(split.get(1).copied(), 0);
+    let duration_ms = parse_java_long(split.get(2).copied(), 0);
+    let speed = parse_java_float(split.get(3).copied(), 0.0);
+
+    let mut entry = parse_video_spec(raw_video).unwrap_or(ParsedVideoStateEntry {
+        has_full_video: false,
+        id: 0,
+        category: None,
+        title: None,
+        video_id: raw_video.map(str::to_owned),
+        playlist_id: None,
+        channel_id: None,
+        bg_image_url: None,
+        card_image_url: None,
+        playlist_params: None,
+        section_id: -1,
+        reload_page_key: None,
+        item_type: -1,
+        second_title: None,
+        preview_url: None,
+        percent_watched: -1.0,
+        metadata_title: None,
+        metadata_second_title: None,
+        badge: None,
+        is_live: false,
+        channel_group_id: None,
+        search_query: None,
+        position_ms: 0,
+        duration_ms: 0,
+        speed: 0.0,
+    });
+
+    entry.position_ms = position_ms;
+    entry.duration_ms = duration_ms;
+    entry.speed = speed;
+    if duration_ms > 0 {
+        entry.percent_watched = (position_ms as f32 * 100.0_f32) / (duration_ms as f32);
+    }
+    entry
+}
+
 /// Parses persisted `state_updater_data` with exact `VideoStateService.restoreState()` parity.
 pub fn parse_state_updater_data(raw_utf8: &[u8]) -> Option<Vec<u8>> {
+    parse_state_updater_data_bounded(raw_utf8, 0)
+}
+
+/// Parses persisted `state_updater_data`. When `max_entries > 0`, deduplicates by `Video`
+/// equality (`hashCode` + `isMix`) in recency order and keeps at most `max_entries` most recent
+/// entries, matching `Helpers.createLRUMap(mMaxStates + 1)` without allocating discarded entries.
+pub fn parse_state_updater_data_bounded(raw_utf8: &[u8], max_entries: usize) -> Option<Vec<u8>> {
     let raw = std::str::from_utf8(raw_utf8).ok()?;
     let outer = java_split_str(raw, DATA_DELIM);
     let states_blob = parse_helpers_str(outer.first().copied());
@@ -132,48 +270,27 @@ pub fn parse_state_updater_data(raw_utf8: &[u8]) -> Option<Vec<u8>> {
 
     let mut entries = Vec::new();
     if let Some(blob) = states_blob {
-        for spec in java_split_str(blob, STATE_DELIM) {
-            let split = java_split_str(spec, FIELD_DELIM);
-            let raw_video = parse_helpers_str(split.first().copied());
-            let position_ms = parse_java_long(split.get(1).copied(), 0);
-            let duration_ms = parse_java_long(split.get(2).copied(), 0);
-            let speed = parse_java_float(split.get(3).copied(), 0.0);
-
-            let mut entry = parse_video_spec(raw_video).unwrap_or(ParsedVideoStateEntry {
-                has_full_video: false,
-                id: 0,
-                category: None,
-                title: None,
-                video_id: raw_video.map(str::to_owned),
-                playlist_id: None,
-                channel_id: None,
-                bg_image_url: None,
-                card_image_url: None,
-                playlist_params: None,
-                section_id: -1,
-                reload_page_key: None,
-                item_type: -1,
-                second_title: None,
-                preview_url: None,
-                percent_watched: -1.0,
-                metadata_title: None,
-                metadata_second_title: None,
-                badge: None,
-                is_live: false,
-                channel_group_id: None,
-                search_query: None,
-                position_ms: 0,
-                duration_ms: 0,
-                speed: 0.0,
-            });
-
-            entry.position_ms = position_ms;
-            entry.duration_ms = duration_ms;
-            entry.speed = speed;
-            if duration_ms > 0 {
-                entry.percent_watched = (position_ms as f32 * 100.0_f32) / (duration_ms as f32);
+        let specs = java_split_str(blob, STATE_DELIM);
+        if max_entries == 0 {
+            entries.reserve(specs.len());
+            for spec in specs {
+                entries.push(parse_state_spec(spec));
             }
-            entries.push(entry);
+        } else {
+            let cap = max_entries.min(specs.len());
+            entries.reserve(cap);
+            let mut seen = HashSet::with_capacity(cap);
+            for (idx, spec) in specs.into_iter().enumerate().rev() {
+                if entries.len() >= max_entries {
+                    break;
+                }
+                let entry = parse_state_spec(spec);
+                let key = video_dedup_key(&entry, idx);
+                if seen.insert(key) {
+                    entries.push(entry);
+                }
+            }
+            entries.reverse();
         }
     }
 
@@ -426,5 +543,44 @@ mod tests {
         let empty_broken = encode_snapshot(true, &[]);
         assert_eq!(serialize_state_updater_data(&empty_broken).unwrap(), b"true");
         assert!(serialize_state_updater_data(&[]).is_none());
+    }
+
+    #[test]
+    fn bounded_parse_deduplicates_in_recency_order_and_distinguishes_mix() {
+        let v_one_10 = "-1&vi;null&vi;null&vi;one&vi;null&vi;null&vi;null&vi;null&vi;null&vi;null&vi;null&vi;-1&vi;null&vi;-1&vi;null&vi;null&vi;-1.0&vi;null&vi;null&vi;null&vi;false&vi;null&vi;null&sf;10&sf;100&sf;1.0";
+        let mix_one_20 = "-1&vi;null&vi;null&vi;one&vi;null&vi;RDxxx&vi;null&vi;null&vi;null&vi;null&vi;null&vi;-1&vi;null&vi;-1&vi;null&vi;null&vi;-1.0&vi;null&vi;null&vi;Mix&vi;false&vi;null&vi;null&sf;20&sf;100&sf;1.0";
+        let v_two_30 = "-1&vi;null&vi;null&vi;two&vi;null&vi;null&vi;null&vi;null&vi;null&vi;null&vi;null&vi;-1&vi;null&vi;-1&vi;null&vi;null&vi;-1.0&vi;null&vi;null&vi;null&vi;false&vi;null&vi;null&sf;30&sf;100&sf;1.0";
+        let v_one_40 = "-1&vi;null&vi;null&vi;one&vi;null&vi;null&vi;null&vi;null&vi;null&vi;null&vi;null&vi;-1&vi;null&vi;-1&vi;null&vi;null&vi;-1.0&vi;null&vi;null&vi;null&vi;false&vi;null&vi;null&sf;40&sf;100&sf;1.0";
+
+        let raw = format!("{v_one_10}&si;{mix_one_20}&si;{v_two_30}&si;{v_one_40}%OB%true");
+        let parsed = parse_state_updater_data_bounded(raw.as_bytes(), 301).unwrap();
+        let (broken, entries) = decode_snapshot(&parsed);
+
+        assert!(broken);
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0].video_id.as_deref(), Some("one"));
+        assert!(is_mix(&entries[0]));
+        assert_eq!(entries[0].position_ms, 20);
+        assert_eq!(entries[1].video_id.as_deref(), Some("two"));
+        assert_eq!(entries[1].position_ms, 30);
+        assert_eq!(entries[2].video_id.as_deref(), Some("one"));
+        assert!(!is_mix(&entries[2]));
+        assert_eq!(entries[2].position_ms, 40);
+    }
+
+    #[test]
+    fn bounded_parse_evicts_eldest_beyond_capacity() {
+        let mut specs = Vec::new();
+        for i in 0..350 {
+            specs.push(format!("video{i}&sf;{i}&sf;1000&sf;1.0"));
+        }
+        let raw = specs.join("&si;");
+        let parsed = parse_state_updater_data_bounded(raw.as_bytes(), 301).unwrap();
+        let (broken, entries) = decode_snapshot(&parsed);
+
+        assert!(!broken);
+        assert_eq!(entries.len(), 301);
+        assert_eq!(entries[0].position_ms, 49);
+        assert_eq!(entries[300].position_ms, 349);
     }
 }

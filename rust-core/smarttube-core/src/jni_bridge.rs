@@ -520,6 +520,26 @@ pub extern "system" fn Java_com_liskovsoft_smartyoutubetv2_rustcore_RustCoreBrid
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_liskovsoft_smartyoutubetv2_rustcore_RustCoreBridge_nativeParseVideoStateDataBounded<
+    'local,
+>(
+    env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    raw_utf8: JByteArray<'local>,
+    max_entries: jint,
+) -> jbyteArray {
+    let bytes = match read_bytes(&env, &raw_utf8) {
+        Some(b) => b,
+        None => return std::ptr::null_mut(),
+    };
+    let cap = if max_entries > 0 { max_entries as usize } else { 0 };
+    match video_state::parse_state_updater_data_bounded(&bytes, cap) {
+        Some(encoded) => to_jbytearray(env, &encoded),
+        None => std::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_liskovsoft_smartyoutubetv2_rustcore_RustCoreBridge_nativeSerializeVideoStateData<
     'local,
 >(

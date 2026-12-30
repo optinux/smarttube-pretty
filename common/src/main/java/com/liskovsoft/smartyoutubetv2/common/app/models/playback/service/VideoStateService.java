@@ -14,7 +14,9 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListener;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -26,8 +28,9 @@ public class VideoStateService implements ProfileChangeListener {
     private static final long PERSIST_DELAY_MS = 10_000;
     // Don't store state inside Video object.
     // As one video might correspond to multiple Video objects.
-    //private final Map<String, State> mStates = Helpers.createLRUMap(MAX_PERSISTENT_STATE_SIZE);
+    private final int mMaxStates;
     private final List<State> mStates;
+    private final ConcurrentHashMap<Video, State> mStatesByVideo = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, State> mStatesByVideoId = new ConcurrentHashMap<>();
     private final AppPrefs mPrefs;
     private static final String DELIM = "&si;";
@@ -44,31 +47,75 @@ public class VideoStateService implements ProfileChangeListener {
     private VideoStateService(Context context) {
         mPrefs = AppPrefs.instance(context);
         mPrefs.addListener(this);
-        final int maxEntries = Utils.isEnoughRam() ? HIGH_RAM_STATE_MAX_SIZE : LOW_RAM_STATE_MAX_SIZE;
+        mMaxStates = Utils.isEnoughRam() ? HIGH_RAM_STATE_MAX_SIZE : LOW_RAM_STATE_MAX_SIZE;
         mStates = new CopyOnWriteArrayList<State>() {
             @Override
             public boolean add(State element) {
-                String videoId = element != null && element.video != null ? element.video.videoId : null;
-                if (videoId != null) {
-                    State existing = mStatesByVideoId.put(videoId, element);
+                if (element != null && element.video != null) {
+                    State existing = mStatesByVideo.put(element.video, element);
                     if (existing != null) {
-                        remove(existing);
+                        super.remove(existing);
+                    }
+                    if (element.video.videoId != null) {
+                        mStatesByVideoId.put(element.video.videoId, element);
                     }
                 } else if (contains(element)) {
-                    remove(element);
+                    super.remove(element);
                 }
 
-                if (size() > maxEntries) {
-                    State evicted = remove(0);
-                    if (evicted != null && evicted.video != null && evicted.video.videoId != null) {
-                        mStatesByVideoId.remove(evicted.video.videoId, evicted);
-                    }
+                if (size() > mMaxStates) {
+                    State evicted = super.remove(0);
+                    unindexEvicted(evicted);
                 }
 
                 return super.add(element);
             }
+
+            @Override
+            public boolean addAll(@NonNull Collection<? extends State> c) {
+                if (c.isEmpty()) {
+                    return false;
+                }
+                boolean added = super.addAll(c);
+                for (State state : c) {
+                    indexState(state);
+                }
+                return added;
+            }
+
+            @Override
+            public void clear() {
+                super.clear();
+                mStatesByVideo.clear();
+                mStatesByVideoId.clear();
+            }
         };
         restoreState();
+    }
+
+    private void indexState(@Nullable State state) {
+        if (state != null && state.video != null) {
+            mStatesByVideo.put(state.video, state);
+            if (state.video.videoId != null) {
+                mStatesByVideoId.put(state.video.videoId, state);
+            }
+        }
+    }
+
+    private void unindexEvicted(@Nullable State evicted) {
+        if (evicted == null || evicted.video == null) {
+            return;
+        }
+        mStatesByVideo.remove(evicted.video, evicted);
+        String videoId = evicted.video.videoId;
+        if (videoId != null && mStatesByVideoId.remove(videoId, evicted)) {
+            for (State state : mStates) {
+                if (state.video != null && videoId.equals(state.video.videoId)) {
+                    mStatesByVideoId.put(videoId, state);
+                    break;
+                }
+            }
+        }
     }
 
     public static VideoStateService instance(Context context) {
@@ -103,7 +150,13 @@ public class VideoStateService implements ProfileChangeListener {
         if (videoId != null) {
             mStatesByVideoId.remove(videoId);
         }
-        Helpers.removeIf(mStates, state -> state.video != null && Helpers.equals(state.video.videoId, videoId));
+        Helpers.removeIf(mStates, state -> {
+            if (state.video != null && Helpers.equals(state.video.videoId, videoId)) {
+                mStatesByVideo.remove(state.video, state);
+                return true;
+            }
+            return false;
+        });
         persistState();
     }
 
@@ -136,15 +189,13 @@ public class VideoStateService implements ProfileChangeListener {
 
     private void restoreState() {
         mStates.clear();
-        mStatesByVideoId.clear();
         String data = mPrefs.getStateUpdaterData();
 
         if (ServiceManagerProvider.isRustPersistenceEnabled() && RustCoreBridge.isAvailable()) {
-            HybridVideoStateCodec.DecodedVideoStates decoded = HybridVideoStateCodec.decodeStateUpdaterData(data);
+            HybridVideoStateCodec.DecodedVideoStates decoded =
+                    HybridVideoStateCodec.decodeStateUpdaterData(data, mMaxStates + 1);
             if (decoded != null) {
-                for (State state : decoded.states) {
-                    mStates.add(state);
-                }
+                mStates.addAll(decoded.states);
                 mIsHistoryBroken = decoded.isHistoryBroken;
                 mSessionStartTimeMs = System.currentTimeMillis();
                 return;
@@ -270,14 +321,18 @@ public class VideoStateService implements ProfileChangeListener {
     private void setStateData(String data) {
         if (data != null) {
             String[] split = Helpers.split(data, DELIM);
+            // Restore in recency order without scanning and copying the shared list for each entry.
+            // createSafeLRUList evicts before adding when already over the limit, so it holds one extra.
+            Map<Video, State> restored = Helpers.createLRUMap(mMaxStates + 1);
 
             for (String spec : split) {
                 State state = State.from(spec);
 
                 if (state != null) {
-                    mStates.add(state);
+                    restored.put(state.video, state);
                 }
             }
+            mStates.addAll(restored.values());
         }
     }
 

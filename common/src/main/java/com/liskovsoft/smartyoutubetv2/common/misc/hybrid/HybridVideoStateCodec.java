@@ -37,6 +37,11 @@ public final class HybridVideoStateCodec {
 
     @Nullable
     public static DecodedVideoStates decodeStateUpdaterData(@Nullable String data) {
+        return decodeStateUpdaterData(data, 0);
+    }
+
+    @Nullable
+    public static DecodedVideoStates decodeStateUpdaterData(@Nullable String data, int maxEntries) {
         if (!RustCoreBridge.isAvailable()) {
             return null;
         }
@@ -44,7 +49,7 @@ public final class HybridVideoStateCodec {
             return new DecodedVideoStates(false, new ArrayList<>());
         }
         RustVideoStateSnapshot snapshot =
-                RustCoreBridge.parseVideoStateData(data.getBytes(StandardCharsets.UTF_8));
+                RustCoreBridge.parseVideoStateData(data.getBytes(StandardCharsets.UTF_8), maxEntries);
         if (snapshot == null) {
             return null;
         }

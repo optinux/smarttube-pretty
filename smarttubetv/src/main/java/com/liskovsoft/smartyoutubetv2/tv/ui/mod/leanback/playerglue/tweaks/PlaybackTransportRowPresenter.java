@@ -384,8 +384,10 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
                 new PlaybackSeekDataProvider.ResultCallback() {
                     @Override
                     public void onThumbnailLoaded(Bitmap bitmap, int index) {
-                        int childIndex = mThumbsBar.getChildCount() == 1 ? // single frame carousel check
-                                0 : index - (mThumbHeroIndex - mThumbsBar.getChildCount() / 2);
+                        if (mThumbHeroIndex < 0) {
+                            return;
+                        }
+                        int childIndex = index - mThumbHeroIndex + mThumbsBar.getChildCount() / 2;
                         if (childIndex < 0 || childIndex >= mThumbsBar.getChildCount()) {
                             return;
                         }
@@ -648,6 +650,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
                 return false;
             }
             mInSeek = true;
+            mThumbHeroIndex = -1;
             mSeekClient.onSeekStarted();
             mSeekDataProvider = mSeekClient.getPlaybackSeekDataProvider();
             mPositions = mSeekDataProvider != null ? mSeekDataProvider.getSeekPositions() : null;
@@ -677,9 +680,11 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
             if (mSeekDataProvider != null) {
                 mSeekDataProvider.reset();
             }
-            mThumbHeroIndex = -1;
-            // MOD: always show storyboard
-            //mThumbsBar.clearThumbBitmaps();
+            // Keep the last confirmed index so a delayed preview can still arrive after key-up.
+            if (cancelled) {
+                mThumbHeroIndex = -1;
+                mThumbsBar.clearThumbBitmaps();
+            }
             mSeekDataProvider = null;
             mPositions = null;
             mPositionsLength = 0;
@@ -709,6 +714,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
                     mThumbsBarWrapper.setAlpha(1f);
                     mThumbsBarWrapper.setTranslationY(0f);
                     // MOD: fix old preview image on seek start
+                    mThumbHeroIndex = -1;
                     mThumbsBar.clearThumbBitmaps();
                     break;
                 case CONTROLS_MODE_COMPACT:

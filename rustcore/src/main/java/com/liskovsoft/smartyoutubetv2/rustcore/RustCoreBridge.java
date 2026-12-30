@@ -263,6 +263,19 @@ public final class RustCoreBridge {
     }
 
     @Nullable
+    public static RustVideoStateSnapshot parseVideoStateData(@Nullable byte[] rawUtf8, int maxEntries) {
+        if (rawUtf8 == null || !isAvailable()) {
+            return null;
+        }
+        if (maxEntries <= 0) {
+            return RustPersistenceCodec.decodeVideoStateSnapshot(nativeParseVideoStateData(rawUtf8));
+        }
+        return RustPersistenceCodec.decodeVideoStateSnapshot(
+                nativeParseVideoStateDataBounded(rawUtf8, maxEntries)
+        );
+    }
+
+    @Nullable
     public static byte[] serializeVideoStateData(@Nullable byte[] inputPayload) {
         if (inputPayload == null || !isAvailable()) {
             return null;
@@ -400,6 +413,8 @@ public final class RustCoreBridge {
     private static native byte[] nativeParseRssFeed(byte[] xml);
 
     private static native byte[] nativeParseVideoStateData(byte[] rawUtf8);
+
+    private static native byte[] nativeParseVideoStateDataBounded(byte[] rawUtf8, int maxEntries);
 
     private static native byte[] nativeSerializeVideoStateData(byte[] inputPayload);
 

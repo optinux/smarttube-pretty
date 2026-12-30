@@ -56,7 +56,8 @@ dependencies {
 
     implementation 'androidx.appcompat:appcompat:' + appCompatXVersion
     testImplementation 'junit:junit:' + junitVersion
-    testImplementation 'org.robolectric:robolectric:' + robolectricVersion
+    // Robolectric 4.9.2 supports JDK 17 (4.6.1 calls removed Unsafe.defineAnonymousClass)
+    testImplementation 'org.robolectric:robolectric:4.9.2'
     testImplementation 'com.google.code.gson:gson:' + gsonVersion
     testImplementation 'com.jayway.jsonpath:json-path:' + jsonPathVersion
 
@@ -108,6 +109,8 @@ dependencies {
 
 tasks.withType(Test).configureEach {
     dependsOn(":rustcore:buildRustHostLib")
+    forkEvery = 1
     systemProperty("smarttube.rust.lib.dir", new File(rootProject.projectDir, "rust-core/target/release").absolutePath)
     systemProperty("smarttube.rust.fixtures.dir", new File(rootProject.projectDir, "rust-core/fixtures").absolutePath)
+    systemProperty("robolectric.conscryptMode", "OFF")
 }

@@ -322,6 +322,11 @@ dependencies {
     implementation 'androidx.work:work-runtime:' + workVersion
 }
 
+tasks.withType(Test).configureEach {
+    // conscrypt-android is an Android-only AAR without host JNI libraries; disable Conscrypt in Robolectric.
+    systemProperty("robolectric.conscryptMode", "OFF")
+}
+
 gradle.taskGraph.whenReady { taskGraph ->
     def isCi = "true".equalsIgnoreCase(System.getenv("CI"))
     def buildsReleaseApk = taskGraph.allTasks.any { task ->
