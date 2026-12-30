@@ -8,6 +8,7 @@ import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
+import com.liskovsoft.smartyoutubetv2.common.app.presenters.BrowsePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
 import com.liskovsoft.smartyoutubetv2.common.prefs.DeArrowData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
@@ -63,6 +64,7 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
 
     public void show() {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
+        boolean userFriendly = mMainUIData.isUserFriendlyUiEnabled();
 
         settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_theme_colors));
         appendColorScheme(settingsPresenter);
@@ -70,18 +72,22 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
 
         settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_cards_thumbnails));
         appendCardPreviews(settingsPresenter);
-        appendCardStyle(settingsPresenter);
-        appendThumbSource(settingsPresenter);
-        if (Build.VERSION.SDK_INT > 19) {
-            appendCardTextScrollSpeed(settingsPresenter);
+        if (!userFriendly) {
+            appendCardStyle(settingsPresenter);
+            appendThumbSource(settingsPresenter);
+            if (Build.VERSION.SDK_INT > 19) {
+                appendCardTextScrollSpeed(settingsPresenter);
+            }
         }
 
         settingsPresenter.appendSectionHeader(getContext().getString(R.string.settings_sec_layout_scale));
         appendScaleUI(settingsPresenter);
-        if (Build.VERSION.SDK_INT > 19) {
-            appendVideoGridScale(settingsPresenter);
+        if (!userFriendly) {
+            if (Build.VERSION.SDK_INT > 19) {
+                appendVideoGridScale(settingsPresenter);
+            }
+            appendTopButtonsCategory(settingsPresenter);
         }
-        appendTopButtonsCategory(settingsPresenter);
         appendDisplayOptionsCategory(settingsPresenter);
 
         settingsPresenter.showDialog(getContext().getString(R.string.settings_appearance), mOnFinish);
@@ -259,7 +265,10 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
     private void appendScaleUI(AppDialogPresenter settingsPresenter) {
         List<OptionItem> options = new ArrayList<>();
 
-        for (float scale : new float[] {0.4f, 0.5f, 0.6f, 0.65f, 0.7f, 0.75f, 0.8f, 0.85f, 0.9f, 0.95f, 1.0f, 1.05f, 1.1f, 1.15f, 1.2f, 1.25f, 1.3f, 1.35f, 1.4f}) {
+        float[] scales = mMainUIData.isUserFriendlyUiEnabled()
+                ? QUICK_SCALE_STEPS
+                : new float[] {0.4f, 0.5f, 0.6f, 0.65f, 0.7f, 0.75f, 0.8f, 0.85f, 0.9f, 0.95f, 1.0f, 1.05f, 1.1f, 1.15f, 1.2f, 1.25f, 1.3f, 1.35f, 1.4f};
+        for (float scale : scales) {
             options.add(UiOptionItem.from(String.format("%sx", scale),
                     optionItem -> {
                         mMainUIData.setUIScale(scale);
@@ -300,6 +309,14 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
 
     private void appendDisplayOptionsCategory(AppDialogPresenter settingsPresenter) {
         List<OptionItem> options = new ArrayList<>();
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.user_friendly_ui),
+                optionItem -> {
+                    mMainUIData.setUserFriendlyUiEnabled(optionItem.isSelected());
+                    BrowsePresenter.instance(getContext()).updateSections();
+                    mRestartApp = true;
+                },
+                mMainUIData.isUserFriendlyUiEnabled()));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.app_corner_clock),
                 option -> {

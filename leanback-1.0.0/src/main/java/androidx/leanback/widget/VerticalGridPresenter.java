@@ -13,13 +13,10 @@
  */
 package androidx.leanback.widget;
 
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.util.Log;
 import android.view.LayoutInflater;
-import android.view.MotionEvent;
 import android.view.View;
-import android.view.View.OnTouchListener;
 import android.view.ViewGroup;
 
 import androidx.leanback.R;
@@ -35,7 +32,7 @@ public class VerticalGridPresenter extends Presenter {
 
     class VerticalGridItemBridgeAdapter extends ItemBridgeAdapter {
         @Override
-        protected void onCreate(ItemBridgeAdapter.ViewHolder viewHolder) {
+        protected void onCreate(final ItemBridgeAdapter.ViewHolder viewHolder) {
             if (viewHolder.itemView instanceof ViewGroup) {
                 TransitionHelper.setTransitionGroup((ViewGroup) viewHolder.itemView,
                         true);
@@ -43,55 +40,27 @@ public class VerticalGridPresenter extends Presenter {
             if (mShadowOverlayHelper != null) {
                 mShadowOverlayHelper.onViewCreated(viewHolder.itemView);
             }
+            viewHolder.mHolder.view.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    OnItemViewClickedListener listener = getOnItemViewClickedListener();
+                    if (listener != null) {
+                        // Row is always null
+                        listener.onItemClicked(
+                                viewHolder.mHolder, viewHolder.mItem, null, null);
+                    }
+                }
+            });
         }
 
         @Override
         public void onBind(final ItemBridgeAdapter.ViewHolder itemViewHolder) {
-            // Only when having an OnItemClickListener, we attach the OnClickListener.
-            if (getOnItemViewClickedListener() != null) {
-                final View itemView = itemViewHolder.mHolder.view;
-                itemView.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View view) {
-                        if (getOnItemViewClickedListener() != null) {
-                            // Row is always null
-                            getOnItemViewClickedListener().onItemClicked(
-                                    itemViewHolder.mHolder, itemViewHolder.mItem, null, null);
-                        }
-                    }
-                });
-
-                //// MOD: Open a video from a single tap
-                //itemView.setOnTouchListener(new OnTouchListener() {
-                //    private long downTimeMs;
-                //
-                //    @SuppressLint("ClickableViewAccessibility")
-                //    @Override
-                //    public boolean onTouch(View v, MotionEvent event) {
-                //        // Handle UP instead of DOWN to give enough time to move a focus to the touched item
-                //        // Skip long touch (only open context menu)
-                //        if (event.getAction() == MotionEvent.ACTION_UP && System.currentTimeMillis() - downTimeMs < 500) {
-                //            if (getOnItemViewClickedListener() != null) {
-                //                // Row is always null
-                //                getOnItemViewClickedListener().onItemClicked(
-                //                        itemViewHolder.mHolder, itemViewHolder.mItem, null, null);
-                //            }
-                //        } else if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                //            downTimeMs = System.currentTimeMillis();
-                //        }
-                //        return false;
-                //    }
-                //});
-            }
+            // Click listener is attached once in onCreate to avoid per-bind allocations.
         }
 
         @Override
         public void onUnbind(ItemBridgeAdapter.ViewHolder viewHolder) {
-            if (getOnItemViewClickedListener() != null) {
-                viewHolder.mHolder.view.setOnClickListener(null);
-                // MOD: Open a video from a single tap
-                viewHolder.mHolder.view.setOnTouchListener(null);
-            }
+            // Preserve click/touch listeners (e.g. M3Motion press feedback) across recycles.
         }
 
         @Override

@@ -25,8 +25,6 @@ import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
-import android.provider.Settings;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
@@ -58,8 +56,6 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
     private Drawable mIconDrawable;
     private Colors mColors;
     private float mFocusedZoom;
-    private final int mPulseDurationMs;
-    private final int mScaleDurationMs;
     private final float mUnfocusedZ;
     private final float mFocusedZ;
     private ValueAnimator mColorAnimator;
@@ -67,7 +63,6 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
     private boolean mColorAnimationEnabled;
     private boolean mAttachedToWindow;
     private int mCurrentOrbColor;
-    private final int mUnfocusedStrokePx;
     private int mFocusedStrokePx;
     private int mFocusedStrokeColor;
     private final float mUnfocusedCornerRadiusPx;
@@ -215,15 +210,11 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
 
         mFocusedZoom = context.getResources().getFraction(
                 R.fraction.lb_search_orb_focused_zoom, 1, 1);
-        mPulseDurationMs = context.getResources().getInteger(
-                R.integer.lb_search_orb_pulse_duration_ms);
-        mScaleDurationMs = (int) MotionSpec.SPRING_FAST_SPATIAL_MS;
         mFocusedZ = context.getResources().getDimensionPixelSize(
                 R.dimen.lb_search_orb_focused_z);
         mUnfocusedZ = context.getResources().getDimensionPixelSize(
                 R.dimen.lb_search_orb_unfocused_z);
         float density = res.getDisplayMetrics().density;
-        mUnfocusedStrokePx = Math.max(1, Math.round(1f * density));
         mFocusedStrokePx = Math.max(2, Math.round(2f * density));
         mFocusedStrokeColor = resolveM3OutlineColor(context);
         mUnfocusedCornerRadiusPx = 24f * density;

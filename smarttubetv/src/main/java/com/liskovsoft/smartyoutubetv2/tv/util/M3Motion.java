@@ -66,14 +66,9 @@ public final class M3Motion {
 
     public static final long SPRING_FAST_SPATIAL_MS = MotionSpec.SPRING_FAST_SPATIAL_MS;
     public static final long SPRING_DEFAULT_SPATIAL_MS = MotionSpec.SPRING_DEFAULT_SPATIAL_MS;
-    public static final long SPRING_SLOW_SPATIAL_MS = MotionSpec.SPRING_SLOW_SPATIAL_MS;
     public static final long SPRING_FAST_EFFECTS_MS = MotionSpec.SPRING_FAST_EFFECTS_MS;
     public static final long SPRING_DEFAULT_EFFECTS_MS = MotionSpec.SPRING_DEFAULT_EFFECTS_MS;
     public static final long SPRING_SLOW_EFFECTS_MS = MotionSpec.SPRING_SLOW_EFFECTS_MS;
-
-    public static Interpolator standard() {
-        return MotionSpec.standard();
-    }
 
     /** M3E fast spatial spring: scale / position / corner shape of small components (bounces). */
     public static Interpolator fastSpatial() {
@@ -139,28 +134,10 @@ public final class M3Motion {
     }
 
     /**
-     * Applies unified TV focus scale and elevation feedback via GPU-friendly properties.
-     */
-    public static void applyUnifiedFocus(@Nullable View view, boolean focused, float focusedScale) {
-        animateFocusScale(view, focused, focusedScale);
-        applyTvFocusElevation(view, focused);
-    }
-
-    /**
      * Animates TV focus elevation between {@link #ELEVATION_REST_DP} and {@link #ELEVATION_FOCUSED_DP}.
      */
     public static void applyTvFocusElevation(@Nullable View view, boolean focused) {
         if (view == null || !ViewUtil.isTvRedesignEnabled(view.getContext())) {
-            return;
-        }
-        animateFocusElevation(view, focused, ELEVATION_REST_DP, ELEVATION_FOCUSED_DP);
-    }
-
-    /**
-     * Animates TV focus elevation when the caller has already cached {@code tvRedesignEnabled}.
-     */
-    public static void applyTvFocusElevation(@Nullable View view, boolean focused, boolean tvRedesignEnabled) {
-        if (view == null || !tvRedesignEnabled) {
             return;
         }
         animateFocusElevation(view, focused, ELEVATION_REST_DP, ELEVATION_FOCUSED_DP);
@@ -412,9 +389,11 @@ public final class M3Motion {
                 .setDuration(SPRING_FAST_SPATIAL_MS)
                 .setInterpolator(fastSpatial())
                 .start();
+        cancelTagAnimator(view, R.id.m3_alpha_animator);
         android.animation.ObjectAnimator alphaAnim = android.animation.ObjectAnimator.ofFloat(view, View.ALPHA, 0f, 1f);
         alphaAnim.setDuration(SPRING_FAST_EFFECTS_MS);
         alphaAnim.setInterpolator(fastEffects());
+        view.setTag(R.id.m3_alpha_animator, alphaAnim);
         alphaAnim.start();
     }
 
@@ -430,6 +409,7 @@ public final class M3Motion {
         }
         textView.setText(newText);
         textView.animate().cancel();
+        cancelTagAnimator(textView, R.id.m3_alpha_animator);
         if (!areAnimationsEnabled(textView.getContext()) || !ViewCompat.isAttachedToWindow(textView)) {
             textView.setAlpha(1f);
             textView.setScaleX(1f);
@@ -448,6 +428,7 @@ public final class M3Motion {
         android.animation.ObjectAnimator alphaAnim = android.animation.ObjectAnimator.ofFloat(textView, View.ALPHA, 0.45f, 1f);
         alphaAnim.setDuration(SPRING_FAST_EFFECTS_MS);
         alphaAnim.setInterpolator(fastEffects());
+        textView.setTag(R.id.m3_alpha_animator, alphaAnim);
         alphaAnim.start();
     }
 
@@ -486,6 +467,7 @@ public final class M3Motion {
         cancelTagAnimator(view, R.id.m3_focus_color_animator);
         cancelTagAnimator(view, R.id.m3_elevation_animator);
         cancelTagAnimator(view, R.id.m3_corner_morph_animator);
+        cancelTagAnimator(view, R.id.m3_alpha_animator);
         view.setTag(R.id.m3_focus_state_tag, null);
         view.setTag(R.id.m3_live_surface_state_tag, null);
     }
@@ -581,6 +563,7 @@ public final class M3Motion {
         LiveSurfaceState state = getOrCreateLiveState(view);
         float startRadius = state.hasCornerRadius ? state.cornerRadiusPx : fromRadiusPx;
         cancelTagAnimator(view, R.id.m3_corner_morph_animator);
+        cancelTagAnimator(view, R.id.m3_alpha_animator);
         float clampedTarget = Math.max(0f, toRadiusPx);
         if (Math.abs(startRadius - clampedTarget) < 0.5f
                 || !areAnimationsEnabled(view.getContext())
@@ -831,37 +814,56 @@ public final class M3Motion {
             }
         }
 
-        GradientDrawable bg = ensureGradientDrawable(view.getBackground(), null, fallbackCornerRadius, cornerRadiiPx);
+        Drawable existingBg = view.getBackground();
+        GradientDrawable bg = ensureGradientDrawable(existingBg, null, fallbackCornerRadius, cornerRadiiPx);
         bg.setColor(fillColor);
         if (updateRadii) {
             applyShapeRadii(bg, cornerRadiusPx, cornerRadiiPx);
         }
-        if (view.getBackground() != bg) {
+        if (existingBg != bg) {
+            if (view instanceof FrameLayout) {
+                bg.setStroke(0, Color.TRANSPARENT);
+            }
             view.setBackground(bg);
         }
 
         if (view instanceof FrameLayout) {
-            bg.setStroke(0, Color.TRANSPARENT);
             FrameLayout fl = (FrameLayout) view;
             if (strokePx > 0 && Color.alpha(strokeColor) > 0) {
-                GradientDrawable fg = ensureGradientDrawable(fl.getForeground(), bg, fallbackCornerRadius, cornerRadiiPx);
-                fg.setColor(Color.TRANSPARENT);
-                if (updateRadii) {
+                Drawable currentFg = fl.getForeground();
+                Object cachedFgObj = fl.getTag(R.id.m3_focus_fg_drawable);
+                Drawable sourceFg = currentFg instanceof GradientDrawable
+                        ? currentFg
+                        : (cachedFgObj instanceof GradientDrawable ? (GradientDrawable) cachedFgObj : null);
+                GradientDrawable fg = ensureGradientDrawable(sourceFg, bg, fallbackCornerRadius, cornerRadiiPx);
+                if (sourceFg != fg) {
+                    fg.setColor(Color.TRANSPARENT);
+                }
+                if (updateRadii || currentFg != fg) {
                     applyShapeRadii(fg, cornerRadiusPx, cornerRadiiPx);
                 }
                 fg.setStroke(strokePx, strokeColor);
-                if (fl.getForeground() != fg) {
+                if (cachedFgObj != fg) {
+                    fl.setTag(R.id.m3_focus_fg_drawable, fg);
+                }
+                if (currentFg != fg) {
                     fl.setForeground(fg);
                 }
-            } else if (fl.getForeground() instanceof GradientDrawable) {
-                ((GradientDrawable) fl.getForeground()).setStroke(0, Color.TRANSPARENT);
             } else if (fl.getForeground() != null) {
+                if (fl.getForeground() instanceof GradientDrawable) {
+                    fl.setTag(R.id.m3_focus_fg_drawable, fl.getForeground());
+                }
                 fl.setForeground(null);
             }
         } else if (strokePx > 0 && Color.alpha(strokeColor) > 0) {
             bg.setStroke(strokePx, strokeColor);
-        } else {
+        } else if (existingBg != bg) {
             bg.setStroke(0, Color.TRANSPARENT);
+        } else {
+            Object prevState = view.getTag(R.id.m3_live_surface_state_tag);
+            if (!(prevState instanceof LiveSurfaceState) || ((LiveSurfaceState) prevState).strokePx != 0) {
+                bg.setStroke(0, Color.TRANSPARENT);
+            }
         }
     }
 

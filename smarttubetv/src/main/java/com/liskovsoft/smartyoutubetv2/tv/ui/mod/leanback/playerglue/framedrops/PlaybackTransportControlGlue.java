@@ -306,7 +306,7 @@ public class PlaybackTransportControlGlue<T extends PlayerAdapter>
             onUpdateProgress();
             mPlayerAdapter.setProgressUpdatingEnabled(mPlaybackSeekUiClient.mIsSeek);
         } else {
-            mPlayerAdapter.setProgressUpdatingEnabled(true);
+            updateProgressUpdatingEnabled();
         }
 
         if (mFadeWhenPlaying && getHost() != null) {

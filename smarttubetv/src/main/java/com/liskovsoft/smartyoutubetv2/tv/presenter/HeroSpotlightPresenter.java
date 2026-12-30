@@ -101,6 +101,8 @@ public class HeroSpotlightPresenter extends RowPresenter {
     private static final float MIN_CARD_HEIGHT_DP = 160f;
     private static final float HERO_TOP_BAR_GAP_DP = 12f;
     private static final int MAX_GEOMETRY_RETRIES = 45;
+    private static final com.bumptech.glide.request.RequestOptions GLIDE_HERO_OPTIONS =
+            ViewUtil.glideOpaqueThumbnailOptions().centerCrop();
     private static final ExecutorService sToneExecutor = Executors.newSingleThreadExecutor();
 
     private WeakReference<HeroViewHolder> mActiveHolder = new WeakReference<>(null);
@@ -425,7 +427,6 @@ public class HeroSpotlightPresenter extends RowPresenter {
         void setTone(int tone, @Nullable ColorFilter toneFilter) {
             mTopScrim.setTone(tone, toneFilter);
             mBottomScrim.setTone(tone, toneFilter);
-            invalidateSelf();
         }
 
         void setTopScrimHeight(int heightPx) {
@@ -966,10 +967,14 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 mObservedTitleBar = new WeakReference<>(titleBar);
             }
 
-            // Retry until BrowseSupportFragment finishes showing/translating/fading the title bar
+            // Stop polling while title bar is intentionally hidden (e.g. scrolled away);
+            // retry while layout/alpha/translation transition is still in progress.
+            if (titleBar != null && titleBar.getVisibility() != View.VISIBLE) {
+                mGeometryRetryCount = 0;
+                return;
+            }
             if (titleBar == null
                     || !ViewCompat.isLaidOut(titleBar)
-                    || titleBar.getVisibility() != View.VISIBLE
                     || titleBar.getHeight() <= 0
                     || titleBar.getAlpha() < 0.99f
                     || Math.abs(titleBar.getTranslationY()) >= 1f
@@ -1289,9 +1294,6 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 mCard.setBackground(ViewUtil.createRoundedDrawable(tone, 0, 0, mCornerRadius));
             }
 
-            // Keep media backdrop synced with banner tone for seamless crossfades
-            mMediaContainer.setBackgroundColor(tone);
-
             ColorFilter toneFilter = getToneFilter(tone);
             boolean isRtl = ViewCompat.getLayoutDirection(mCard) == ViewCompat.LAYOUT_DIRECTION_RTL;
             mHorizontalScrimDrawable.setScrimParams(tone, toneFilter, mMediaStartFraction, isRtl);
@@ -1578,10 +1580,25 @@ public class HeroSpotlightPresenter extends RowPresenter {
             }
 
             if (!(ctx instanceof Activity) || (Build.VERSION.SDK_INT < 17 || !((Activity) ctx).isDestroyed())) {
-                Glide.with(ctx)
+                int targetW = mMediaContainer != null && mMediaContainer.getWidth() > 0
+                        ? mMediaContainer.getWidth()
+                        : mArtwork.getWidth();
+                int targetH = mMediaContainer != null && mMediaContainer.getHeight() > 0
+                        ? mMediaContainer.getHeight()
+                        : mArtwork.getHeight();
+                com.bumptech.glide.RequestBuilder<Drawable> heroReq = Glide.with(ctx)
                         .load(primaryUrl)
-                        .apply(ViewUtil.glideOptions().centerCrop())
-                        .diskCacheStrategy(Build.VERSION.SDK_INT > 21 ? DiskCacheStrategy.AUTOMATIC : DiskCacheStrategy.NONE)
+                        .apply(GLIDE_HERO_OPTIONS);
+                com.bumptech.glide.RequestBuilder<Drawable> fallbackReq = Glide.with(ctx)
+                        .load(video.getCardImageUrl())
+                        .apply(GLIDE_HERO_OPTIONS)
+                        .transition(ViewUtil.glideCrossFade(ctx, M3Motion.DURATION_SLOW_MS))
+                        .error(R.drawable.card_placeholder);
+                if (targetW > 0 && targetH > 0) {
+                    heroReq = heroReq.override(targetW, targetH);
+                    fallbackReq = fallbackReq.override(targetW, targetH);
+                }
+                heroReq
                         .listener(new RequestListener<Drawable>() {
                             @Override
                             public boolean onLoadFailed(
@@ -1645,11 +1662,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
                             }
                         })
                         .transition(ViewUtil.glideCrossFade(ctx, M3Motion.DURATION_SLOW_MS))
-                        .error(Glide.with(ctx)
-                                .load(video.getCardImageUrl())
-                                .apply(ViewUtil.glideOptions().centerCrop())
-                                .transition(ViewUtil.glideCrossFade(ctx, M3Motion.DURATION_SLOW_MS))
-                                .error(R.drawable.card_placeholder))
+                        .error(fallbackReq)
                         .into(mArtwork);
             }
 

@@ -737,6 +737,8 @@
     <string name="local_backup_not_supported">Die automatische Sicherung auf Android TV 11+ wird aufgrund von Systembeschränkungen nicht unterstützt. Verwenden Sie stattdessen GDrive.</string>
     <string name="rounded_card_corners">Abgerundete Kartenecken</string>
     <string name="tv_redesign_ui">Neues Android TV Design</string>
+    <string name="user_friendly_ui">Benutzerfreundliche Oberfläche</string>
+    <string name="user_friendly_ui_desc">Vereinfacht Seitenleiste, Player-Steuerung, Menüs und Einstellungen für den Alltag</string>
     <string name="app_restore_desc">HINWEIS: Die Zip-Sicherungsdatei sollte manuell oder über den Dateimanager in diesen Ordner kopiert werden; verwenden Sie dazu die Option \'Öffnen mit\'</string>
     <string name="app_backup_desc">HINWEIS: Die Sicherung wird im Zip-Format erstellt</string>
     <string name="add_video_to_watch_later">Zu Später ansehen hinzufügen</string>

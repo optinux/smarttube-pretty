@@ -12,19 +12,11 @@
     <dimen name="shorts_card_width">124dp</dimen>
     <dimen name="shorts_card_height">212dp</dimen>
 
-    <dimen name="tiny_card_width">150dp</dimen>
-    <dimen name="tiny_card_height">28dp</dimen>
-
     <dimen name="channel_card_width">208dp</dimen>
     <dimen name="channel_card_height">36dp</dimen>
     <dimen name="tv_channel_card_height">48dp</dimen>
-    <dimen name="channel_card_text_width">148dp</dimen>
 
     <dimen name="pip_title_max_width">370dp</dimen>
-    <dimen name="pip_title_size">22sp</dimen>
-    <dimen name="pip_title_date_size">12sp</dimen>
-    <dimen name="tv_pip_title_date_size">14sp</dimen>
-    <dimen name="browse_global_time_size">28sp</dimen>
 
     <!-- Material 3 Expressive Shape & Spacing Tokens (10-step scale) -->
     <dimen name="m3_segment_inner_corner_radius">4dp</dimen>
@@ -54,9 +46,6 @@
     <!-- Margin for items from the right side of search field. -->
     <dimen name="search_bar_right_items_margin">16dp</dimen>
 
-    <!-- Margin for items from the right side of search field. -->
-    <dimen name="search_bar_global_time_margin">120dp</dimen>
-
     <!-- Decrease Browse fragment content top padding. -->
     <!-- Old value: 167dp -->
     <dimen name="lb_browse_rows_margin_top">126dp</dimen>
@@ -81,8 +70,6 @@
     <dimen name="lb_control_button_height">48dp</dimen>
     <dimen name="lb_control_button_secondary_diameter">44dp</dimen>
     <dimen name="lb_control_button_secondary_height">44dp</dimen>
-    <dimen name="tv_control_button_secondary_diameter">48dp</dimen>
-    <dimen name="tv_control_button_secondary_height">48dp</dimen>
     <dimen name="lb_control_icon_width">26dp</dimen>
     <dimen name="lb_control_icon_height">26dp</dimen>
     <dimen name="player_control_button_gap">10dp</dimen>
@@ -93,7 +80,6 @@
 
     <!-- App Dialog title tweaks -->
     <dimen name="lb_preference_decor_title_margin_top">16dp</dimen>
-    <dimen name="lb_preference_decor_title_margin_bottom">14dp</dimen>
     <dimen name="lb_preference_decor_title_margin_end">24dp</dimen>
     <dimen name="lb_preference_item_padding_start">20dp</dimen>
     <dimen name="lb_preference_item_padding_end">20dp</dimen>
@@ -113,7 +99,6 @@
     <integer name="lb_browse_headers_transition_delay">0</integer>
     <integer name="lb_browse_headers_transition_duration">@integer/m3_motion_standard_ms</integer>
     <integer name="lb_browse_rows_anim_duration">@integer/m3_motion_standard_ms</integer>
-    <integer name="lb_search_orb_scale_duration_ms">@integer/m3_motion_fast_ms</integer>
 
     <!-- Space between cards -->
     <dimen name="grid_item_horizontal_spacing">18dp</dimen>
@@ -122,7 +107,6 @@
     <dimen name="tv_grid_item_vertical_spacing">22dp</dimen>
 
     <!-- Solid sidebar (no fading edge over content) & spacing -->
-    <dimen name="lb_browse_header_fading_length">0dp</dimen>
     <dimen name="browse_headers_vertical_spacing">6dp</dimen>
     <dimen name="tv_browse_headers_vertical_spacing">8dp</dimen>
 
@@ -130,7 +114,6 @@
     <dimen name="lb_basic_card_main_width">140dp</dimen>
     <dimen name="lb_basic_card_main_height">188dp</dimen>
     <dimen name="lb_basic_card_info_height">56dp</dimen>
-    <dimen name="lb_basic_card_info_padding">10dp</dimen>
     <dimen name="lb_basic_card_info_text_margin">3dp</dimen>
     <dimen name="lb_basic_card_title_text_size">15sp</dimen>
     <dimen name="lb_basic_card_content_text_size">12sp</dimen>
@@ -144,9 +127,5 @@
     <dimen name="tooltip_corner_radius_mod">999dp</dimen>
     <dimen name="tooltip_horizontal_padding_mod">14dp</dimen>
     <dimen name="tooltip_margin_mod">10dp</dimen>
-    <dimen name="tooltip_precise_anchor_extra_offset_mod">8dp</dimen>
-    <dimen name="tooltip_precise_anchor_threshold_mod">96dp</dimen>
     <dimen name="tooltip_vertical_padding_mod">7dp</dimen>
-    <dimen name="tooltip_y_offset_non_touch_mod">0dp</dimen>
-    <dimen name="tooltip_y_offset_touch_mod">16dp</dimen>
 </resources>

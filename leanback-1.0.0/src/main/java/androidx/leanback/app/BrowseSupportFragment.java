@@ -46,6 +46,7 @@ import androidx.leanback.widget.BrowseFrameLayout;
 import androidx.leanback.widget.InvisibleRowPresenter;
 import androidx.leanback.widget.ListRow;
 import androidx.leanback.widget.ObjectAdapter;
+import com.liskovsoft.sharedutils.motion.MotionSpec;
 import androidx.leanback.widget.OnItemViewClickedListener;
 import androidx.leanback.widget.OnItemViewSelectedListener;
 import androidx.leanback.widget.PageRow;
@@ -1051,19 +1052,7 @@ public class BrowseSupportFragment extends BaseSupportFragment {
     }
 
     private static boolean areAnimationsEnabled(Context context) {
-        if (Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled()) {
-            return false;
-        }
-        if (context != null && Build.VERSION.SDK_INT >= 17) {
-            try {
-                return Settings.Global.getFloat(
-                        context.getContentResolver(),
-                        Settings.Global.ANIMATOR_DURATION_SCALE,
-                        1.0f) > 0f;
-            } catch (Exception ignored) {
-            }
-        }
-        return true;
+        return MotionSpec.areAnimationsEnabled(context);
     }
 
     protected void onHeadersStateChanged(boolean showingHeaders) {
@@ -1800,7 +1789,8 @@ public class BrowseSupportFragment extends BaseSupportFragment {
     }
 
     private void onExpandTransitionStart(boolean expand, final Runnable callback) {
-        if (expand) {
+        if (expand || !mMainFragmentScaleEnabled
+                || mMainFragmentAdapter == null || !mMainFragmentAdapter.isScalingEnabled()) {
             callback.run();
             return;
         }

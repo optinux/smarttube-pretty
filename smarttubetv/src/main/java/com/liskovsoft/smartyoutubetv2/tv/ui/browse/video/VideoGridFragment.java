@@ -370,7 +370,10 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
 
         private void checkScrollEnd(Video item) {
             int size = mGridAdapter.size();
-            int index = mGridAdapter.indexOf(item);
+            int index = getSelectedPosition();
+            if (index < 0 || index >= size) {
+                index = mGridAdapter.indexOf(item);
+            }
 
             if (index > (size - (isShorts() ? ViewUtil.GRID_SCROLL_CONTINUE_NUM * 2 : ViewUtil.GRID_SCROLL_CONTINUE_NUM))) {
                 mMainPresenter.onScrollEnd((Video) mGridAdapter.get(size - 1));

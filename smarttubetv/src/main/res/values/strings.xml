@@ -183,4 +183,5 @@
     <string name="settings_summary_remaps_count">%1$d custom</string>
     <string name="settings_summary_auto_hide_sec">Auto-hide: %1$ds</string>
     <string name="settings_summary_auto_hide_never">Always show UI</string>
+    <string name="settings_user_friendly_hint">Simplified view active — turn off User-friendly UI above to show all advanced settings, buttons, and sidebar tabs.</string>
 </resources>

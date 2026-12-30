@@ -34,6 +34,7 @@ public class CustomListRowPresenter extends ListRowPresenter {
                 float density = ctx.getResources().getDisplayMetrics().density;
                 int topPaddingPx = Math.round(12f * density);
                 int bottomPaddingPx = Math.round(14f * density);
+                gridView.setInitialPrefetchItemCount(6);
                 gridView.setItemSpacing(gutterPx);
                 gridView.setPaddingRelative(
                         Math.max(gridView.getPaddingStart(), safeHorizontalPx),

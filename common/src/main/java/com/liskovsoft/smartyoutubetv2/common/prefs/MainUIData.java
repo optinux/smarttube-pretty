@@ -75,10 +75,12 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
     public static final long UI_TWEAK_ROUNDED_CORNERS = 1;
     public static final long UI_TWEAK_TV_REDESIGN = 1L << 1;
     private static final long UI_TWEAK_TV_REDESIGN_DEFAULT_APPLIED = 1L << 2;
+    public static final long UI_TWEAK_USER_FRIENDLY_UI = 1L << 3;
+    private static final long UI_TWEAK_USER_FRIENDLY_UI_DEFAULT_APPLIED = 1L << 4;
     public static final long MENU_ITEM_DEFAULT = MENU_ITEM_PIN_TO_SIDEBAR | MENU_ITEM_NOT_INTERESTED | MENU_ITEM_NOT_RECOMMEND_CHANNEL
             | MENU_ITEM_REMOVE_FROM_HISTORY | MENU_ITEM_BLOCK_CHANNEL | MENU_ITEM_MOVE_SECTION_UP | MENU_ITEM_MOVE_SECTION_DOWN
-            | MENU_ITEM_RENAME_SECTION | MENU_ITEM_SAVE_REMOVE_PLAYLIST | MENU_ITEM_ADD_TO_PLAYLIST | MENU_ITEM_CREATE_PLAYLIST
-            | MENU_ITEM_RENAME_PLAYLIST | MENU_ITEM_ADD_TO_NEW_PLAYLIST | MENU_ITEM_STREAM_REMINDER | MENU_ITEM_PLAYLIST_ORDER
+            | MENU_ITEM_RENAME_SECTION | MENU_ITEM_SAVE_REMOVE_PLAYLIST | MENU_ITEM_ADD_TO_PLAYLIST | MENU_ITEM_ADD_TO_WATCH_LATER
+            | MENU_ITEM_CREATE_PLAYLIST | MENU_ITEM_RENAME_PLAYLIST | MENU_ITEM_STREAM_REMINDER | MENU_ITEM_PLAYLIST_ORDER
             | MENU_ITEM_OPEN_CHANNEL | MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS | MENU_ITEM_PLAY_NEXT | MENU_ITEM_OPEN_PLAYLIST
             | MENU_ITEM_SUBSCRIBE | MENU_ITEM_CLEAR_HISTORY;
     private static final Long[] MENU_ITEM_DEFAULT_ORDER = {
@@ -91,7 +93,8 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
             MENU_ITEM_SHARE_EMBED_LINK, MENU_ITEM_SHARE_QR_LINK, MENU_ITEM_SELECT_ACCOUNT, MENU_ITEM_TOGGLE_HISTORY, MENU_ITEM_CLEAR_HISTORY,
             MENU_ITEM_MOVE_SECTION_UP, MENU_ITEM_MOVE_SECTION_DOWN, MENU_ITEM_RENAME_SECTION, MENU_ITEM_UPDATE_CHECK
     };
-    public static final long UI_TWEAK_DEFAULT = UI_TWEAK_ROUNDED_CORNERS | UI_TWEAK_TV_REDESIGN | UI_TWEAK_TV_REDESIGN_DEFAULT_APPLIED;
+    public static final long UI_TWEAK_DEFAULT = UI_TWEAK_ROUNDED_CORNERS | UI_TWEAK_TV_REDESIGN | UI_TWEAK_TV_REDESIGN_DEFAULT_APPLIED
+            | UI_TWEAK_USER_FRIENDLY_UI | UI_TWEAK_USER_FRIENDLY_UI_DEFAULT_APPLIED;
     @SuppressLint("StaticFieldLeak")
     private static MainUIData sInstance;
     private final Context mContext;
@@ -414,6 +417,18 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
         }
     }
 
+    public boolean isUserFriendlyUiEnabled() {
+        return isUiTweakEnabled(UI_TWEAK_USER_FRIENDLY_UI);
+    }
+
+    public void setUserFriendlyUiEnabled(boolean enabled) {
+        if (enabled) {
+            setUiTweakEnabled(UI_TWEAK_USER_FRIENDLY_UI);
+        } else {
+            setUiTweakDisabled(UI_TWEAK_USER_FRIENDLY_UI);
+        }
+    }
+
     private void initColorSchemes() {
         mColorSchemes.add(new ColorScheme(
                 R.string.color_scheme_teal,
@@ -520,6 +535,9 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
         mUiTweaks = Helpers.parseLong(split, 23, UI_TWEAK_DEFAULT);
         if ((mUiTweaks & UI_TWEAK_TV_REDESIGN_DEFAULT_APPLIED) == 0) {
             mUiTweaks |= UI_TWEAK_TV_REDESIGN | UI_TWEAK_TV_REDESIGN_DEFAULT_APPLIED;
+        }
+        if ((mUiTweaks & UI_TWEAK_USER_FRIENDLY_UI_DEFAULT_APPLIED) == 0) {
+            mUiTweaks |= UI_TWEAK_USER_FRIENDLY_UI | UI_TWEAK_USER_FRIENDLY_UI_DEFAULT_APPLIED;
         }
         mAccentColor = Helpers.parseInt(split, 24, 0);
         com.liskovsoft.smartyoutubetv2.common.utils.ThemePaletteHelper.invalidateCache();

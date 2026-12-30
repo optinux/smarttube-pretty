@@ -654,6 +654,21 @@ public abstract class PlaybackBaseControlGlue<T extends PlayerAdapter> extends P
         return mTitle;
     }
 
+    public void setTitleAndSubtitle(CharSequence title, CharSequence subtitle) {
+        boolean changed = false;
+        if (!TextUtils.equals(title, mTitle)) {
+            mTitle = title;
+            changed = true;
+        }
+        if (!TextUtils.equals(subtitle, mSubtitle)) {
+            mSubtitle = subtitle;
+            changed = true;
+        }
+        if (changed && getHost() != null) {
+            getHost().notifyPlaybackRowChanged();
+        }
+    }
+
     /**
      * Event when metadata changed
      */

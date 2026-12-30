@@ -41,6 +41,13 @@ public class VideoCardPresenter extends LongClickPresenter {
     private int mSelectedTextColor = -1;
     private int mSelectedSubtitleColor = -1;
     private int mOutlineColor = -1;
+    private int mBadgeNewColor;
+    private int mBadgeLiveColor;
+    private int mBadgeShortsColor;
+    private int mBadgeDefaultColor;
+    private String mBadgeNewText;
+    private String mBadgeLiveText;
+    private String mBadgeShortsText;
     private float mCornerRadius;
     private int mFocusStrokePx;
     private int mCardPreviewType;
@@ -76,16 +83,26 @@ public class VideoCardPresenter extends LongClickPresenter {
             mOutlineColor =
                     ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
 
-            boolean roundedCorners = MainUIData.instance(context).isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS);
+            mBadgeNewColor = ContextCompat.getColor(context, R.color.m3_badge_new_bg);
+            mBadgeLiveColor = ContextCompat.getColor(context, R.color.m3_badge_live_bg);
+            mBadgeShortsColor = ContextCompat.getColor(context, R.color.m3_badge_shorts_bg);
+            mBadgeDefaultColor = ContextCompat.getColor(context, R.color.m3_badge_default_bg);
+            mBadgeNewText = context.getString(R.string.badge_new_content);
+            mBadgeLiveText = context.getString(R.string.badge_live);
+            mBadgeShortsText = context.getString(R.string.header_shorts).toUpperCase();
+
+            MainUIData uiData = MainUIData.instance(context);
+            boolean roundedCorners = uiData.isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS);
             mCornerRadius = roundedCorners ? context.getResources().getDimension(R.dimen.lb_rounded_rect_corner_radius) : 0f;
             mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
 
             mCardPreviewType = getCardPreviewType(context);
             mThumbQuality = getThumbQuality(context);
 
-            mIsCardMultilineTitleEnabled = isCardMultilineTitleEnabled(context);
-            mIsCardMultilineSubtitleEnabled = isCardMultilineSubtitleEnabled(context);
-            mIsCardTextAutoScrollEnabled = isCardTextAutoScrollEnabled(context);
+            boolean userFriendly = uiData.isUserFriendlyUiEnabled();
+            mIsCardMultilineTitleEnabled = userFriendly || isCardMultilineTitleEnabled(context);
+            mIsCardMultilineSubtitleEnabled = !userFriendly && isCardMultilineSubtitleEnabled(context);
+            mIsCardTextAutoScrollEnabled = !userFriendly && isCardTextAutoScrollEnabled(context);
             mCardTextScrollSpeed = getCardTextScrollSpeed(context);
 
             updateDimensions(context);
@@ -167,17 +184,17 @@ public class VideoCardPresenter extends LongClickPresenter {
         // Count progress that very close to zero. E.g. when user closed video immediately.
         cardView.setProgress(video.percentWatched > 0 && video.percentWatched < 1 ? 1 : Math.round(video.percentWatched));
         cardView.setBadgeText(
-                video.hasNewContent ? context.getString(R.string.badge_new_content) :
-                video.isLive ? context.getString(R.string.badge_live) :
-                video.isShorts ? context.getString(R.string.header_shorts).toUpperCase() :
+                video.hasNewContent ? mBadgeNewText :
+                video.isLive ? mBadgeLiveText :
+                video.isShorts ? mBadgeShortsText :
                 video.badge
         );
-        int badgeColorRes =
-                video.hasNewContent ? R.color.m3_badge_new_bg :
-                video.isLive || video.isUpcoming ? R.color.m3_badge_live_bg :
-                video.isShorts ? R.color.m3_badge_shorts_bg :
-                R.color.m3_badge_default_bg;
-        cardView.setBadgeColor(ContextCompat.getColor(context, badgeColorRes));
+        int badgeColor =
+                video.hasNewContent ? mBadgeNewColor :
+                video.isLive || video.isUpcoming ? mBadgeLiveColor :
+                video.isShorts ? mBadgeShortsColor :
+                mBadgeDefaultColor;
+        cardView.setBadgeColor(badgeColor);
 
         if (mCardPreviewType != MainUIData.CARD_PREVIEW_DISABLED) {
             cardView.setPreview(video);
@@ -192,11 +209,11 @@ public class VideoCardPresenter extends LongClickPresenter {
         }
 
         String thumbnailUrl = ClickbaitRemover.updateThumbnail(video, mThumbQuality);
-        RequestBuilder<Drawable> request = Glide.with(context)
+        RequestBuilder<Drawable> request = Glide.with(cardView)
                 //.asBitmap() // disable animation (webp, gif)
                 .load(thumbnailUrl)
                 //.placeholder(mDefaultCardImage)
-                .apply(ViewUtil.glideStaticOptions())
+                .apply(ViewUtil.glideOpaqueThumbnailOptions())
                 // improve image compression on low end devices
                 .override(mWidth, mHeight)
                 .listener(mErrorListener)
@@ -207,10 +224,10 @@ public class VideoCardPresenter extends LongClickPresenter {
         } else {
             request.error(
                 // Updated thumbnail url not found
-                Glide.with(context)
+                Glide.with(cardView)
                     .load(video.cardImageUrl) // always working
                     //.placeholder(mDefaultCardImage)
-                    .apply(ViewUtil.glideStaticOptions())
+                    .apply(ViewUtil.glideOpaqueThumbnailOptions())
                     .override(mWidth, mHeight)
                     .listener(mErrorListener)
                     .transition(ViewUtil.glideCrossFade(context))
@@ -233,12 +250,8 @@ public class VideoCardPresenter extends LongClickPresenter {
             M3Motion.cancelFocusAnimations(cardView);
         }
 
-        // Remove references to images so that the garbage collector can free up memory.
-        cardView.setBadgeImage(null);
-        cardView.setMainImage(null);
-
-        // Cleanup Glide resources. https://chatgpt.com/share/682120c5-e428-8010-b848-371b2dec0cd5
-        Glide.with(cardView.getContext().getApplicationContext()).clear(cardView.getMainImageView());
+        // Cleanup Glide resources using matching RequestManager.
+        Glide.with(cardView).clear(cardView.getMainImageView());
     }
 
     private void updateDimensions(Context context) {

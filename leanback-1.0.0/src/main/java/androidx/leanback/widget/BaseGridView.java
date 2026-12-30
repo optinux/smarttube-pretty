@@ -274,6 +274,9 @@ public abstract class BaseGridView extends RecyclerView {
             && scrollStrategy != FOCUS_SCROLL_PAGE) {
             throw new IllegalArgumentException("Invalid scrollStrategy");
         }
+        if (mLayoutManager.getFocusScrollStrategy() == scrollStrategy) {
+            return;
+        }
         mLayoutManager.setFocusScrollStrategy(scrollStrategy);
         requestLayout();
     }

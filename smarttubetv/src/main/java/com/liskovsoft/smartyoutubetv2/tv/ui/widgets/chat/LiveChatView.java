@@ -1,6 +1,8 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.chat;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.View;
@@ -9,6 +11,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.Nullable;
 import androidx.core.view.MarginLayoutParamsCompat;
 import com.bumptech.glide.Glide;
+import com.liskovsoft.mediaserviceinterfaces.data.ChatItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.ChatReceiver;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
@@ -16,10 +19,18 @@ import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 import com.stfalcon.chatkit.messages.MessagesListAdapter;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class LiveChatView extends com.stfalcon.chatkit.messages.MessagesList {
     private static final String SENDER_ID = LiveChatView.class.getSimpleName();
+    private static final long BATCH_FLUSH_MS = 150L;
     private ChatReceiver mChatReceiver;
     private MessagesListAdapter<ChatItemMessage> mAdapter;
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private final List<ChatItem> mPendingItems = new ArrayList<>();
+    private final Runnable mFlushPendingRunnable = this::flushPendingItems;
+    private int mAvatarSizePx;
 
     public LiveChatView(Context context) {
         super(context);
@@ -38,9 +49,13 @@ public class LiveChatView extends com.stfalcon.chatkit.messages.MessagesList {
 
     private void init() {
         setFocusable(false);
+        setItemAnimator(null);
+        mAvatarSizePx = Math.max(1, Math.round(36f * getResources().getDisplayMetrics().density));
     }
 
     public void setChatReceiver(ChatReceiver chatReceiver) {
+        mHandler.removeCallbacks(mFlushPendingRunnable);
+        mPendingItems.clear();
         if (mChatReceiver != null) {
             mChatReceiver.setCallback(null);
             mChatReceiver = null;
@@ -64,20 +79,44 @@ public class LiveChatView extends com.stfalcon.chatkit.messages.MessagesList {
         if (mAdapter == null) {
             ViewUtil.applyM3MessagesListStyle(this, true);
             mAdapter = new MessagesListAdapter<>(SENDER_ID, (imageView, url, payload) ->
-                    Glide.with(getContext())
+                    Glide.with(imageView)
                             .load(url)
-                            .apply(ViewUtil.glideOptions())
+                            .apply(ViewUtil.glideStaticOptions())
+                            .override(mAvatarSizePx, mAvatarSizePx)
                             .circleCrop() // resize image
                             .into(imageView));
             mAdapter.setMaxItemsCount(20);
             setAdapter(mAdapter);
         }
 
-        mChatReceiver.setCallback(chatItem -> mAdapter.addToStart(ChatItemMessage.from(chatItem), true));
+        mChatReceiver.setCallback(this::enqueueChatItem);
+    }
+
+    private void enqueueChatItem(ChatItem chatItem) {
+        if (chatItem == null) {
+            return;
+        }
+        mPendingItems.add(chatItem);
+        if (mPendingItems.size() == 1) {
+            mHandler.postDelayed(mFlushPendingRunnable, BATCH_FLUSH_MS);
+        }
+    }
+
+    private void flushPendingItems() {
+        if (mAdapter == null || mPendingItems.isEmpty()) {
+            mPendingItems.clear();
+            return;
+        }
+        for (int i = 0; i < mPendingItems.size(); i++) {
+            mAdapter.addToStart(ChatItemMessage.from(mPendingItems.get(i)), i == mPendingItems.size() - 1);
+        }
+        mPendingItems.clear();
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        mHandler.removeCallbacks(mFlushPendingRunnable);
+        mPendingItems.clear();
         if (mChatReceiver != null) {
             mChatReceiver.setCallback(null);
             mChatReceiver = null;

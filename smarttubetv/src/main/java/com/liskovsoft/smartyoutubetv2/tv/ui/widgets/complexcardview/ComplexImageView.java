@@ -15,7 +15,6 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ImageView.ScaleType;
 import android.widget.ProgressBar;
-import android.widget.RelativeLayout;
 import android.widget.TextView;
 
 import com.bumptech.glide.Glide;
@@ -29,7 +28,7 @@ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 import java.lang.ref.WeakReference;
 
-public class ComplexImageView extends RelativeLayout {
+public class ComplexImageView extends FrameLayout {
     private static final long PLAYER_START_DELAY_MS = 2_000;
     private static final Typeface BADGE_TYPEFACE = Typeface.create("sans-serif-medium", Typeface.BOLD);
     private ImageView mMainImage;
@@ -41,6 +40,7 @@ public class ComplexImageView extends RelativeLayout {
     private ViewGroup mProgressContainer;
     private int mPreviewWidth;
     private int mPreviewHeight;
+    private int mLastBadgeColor = Color.TRANSPARENT;
     private Runnable mCreateAndStartPlayer;
     private Runnable mDelayedStopPlayer;
     private EmbedPlayerView mStoppingPlayer;
@@ -82,9 +82,11 @@ public class ComplexImageView extends RelativeLayout {
             }
             if (mBadgeText != null) {
                 float pillRadius = getResources().getDimension(R.dimen.m3_badge_corner_radius);
+                int defaultBadgeColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.m3_badge_default_bg);
                 mBadgeText.setBackground(ViewUtil.createRoundedDrawable(
-                        androidx.core.content.ContextCompat.getColor(getContext(), R.color.m3_badge_default_bg),
+                        defaultBadgeColor,
                         0, 0, pillRadius));
+                mLastBadgeColor = defaultBadgeColor;
                 mBadgeText.setTypeface(BADGE_TYPEFACE);
                 if (Build.VERSION.SDK_INT >= 21) {
                     mBadgeText.setLetterSpacing(0.04f);
@@ -133,18 +135,21 @@ public class ComplexImageView extends RelativeLayout {
         }
         if (!TextUtils.isEmpty(text)) {
             mBadgeText.setText(text);
-            mBadgeText.setVisibility(View.VISIBLE);
-        } else {
+            if (mBadgeText.getVisibility() != View.VISIBLE) {
+                mBadgeText.setVisibility(View.VISIBLE);
+            }
+        } else if (mBadgeText.getVisibility() != View.GONE) {
             mBadgeText.setVisibility(View.GONE);
         }
         updateProgressContainerVisibility();
     }
 
     public void setBadgeColor(int color) {
-        if (mBadgeText == null) {
+        if (mBadgeText == null || mLastBadgeColor == color) {
             return;
         }
 
+        mLastBadgeColor = color;
         Drawable bg = mBadgeText.getBackground();
         if (bg instanceof GradientDrawable) {
             ((GradientDrawable) bg).setColor(color);
@@ -163,8 +168,10 @@ public class ComplexImageView extends RelativeLayout {
         }
         if (percent > 0) {
             mProgressBar.setProgress(percent);
-            mProgressBar.setVisibility(View.VISIBLE);
-        } else {
+            if (mProgressBar.getVisibility() != View.VISIBLE) {
+                mProgressBar.setVisibility(View.VISIBLE);
+            }
+        } else if (mProgressBar.getVisibility() != View.GONE) {
             mProgressBar.setVisibility(View.GONE);
         }
         updateProgressContainerVisibility();
@@ -176,7 +183,10 @@ public class ComplexImageView extends RelativeLayout {
         }
         boolean showBadge = mBadgeText != null && mBadgeText.getVisibility() == View.VISIBLE;
         boolean showProgress = mProgressBar != null && mProgressBar.getVisibility() == View.VISIBLE;
-        mProgressContainer.setVisibility((showBadge || showProgress) ? View.VISIBLE : View.GONE);
+        int targetVisibility = (showBadge || showProgress) ? View.VISIBLE : View.GONE;
+        if (mProgressContainer.getVisibility() != targetVisibility) {
+            mProgressContainer.setVisibility(targetVisibility);
+        }
     }
 
     public void setPreviewUrlEnabled(boolean enabled) {

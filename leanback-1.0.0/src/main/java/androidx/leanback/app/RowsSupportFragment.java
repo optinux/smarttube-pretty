@@ -33,6 +33,7 @@ import androidx.leanback.widget.ItemBridgeAdapter;
 import androidx.leanback.widget.ListRowPresenter;
 import androidx.leanback.widget.ObjectAdapter;
 import androidx.leanback.widget.OnItemViewClickedListener;
+import com.liskovsoft.sharedutils.motion.MotionSpec;
 import androidx.leanback.widget.OnItemViewSelectedListener;
 import androidx.leanback.widget.Presenter;
 import androidx.leanback.widget.PresenterSelector;
@@ -121,7 +122,7 @@ public class RowsSupportFragment extends BaseRowSupportFragment implements
         void animateSelect(boolean select, boolean immediate) {
             mSelectAnimator.end();
             final float end = select ? 1 : 0;
-            if (immediate) {
+            if (immediate || !MotionSpec.areAnimationsEnabled(mRowViewHolder.view.getContext())) {
                 mRowPresenter.setSelectLevel(mRowViewHolder, end);
             } else if (mRowPresenter.getSelectLevel(mRowViewHolder) != end) {
                 mSelectAnimatorDurationInUse = mSelectAnimatorDuration;

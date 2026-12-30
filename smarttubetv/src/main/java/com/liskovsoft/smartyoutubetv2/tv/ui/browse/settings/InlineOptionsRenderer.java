@@ -57,6 +57,8 @@ public final class InlineOptionsRenderer {
         }
     }
 
+    private static final Typeface TYPEFACE_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface TYPEFACE_BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD);
     private static final WeakHashMap<View, Runnable> ACCORDION_COLLAPSE_ACTIONS = new WeakHashMap<>();
 
     private InlineOptionsRenderer() {
@@ -130,7 +132,7 @@ public final class InlineOptionsRenderer {
 
         TextView titleView = new TextView(ctx);
         titleView.setText(!TextUtils.isEmpty(overrideTitle) ? overrideTitle : item.title);
-        titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        titleView.setTypeface(TYPEFACE_MEDIUM);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
         titleView.setTextColor(onSurface);
         titleView.setSingleLine(true);
@@ -157,7 +159,7 @@ public final class InlineOptionsRenderer {
 
         String summary = SettingsHubHelper.getSubtitleSummary(ctx, item);
         TextView summaryBadge = new TextView(ctx);
-        summaryBadge.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        summaryBadge.setTypeface(TYPEFACE_BOLD);
         summaryBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         if (Build.VERSION.SDK_INT >= 21) {
             summaryBadge.setLetterSpacing(0.03f);
@@ -214,6 +216,7 @@ public final class InlineOptionsRenderer {
         int sectionGap = Math.round(12 * density);
 
         Map<OptionItem, SwitchBinding> switchBindings = new HashMap<>();
+        M3QuickToggleRow.ThemeTokens rowTokens = M3QuickToggleRow.ThemeTokens.resolve(ctx);
         boolean renderedContent = false;
 
         int i = 0;
@@ -242,7 +245,7 @@ public final class InlineOptionsRenderer {
                 for (int k = 0; k < count; k++) {
                     OptionCategory c = categories.get(start + k);
                     boolean isLastInGroup = (k == count - 1);
-                    M3QuickToggleRow row = buildStandaloneRow(ctx, c, switchBindings, host);
+                    M3QuickToggleRow row = buildStandaloneRow(ctx, c, switchBindings, host, rowTokens);
                     if (row != null) {
                         row.setSegmentedPosition(k == 0, isLastInGroup);
                         addSpacedRow(ctx, container, row, isLastInGroup ? trailingGap : segmentGap);
@@ -252,7 +255,7 @@ public final class InlineOptionsRenderer {
             } else {
                 boolean followedByHeader = isNextSectionHeader(categories, i + 1);
                 int itemGap = followedByHeader ? Math.round(4 * density) : accordionGap;
-                renderComplexCategory(ctx, container, cat, realCategoryCount, host, itemGap, sectionGap, segmentGap);
+                renderComplexCategory(ctx, container, cat, realCategoryCount, host, rowTokens, itemGap, sectionGap, segmentGap);
                 renderedContent = true;
                 i++;
             }
@@ -291,12 +294,13 @@ public final class InlineOptionsRenderer {
             @NonNull Context ctx,
             @NonNull OptionCategory category,
             @NonNull Map<OptionItem, SwitchBinding> switchBindings,
-            @NonNull Host host) {
+            @NonNull Host host,
+            @NonNull M3QuickToggleRow.ThemeTokens rowTokens) {
         if (category.options == null || category.options.isEmpty()) {
             return null;
         }
         OptionItem opt = category.options.get(0);
-        M3QuickToggleRow row = new M3QuickToggleRow(ctx);
+        M3QuickToggleRow row = new M3QuickToggleRow(ctx, rowTokens);
         CharSequence title = !TextUtils.isEmpty(opt.getTitle()) ? opt.getTitle() : category.title;
         row.setTitle(title != null ? title : "");
         row.setSubtitle(opt.getDescription());
@@ -341,6 +345,7 @@ public final class InlineOptionsRenderer {
             @NonNull OptionCategory category,
             int totalCategories,
             @NonNull Host host,
+            @NonNull M3QuickToggleRow.ThemeTokens rowTokens,
             int collapsedGap,
             int expandedGap,
             int segmentGap) {
@@ -360,14 +365,14 @@ public final class InlineOptionsRenderer {
 
         if (category.type == OptionCategory.TYPE_RADIO_LIST) {
             boolean directExpanded = totalCategories == 1 || (totalCategories <= 3 && options.size() <= 4);
-            renderRadioCategory(ctx, container, category, options, directExpanded, host, collapsedGap, expandedGap, segmentGap);
+            renderRadioCategory(ctx, container, category, options, directExpanded, host, rowTokens, collapsedGap, expandedGap, segmentGap);
         } else if (category.type == OptionCategory.TYPE_CHECKBOX_LIST) {
             boolean directExpanded = totalCategories == 1 || (totalCategories <= 2 && options.size() <= 6);
-            renderCheckboxCategory(ctx, container, category, options, directExpanded, host, collapsedGap, expandedGap, segmentGap);
+            renderCheckboxCategory(ctx, container, category, options, directExpanded, host, rowTokens, collapsedGap, expandedGap, segmentGap);
         } else {
             // TYPE_STRING_LIST or fallback list of actionable items
             boolean directExpanded = totalCategories == 1 || (totalCategories <= 3 && options.size() <= 4);
-            renderActionListCategory(ctx, container, category, options, directExpanded, host, collapsedGap, expandedGap, segmentGap);
+            renderActionListCategory(ctx, container, category, options, directExpanded, host, rowTokens, collapsedGap, expandedGap, segmentGap);
         }
     }
 
@@ -378,6 +383,7 @@ public final class InlineOptionsRenderer {
             @NonNull List<OptionItem> options,
             boolean startExpanded,
             @NonNull Host host,
+            @NonNull M3QuickToggleRow.ThemeTokens rowTokens,
             int collapsedGap,
             int expandedGap,
             int segmentGap) {
@@ -400,7 +406,7 @@ public final class InlineOptionsRenderer {
             if (startExpanded) {
                 addSectionTitle(ctx, container, cleanTitle);
             } else {
-                headerRow = new M3QuickToggleRow(ctx);
+                headerRow = new M3QuickToggleRow(ctx, rowTokens);
                 headerRow.setTitle(cleanTitle);
                 headerRow.bindExpandableValuePill(selectedTitle, false);
                 headerRow.setSegmentedPosition(true, true);
@@ -416,32 +422,43 @@ public final class InlineOptionsRenderer {
         listContainer.setVisibility(startExpanded ? View.VISIBLE : View.GONE);
 
         final M3QuickToggleRow accordionHeader = headerRow;
-        for (int i = 0; i < options.size(); i++) {
-            final int idx = i;
-            OptionItem opt = options.get(i);
-            M3QuickToggleRow row = new M3QuickToggleRow(ctx);
-            row.setTitle(opt.getTitle() != null ? opt.getTitle() : "");
-            row.setSubtitle(opt.getDescription());
-            row.bindTrailingIcon(idx == selectedIndex[0] ? R.drawable.ic_m3_check : 0, true);
-            boolean isFirst = accordionHeader == null && i == 0;
-            boolean isLast = i == options.size() - 1;
-            row.setSegmentedPosition(isFirst, isLast);
-            host.attachReturnToRailOnLeft(row);
+        final boolean[] populated = {false};
+        Runnable populateOnce = () -> {
+            if (populated[0]) {
+                return;
+            }
+            populated[0] = true;
+            for (int i = 0; i < options.size(); i++) {
+                final int idx = i;
+                OptionItem opt = options.get(i);
+                M3QuickToggleRow row = new M3QuickToggleRow(ctx, rowTokens);
+                row.setTitle(opt.getTitle() != null ? opt.getTitle() : "");
+                row.setSubtitle(opt.getDescription());
+                row.bindTrailingIcon(idx == selectedIndex[0] ? R.drawable.ic_m3_check : 0, true);
+                boolean isFirst = accordionHeader == null && i == 0;
+                boolean isLast = i == options.size() - 1;
+                row.setSegmentedPosition(isFirst, isLast);
+                host.attachReturnToRailOnLeft(row);
 
-            row.setOnClickListener(v -> {
-                selectedIndex[0] = idx;
-                for (int j = 0; j < optionRows.size(); j++) {
-                    optionRows.get(j).bindTrailingIcon(j == idx ? R.drawable.ic_m3_check : 0, true);
-                }
-                if (accordionHeader != null) {
-                    accordionHeader.bindExpandableValuePill(resolveSelectedTitle(ctx, options, idx), true);
-                }
-                opt.onSelect(true);
-                host.onOptionsMutated();
-            });
+                row.setOnClickListener(v -> {
+                    selectedIndex[0] = idx;
+                    for (int j = 0; j < optionRows.size(); j++) {
+                        optionRows.get(j).bindTrailingIcon(j == idx ? R.drawable.ic_m3_check : 0, true);
+                    }
+                    if (accordionHeader != null) {
+                        accordionHeader.bindExpandableValuePill(resolveSelectedTitle(ctx, options, idx), true);
+                    }
+                    opt.onSelect(true);
+                    host.onOptionsMutated();
+                });
 
-            optionRows.add(row);
-            addSpacedRow(ctx, listContainer, row, isLast ? expandedGap : segmentGap);
+                optionRows.add(row);
+                addSpacedRow(ctx, listContainer, row, isLast ? expandedGap : segmentGap);
+            }
+        };
+
+        if (startExpanded) {
+            populateOnce.run();
         }
 
         LinearLayout.LayoutParams listLp = new LinearLayout.LayoutParams(
@@ -449,7 +466,7 @@ public final class InlineOptionsRenderer {
         container.addView(listContainer, listLp);
 
         if (accordionHeader != null) {
-            bindAccordionToggle(ctx, accordionHeader, listContainer, collapsedGap, segmentGap);
+            bindAccordionToggle(ctx, accordionHeader, listContainer, populateOnce, collapsedGap, segmentGap);
         }
     }
 
@@ -460,6 +477,7 @@ public final class InlineOptionsRenderer {
             @NonNull List<OptionItem> options,
             boolean startExpanded,
             @NonNull Host host,
+            @NonNull M3QuickToggleRow.ThemeTokens rowTokens,
             int collapsedGap,
             int expandedGap,
             int segmentGap) {
@@ -475,7 +493,7 @@ public final class InlineOptionsRenderer {
                 addSectionTitle(ctx, container, category.title);
             }
         } else {
-            headerRow = new M3QuickToggleRow(ctx);
+            headerRow = new M3QuickToggleRow(ctx, rowTokens);
             headerRow.setTitle(category.title != null ? category.title : "");
             headerRow.bindExpandableValuePill(formatCheckedCount(ctx, checkedStates), false);
             headerRow.setSegmentedPosition(true, true);
@@ -490,54 +508,65 @@ public final class InlineOptionsRenderer {
         listContainer.setVisibility(startExpanded ? View.VISIBLE : View.GONE);
 
         final M3QuickToggleRow accordionHeader = headerRow;
-        for (int i = 0; i < options.size(); i++) {
-            final int idx = i;
-            OptionItem opt = options.get(i);
-            M3QuickToggleRow row = new M3QuickToggleRow(ctx);
-            row.setTitle(opt.getTitle() != null ? opt.getTitle() : "");
-            row.setSubtitle(opt.getDescription());
-            row.bindSwitch(checkedStates[i], false);
-            boolean isFirst = accordionHeader == null && i == 0;
-            boolean isLast = i == options.size() - 1;
-            row.setSegmentedPosition(isFirst, isLast);
-            host.attachReturnToRailOnLeft(row);
+        final boolean[] populated = {false};
+        Runnable populateOnce = () -> {
+            if (populated[0]) {
+                return;
+            }
+            populated[0] = true;
+            for (int i = 0; i < options.size(); i++) {
+                final int idx = i;
+                OptionItem opt = options.get(i);
+                M3QuickToggleRow row = new M3QuickToggleRow(ctx, rowTokens);
+                row.setTitle(opt.getTitle() != null ? opt.getTitle() : "");
+                row.setSubtitle(opt.getDescription());
+                row.bindSwitch(checkedStates[i], false);
+                boolean isFirst = accordionHeader == null && i == 0;
+                boolean isLast = i == options.size() - 1;
+                row.setSegmentedPosition(isFirst, isLast);
+                host.attachReturnToRailOnLeft(row);
 
-            row.setOnClickListener(v -> {
-                boolean next = !checkedStates[idx];
-                if (next && opt.getRequired() != null) {
-                    for (OptionItem req : opt.getRequired()) {
-                        if (req != null && !isOptionChecked(options, checkedStates, req)) {
-                            Toast.makeText(
-                                    ctx,
-                                    ctx.getString(R.string.require_checked, req.getTitle()),
-                                    Toast.LENGTH_SHORT).show();
-                            return;
-                        }
-                    }
-                }
-                if (next && opt.getRadio() != null) {
-                    for (OptionItem radioSibling : opt.getRadio()) {
-                        if (radioSibling != null && radioSibling != opt) {
-                            int sibIdx = options.indexOf(radioSibling);
-                            if (sibIdx >= 0 && sibIdx != idx && checkedStates[sibIdx]) {
-                                checkedStates[sibIdx] = false;
-                                optionRows.get(sibIdx).bindSwitch(false, true);
-                                radioSibling.onSelect(false);
+                row.setOnClickListener(v -> {
+                    boolean next = !checkedStates[idx];
+                    if (next && opt.getRequired() != null) {
+                        for (OptionItem req : opt.getRequired()) {
+                            if (req != null && !isOptionChecked(options, checkedStates, req)) {
+                                Toast.makeText(
+                                        ctx,
+                                        ctx.getString(R.string.require_checked, req.getTitle()),
+                                        Toast.LENGTH_SHORT).show();
+                                return;
                             }
                         }
                     }
-                }
-                checkedStates[idx] = next;
-                row.bindSwitch(next, true);
-                opt.onSelect(next);
-                if (accordionHeader != null) {
-                    accordionHeader.bindExpandableValuePill(formatCheckedCount(ctx, checkedStates), true);
-                }
-                host.onOptionsMutated();
-            });
+                    if (next && opt.getRadio() != null) {
+                        for (OptionItem radioSibling : opt.getRadio()) {
+                            if (radioSibling != null && radioSibling != opt) {
+                                int sibIdx = options.indexOf(radioSibling);
+                                if (sibIdx >= 0 && sibIdx != idx && checkedStates[sibIdx]) {
+                                    checkedStates[sibIdx] = false;
+                                    optionRows.get(sibIdx).bindSwitch(false, true);
+                                    radioSibling.onSelect(false);
+                                }
+                            }
+                        }
+                    }
+                    checkedStates[idx] = next;
+                    row.bindSwitch(next, true);
+                    opt.onSelect(next);
+                    if (accordionHeader != null) {
+                        accordionHeader.bindExpandableValuePill(formatCheckedCount(ctx, checkedStates), true);
+                    }
+                    host.onOptionsMutated();
+                });
 
-            optionRows.add(row);
-            addSpacedRow(ctx, listContainer, row, isLast ? expandedGap : segmentGap);
+                optionRows.add(row);
+                addSpacedRow(ctx, listContainer, row, isLast ? expandedGap : segmentGap);
+            }
+        };
+
+        if (startExpanded) {
+            populateOnce.run();
         }
 
         LinearLayout.LayoutParams listLp = new LinearLayout.LayoutParams(
@@ -545,7 +574,7 @@ public final class InlineOptionsRenderer {
         container.addView(listContainer, listLp);
 
         if (accordionHeader != null) {
-            bindAccordionToggle(ctx, accordionHeader, listContainer, collapsedGap, segmentGap);
+            bindAccordionToggle(ctx, accordionHeader, listContainer, populateOnce, collapsedGap, segmentGap);
         }
     }
 
@@ -556,6 +585,7 @@ public final class InlineOptionsRenderer {
             @NonNull List<OptionItem> options,
             boolean startExpanded,
             @NonNull Host host,
+            @NonNull M3QuickToggleRow.ThemeTokens rowTokens,
             int collapsedGap,
             int expandedGap,
             int segmentGap) {
@@ -565,7 +595,7 @@ public final class InlineOptionsRenderer {
                 addSectionTitle(ctx, container, category.title);
             }
         } else {
-            headerRow = new M3QuickToggleRow(ctx);
+            headerRow = new M3QuickToggleRow(ctx, rowTokens);
             headerRow.setTitle(category.title != null ? category.title : "");
             headerRow.bindExpandableValuePill(String.valueOf(options.size()), false);
             headerRow.setSegmentedPosition(true, true);
@@ -579,28 +609,40 @@ public final class InlineOptionsRenderer {
         listContainer.setClipToPadding(false);
         listContainer.setVisibility(startExpanded ? View.VISIBLE : View.GONE);
 
-        for (int i = 0; i < options.size(); i++) {
-            OptionItem opt = options.get(i);
-            M3QuickToggleRow row = new M3QuickToggleRow(ctx);
-            row.setTitle(opt.getTitle() != null ? opt.getTitle() : "");
-            row.setSubtitle(opt.getDescription());
-            row.bindTrailingIcon(R.drawable.ic_m3_chevron_right, false);
-            boolean isFirst = headerRow == null && i == 0;
-            boolean isLast = i == options.size() - 1;
-            row.setSegmentedPosition(isFirst, isLast);
-            host.attachReturnToRailOnLeft(row);
-            row.setOnClickListener(v -> {
-                opt.onSelect(true);
-                host.onOptionsMutated();
-            });
-            addSpacedRow(ctx, listContainer, row, isLast ? expandedGap : segmentGap);
+        final M3QuickToggleRow accordionHeader = headerRow;
+        final boolean[] populated = {false};
+        Runnable populateOnce = () -> {
+            if (populated[0]) {
+                return;
+            }
+            populated[0] = true;
+            for (int i = 0; i < options.size(); i++) {
+                OptionItem opt = options.get(i);
+                M3QuickToggleRow row = new M3QuickToggleRow(ctx, rowTokens);
+                row.setTitle(opt.getTitle() != null ? opt.getTitle() : "");
+                row.setSubtitle(opt.getDescription());
+                row.bindTrailingIcon(R.drawable.ic_m3_chevron_right, false);
+                boolean isFirst = accordionHeader == null && i == 0;
+                boolean isLast = i == options.size() - 1;
+                row.setSegmentedPosition(isFirst, isLast);
+                host.attachReturnToRailOnLeft(row);
+                row.setOnClickListener(v -> {
+                    opt.onSelect(true);
+                    host.onOptionsMutated();
+                });
+                addSpacedRow(ctx, listContainer, row, isLast ? expandedGap : segmentGap);
+            }
+        };
+
+        if (startExpanded) {
+            populateOnce.run();
         }
 
         container.addView(listContainer, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         if (headerRow != null) {
-            bindAccordionToggle(ctx, headerRow, listContainer, collapsedGap, segmentGap);
+            bindAccordionToggle(ctx, headerRow, listContainer, populateOnce, collapsedGap, segmentGap);
         }
     }
 
@@ -608,11 +650,15 @@ public final class InlineOptionsRenderer {
             @NonNull Context ctx,
             @NonNull M3QuickToggleRow accordionHeader,
             @NonNull LinearLayout listContainer,
+            @NonNull Runnable populateOnce,
             int collapsedGap,
             int segmentGap) {
         final boolean[] expanded = {false};
         Runnable setExpandedState = () -> {
             boolean nowExpanded = expanded[0];
+            if (nowExpanded) {
+                populateOnce.run();
+            }
             accordionHeader.setSegmentedPosition(true, !nowExpanded);
             accordionHeader.setExpandedIndicator(nowExpanded, true);
             updateRowBottomMargin(accordionHeader, nowExpanded ? segmentGap : collapsedGap);
@@ -722,7 +768,7 @@ public final class InlineOptionsRenderer {
         TextView label = new TextView(ctx);
         label.setText(title);
         label.setAllCaps(true);
-        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        label.setTypeface(TYPEFACE_MEDIUM);
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         if (Build.VERSION.SDK_INT >= 21) {
             label.setLetterSpacing(0.06f);
@@ -740,7 +786,7 @@ public final class InlineOptionsRenderer {
         float density = ctx.getResources().getDisplayMetrics().density;
         TextView label = new TextView(ctx);
         label.setText(title);
-        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        label.setTypeface(TYPEFACE_MEDIUM);
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         label.setTextColor(ViewUtil.getThemeColor(ctx, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(

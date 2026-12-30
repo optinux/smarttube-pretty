@@ -10,6 +10,7 @@ import androidx.leanback.app.RowsSupportFragment;
 import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.ClassPresenterSelector;
 import androidx.leanback.widget.HeaderItem;
+import androidx.leanback.widget.ItemBridgeAdapter;
 import androidx.leanback.widget.ListRow;
 import androidx.leanback.widget.ListRowPresenter;
 import androidx.leanback.widget.OnItemViewSelectedListener;
@@ -45,7 +46,6 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.m3e.M3ChipBarView.ChipItem;
 import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
-import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -231,15 +231,6 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         setPosition(mChannelHeaderCallback != null ? 1 : 0);
     }
 
-    private void removeByIndex(int idx) {
-        if (mRowsAdapter != null && mRowsAdapter.size() > idx) {
-            ListRow row = (ListRow) mRowsAdapter.get(idx);
-            mRowsAdapter.remove(row);
-            VideoGroupObjectAdapter group = (VideoGroupObjectAdapter) row.getAdapter();
-            mVideoGroupAdapters.values().remove(group);
-        }
-    }
-
     private void removeById(int id) {
         if (mRowsAdapter != null) {
             VideoGroupObjectAdapter needed = mVideoGroupAdapters.get(id);
@@ -317,11 +308,10 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             int position = findPositionById(group.getId());
             if (position != -1) {
                 RecyclerView.ViewHolder viewHolder = getVerticalGridView().findViewHolderForAdapterPosition(position);
-                if (viewHolder != null) {
-                    Object nestedRecyclerView = Helpers.getField(viewHolder, "mNestedRecyclerView");
-                    if (nestedRecyclerView instanceof WeakReference) {
-                        Object recyclerView = ((WeakReference<?>) nestedRecyclerView).get();
-                        return recyclerView instanceof RecyclerView && ((RecyclerView) recyclerView).isComputingLayout();
+                if (viewHolder instanceof ItemBridgeAdapter.ViewHolder) {
+                    Presenter.ViewHolder inner = ((ItemBridgeAdapter.ViewHolder) viewHolder).getViewHolder();
+                    if (inner instanceof ListRowPresenter.ViewHolder) {
+                        return ((ListRowPresenter.ViewHolder) inner).getGridView().isComputingLayout();
                     }
                 }
             }
@@ -498,6 +488,13 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         if (mRowsAdapter == null || mHeroSpotlightRow == null) {
             return;
         }
+        if (getMainUIData().isUserFriendlyUiEnabled()) {
+            if (mShelfChipRow != null) {
+                mRowsAdapter.remove(mShelfChipRow);
+                mShelfChipRow = null;
+            }
+            return;
+        }
         int insertOffset = (mShelfChipRow == null) ? 1 : 0;
         List<ChipItem> chips = new ArrayList<>();
         int listRowCount = 0;
@@ -637,11 +634,23 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
 
                 mMainPresenter.onVideoItemSelected((Video) item);
 
-                checkScrollEnd((Video)item);
+                checkScrollEnd((Video) item, row, rowViewHolder);
             }
         }
 
-        private void checkScrollEnd(Video item) {
+        private void checkScrollEnd(Video item, Row row, RowPresenter.ViewHolder rowViewHolder) {
+            if (row instanceof ListRow && rowViewHolder instanceof ListRowPresenter.ViewHolder) {
+                Object adapterObj = ((ListRow) row).getAdapter();
+                if (adapterObj instanceof VideoGroupObjectAdapter) {
+                    VideoGroupObjectAdapter adapter = (VideoGroupObjectAdapter) adapterObj;
+                    int size = adapter.size();
+                    int index = ((ListRowPresenter.ViewHolder) rowViewHolder).getGridView().getSelectedPosition();
+                    if (index >= 0 && index > (size - ViewUtil.ROW_SCROLL_CONTINUE_NUM)) {
+                        mMainPresenter.onScrollEnd((Video) adapter.get(size - 1));
+                    }
+                    return;
+                }
+            }
             for (VideoGroupObjectAdapter adapter : mVideoGroupAdapters.values()) {
                 int index = adapter.indexOf(item);
 

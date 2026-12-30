@@ -237,6 +237,7 @@ public class PlaybackSupportFragment extends Fragment {
                 @Override
                 public void onAnimationStart(Animator animation) {
                     enableVerticalGridAnimations(false);
+                    setOverlayLayerType(View.LAYER_TYPE_HARDWARE);
                 }
 
                 @Override
@@ -245,10 +246,12 @@ public class PlaybackSupportFragment extends Fragment {
 
                 @Override
                 public void onAnimationCancel(Animator animation) {
+                    setOverlayLayerType(View.LAYER_TYPE_NONE);
                 }
 
                 @Override
                 public void onAnimationEnd(Animator animation) {
+                    setOverlayLayerType(View.LAYER_TYPE_NONE);
                     if (DEBUG) Log.v(TAG, "onAnimationEnd " + mBgAlpha);
                     if (mBgAlpha > 0) {
                         enableVerticalGridAnimations(true);
@@ -275,6 +278,20 @@ public class PlaybackSupportFragment extends Fragment {
 
     public PlaybackSupportFragment() {
         mProgressBarManager.setInitialDelay(500);
+    }
+
+    private void setOverlayLayerType(int layerType) {
+        VerticalGridView verticalView = getVerticalGridView();
+        if (verticalView == null) {
+            return;
+        }
+        int childCount = verticalView.getChildCount();
+        for (int i = 0; i < childCount; i++) {
+            View child = verticalView.getChildAt(i);
+            if (child != null && child.getLayerType() != layerType) {
+                child.setLayerType(layerType, null);
+            }
+        }
     }
 
     VerticalGridView getVerticalGridView() {

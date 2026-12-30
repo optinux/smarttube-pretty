@@ -3,9 +3,11 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.time;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Build;
+import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.View;
 import android.widget.TextView;
+import androidx.annotation.NonNull;
 
 import com.liskovsoft.sharedutils.helpers.DateHelper;
 import com.liskovsoft.smartyoutubetv2.common.misc.TickleManager;
@@ -20,6 +22,8 @@ public class DateTimeView extends TextView implements TickleListener {
     private TickleManager mTickleManager;
     private boolean mIsDateEnabled = true;
     private boolean mIsTimeEnabled = true;
+    private boolean mAttached;
+    private boolean mRegistered;
 
     public DateTimeView(Context context) {
         super(context);
@@ -41,13 +45,15 @@ public class DateTimeView extends TextView implements TickleListener {
             setFontFeatureSettings("tnum");
         }
         mTickleManager = TickleManager.instance();
-        updateListener();
     }
 
     private void updateListener() {
-        if (getVisibility() == View.VISIBLE) {
+        boolean shouldListen = mAttached && isShown();
+        if (shouldListen && !mRegistered) {
+            mRegistered = true;
             mTickleManager.addListener(this);
-        } else {
+        } else if (!shouldListen && mRegistered) {
+            mRegistered = false;
             mTickleManager.removeListener(this);
         }
     }
@@ -55,13 +61,20 @@ public class DateTimeView extends TextView implements TickleListener {
     @Override
     public void setVisibility(int visibility) {
         super.setVisibility(visibility);
-
         updateListener();
     }
 
     @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (mTickleManager != null) {
+            updateListener();
+        }
+    }
+
+    @Override
     public void onTickle() {
-        if (getVisibility() == View.VISIBLE) {
+        if (isShown()) {
             String time;
 
             if (mIsDateEnabled && !mIsTimeEnabled) {
@@ -72,25 +85,24 @@ public class DateTimeView extends TextView implements TickleListener {
                 time = DateHelper.getCurrentDateTimeShort();
             }
 
-            // https://stackoverflow.com/questions/5437674/what-unicode-characters-represent-time/9454080
-            //setText(String.format("⌚ %s", time));
-            setText(time);
+            if (!TextUtils.equals(getText(), time)) {
+                setText(time);
+            }
         }
     }
 
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-
+        mAttached = true;
         updateListener();
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        mAttached = false;
+        updateListener();
         super.onDetachedFromWindow();
-
-        // Player has been closed
-        mTickleManager.removeListener(this);
     }
 
     /**

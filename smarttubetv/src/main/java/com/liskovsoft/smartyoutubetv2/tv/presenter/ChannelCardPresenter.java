@@ -240,7 +240,7 @@ public class ChannelCardPresenter extends LongClickPresenter {
             return;
         }
 
-        Glide.with(context)
+        Glide.with(vh.imageView)
                 .load(video.cardImageUrl)
                 .apply(ViewUtil.glideStaticOptions())
                 .override(mAvatarSizePx, mAvatarSizePx)
@@ -254,10 +254,8 @@ public class ChannelCardPresenter extends LongClickPresenter {
     public void onUnbindViewHolder(ViewHolder viewHolder) {
         super.onUnbindViewHolder(viewHolder);
         M3Motion.resetOnUnbind(viewHolder.view);
-        // Remove references to images so that the garbage collector can free up memory.
         ChannelViewHolder vh = (ChannelViewHolder) viewHolder;
-        vh.imageView.setImageDrawable(null);
-        Glide.with(viewHolder.view.getContext().getApplicationContext()).clear(vh.imageView);
+        Glide.with(vh.imageView).clear(vh.imageView);
     }
 
     private void updateDimensions(Context context) {

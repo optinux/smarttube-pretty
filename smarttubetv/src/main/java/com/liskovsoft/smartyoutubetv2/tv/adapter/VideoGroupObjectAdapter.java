@@ -176,15 +176,28 @@ public class VideoGroupObjectAdapter extends ObjectAdapter {
     }
 
     public void remove(VideoGroup group) {
-        for (Video video : group.getVideos()) {
-            while (true) { // remove all occurrences of the same element (if present)
-                int index = mVideoItems.indexOf(video);
-                if (index != -1) {
-                    mVideoItems.remove(index);
-                    notifyItemRangeRemoved(index, 1);
-                    removeFromGroup(video);
-                } else {
-                    break;
+        List<Video> videos = group.getVideos();
+        if (videos.size() > 1) {
+            java.util.HashSet<Video> toRemove = new java.util.HashSet<>(videos);
+            for (int i = mVideoItems.size() - 1; i >= 0; i--) {
+                Video existing = mVideoItems.get(i);
+                if (toRemove.contains(existing)) {
+                    mVideoItems.remove(i);
+                    notifyItemRangeRemoved(i, 1);
+                    removeFromGroup(existing);
+                }
+            }
+        } else {
+            for (Video video : videos) {
+                while (true) { // remove all occurrences of the same element (if present)
+                    int index = mVideoItems.indexOf(video);
+                    if (index != -1) {
+                        mVideoItems.remove(index);
+                        notifyItemRangeRemoved(index, 1);
+                        removeFromGroup(video);
+                    } else {
+                        break;
+                    }
                 }
             }
         }
@@ -201,13 +214,29 @@ public class VideoGroupObjectAdapter extends ObjectAdapter {
     }
 
     public void sync(VideoGroup group) {
-        for (Video video : group.getVideos()) {
-            // Search for multiple occurrences (e.g. History section)
+        List<Video> videos = group.getVideos();
+        if (videos.size() > 1) {
+            java.util.HashMap<Video, Video> updates = new java.util.HashMap<>(videos.size());
+            for (Video video : videos) {
+                updates.put(video, video);
+            }
             for (int i = 0; i < mVideoItems.size(); i++) {
                 Video origin = mVideoItems.get(i);
-                if (origin.equals(video)) {
-                    origin.sync(video);
+                Video updated = updates.get(origin);
+                if (updated != null) {
+                    origin.sync(updated);
                     notifyItemRangeChanged(i, 1);
+                }
+            }
+        } else {
+            for (Video video : videos) {
+                // Search for multiple occurrences (e.g. History section)
+                for (int i = 0; i < mVideoItems.size(); i++) {
+                    Video origin = mVideoItems.get(i);
+                    if (origin.equals(video)) {
+                        origin.sync(video);
+                        notifyItemRangeChanged(i, 1);
+                    }
                 }
             }
         }

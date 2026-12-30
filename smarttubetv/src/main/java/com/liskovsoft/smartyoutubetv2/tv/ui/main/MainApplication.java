@@ -176,22 +176,6 @@ public class MainApplication extends MultiDexApplication implements Configuratio
                 || e.getClass().getName().startsWith("org.chromium");
     }
 
-    private Throwable wrapWithAdditionalInfo(Throwable e) {
-        if (Helpers.equalsAny(e.getMessage(),
-                "parameter must be a descendant of this view",
-                "Attempt to invoke virtual method 'android.view.ViewGroup$LayoutParams android.view.View.getLayoutParams()' on a null object reference")) {
-            Class<?> view = ViewManager.instance(getApplicationContext()).getTopView();
-            BrowseSection section = null;
-
-            if (view == BrowseView.class) {
-                section = BrowsePresenter.instance(getApplicationContext()).getCurrentSection();
-            }
-
-            e = new RuntimeException("A crash in the view " + view.getSimpleName() + ", section id " + (section != null ? section.getId() : "-1"), e);
-        }
-        return e;
-    }
-
     private void applyCrashFixes(Throwable e) {
         if (e instanceof OutOfMemoryError || e.getCause() instanceof OutOfMemoryError) {
             Class<?> view = ViewManager.instance(getApplicationContext()).getTopView();

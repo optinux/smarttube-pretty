@@ -49,7 +49,6 @@ public abstract class MaxControlsVideoPlayerGlue<T extends PlayerAdapter>
                         mDescriptionViewHolder = new WeakReference<>(viewHolder);
 
                         fixClippedTitle(viewHolder);
-                        //fixOverlappedTitle(viewHolder);
                         fixThumbOverlapping(viewHolder);
 
                         PlaybackBaseControlGlue<?> glue = (PlaybackBaseControlGlue<?>) obj;
@@ -59,28 +58,34 @@ public abstract class MaxControlsVideoPlayerGlue<T extends PlayerAdapter>
                         //viewHolder.getBody().setText(glue.getBody());
                     }
 
-                    private void fixOverlappedTitle(ViewHolder viewHolder) {
-                        // Fix overlapped title on big size fonts
-                        Integer titleLineSpacing = (Integer) Helpers.getField(viewHolder, "mTitleLineSpacing");
-                        if (titleLineSpacing != null) {
-                            Helpers.setField(viewHolder, "mTitleLineSpacing", titleLineSpacing * 1.2);
+                    private void fixClippedTitle(ViewHolder viewHolder) {
+                        // Fix clipped title on videos with embedded icons (avoid repeated reflection once zeroed)
+                        Object current = Helpers.getField(viewHolder, "mTitleMargin");
+                        if (!(current instanceof Integer) || (Integer) current != 0) {
+                            Helpers.setField(viewHolder, "mTitleMargin", 0);
                         }
                     }
 
-                    private void fixClippedTitle(ViewHolder viewHolder) {
-                        // Fix clipped title on videos with embedded icons
-                        Helpers.setField(viewHolder, "mTitleMargin", 0);
-                    }
-
                     /**
-                     * MOD: Also fixes cropped title, subtitle, body
+                     * MOD: Also fixes cropped title, subtitle, body without allocating new LayoutParams every rebind
                      */
                     private void fixThumbOverlapping(ViewHolder viewHolder) {
-                        viewHolder.getTitle().setLayoutParams(new LinearLayout.LayoutParams(
-                                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1.0f));
-                        viewHolder.getSubtitle().setLayoutParams(new LinearLayout.LayoutParams(
-                                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1.0f));
-                        viewHolder.getBody().setLayoutParams(new LinearLayout.LayoutParams(
+                        ensureFullWidth(viewHolder.getTitle());
+                        ensureFullWidth(viewHolder.getSubtitle());
+                        ensureFullWidth(viewHolder.getBody());
+                    }
+
+                    private void ensureFullWidth(View view) {
+                        if (view == null) {
+                            return;
+                        }
+                        if (view.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) view.getLayoutParams();
+                            if (lp.width == LayoutParams.MATCH_PARENT && lp.height == LayoutParams.WRAP_CONTENT && lp.weight == 1.0f) {
+                                return;
+                            }
+                        }
+                        view.setLayoutParams(new LinearLayout.LayoutParams(
                                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1.0f));
                     }
                 };

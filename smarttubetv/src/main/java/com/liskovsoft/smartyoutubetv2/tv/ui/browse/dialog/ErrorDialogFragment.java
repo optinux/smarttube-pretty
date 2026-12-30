@@ -33,8 +33,6 @@ import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseSupportFragment.MainFragmentAdapterProvider {
-    private static final boolean TRANSLUCENT = true;
-    private static final int TIMER_DELAY = 1000;
     // Override style value 'lb_error_message_max_lines'
     private static final int NORMAL_MAX_LINES = 5;
     private static final int EXPANDED_MAX_LINES = 8;

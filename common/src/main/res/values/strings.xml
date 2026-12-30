@@ -744,6 +744,8 @@
     <string name="local_backup_not_supported">Auto backup on Android TV 11+ is not supported due to system restrictions. Use GDrive instead.</string>
     <string name="rounded_card_corners">Rounded card corners</string>
     <string name="tv_redesign_ui">Redesigned Android TV UI</string>
+    <string name="user_friendly_ui">User-friendly UI</string>
+    <string name="user_friendly_ui_desc">Simplifies sidebar, player controls, menus, and settings for everyday TV viewing</string>
     <string name="app_restore_desc">NOTE: The backup zip should be copied to this folder manually or in file manager, use \'Open with\'</string>
     <string name="app_backup_desc">NOTE: The backup will be created in zip format</string>
     <string name="add_video_to_watch_later">Add to Watch later</string>

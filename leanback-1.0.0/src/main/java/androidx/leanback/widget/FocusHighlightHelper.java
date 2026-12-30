@@ -127,11 +127,10 @@ public class FocusHighlightHelper {
             mView.setScaleY(scale);
             if (mWrapper != null) {
                 mWrapper.setShadowFocusLevel(effectsLevel);
-            } else {
+            } else if (ShadowOverlayHelper.getNoneWrapperDynamicShadowImpl(mView) != null) {
                 ShadowOverlayHelper.setNoneWrapperShadowFocusLevel(mView, effectsLevel);
-                if (mScaleDiff > 0f && Build.VERSION.SDK_INT >= 21 && !(this instanceof HeaderItemFocusHighlight.HeaderFocusAnimator)) {
-                    mView.setTranslationZ(mElevationLiftPx * Math.max(0f, Math.min(1f, effectsLevel)));
-                }
+            } else if (mScaleDiff > 0f && Build.VERSION.SDK_INT >= 21 && !(this instanceof HeaderItemFocusHighlight.HeaderFocusAnimator)) {
+                mView.setTranslationZ(mElevationLiftPx * Math.max(0f, Math.min(1f, effectsLevel)));
             }
             if (mDimmer != null) {
                 mDimmer.setActiveLevel(effectsLevel);
@@ -150,6 +149,20 @@ public class FocusHighlightHelper {
 
         void endAnimation() {
             mAnimator.end();
+        }
+
+        static void cancelOnView(View view) {
+            if (view == null) {
+                return;
+            }
+            Object tag = view.getTag(R.id.lb_focus_animator);
+            if (tag instanceof FocusAnimator) {
+                FocusAnimator animator = (FocusAnimator) tag;
+                animator.endAnimation();
+                if (!view.isFocused() && !view.isSelected()) {
+                    animator.setFocusLevels(0f, 0f);
+                }
+            }
         }
 
         @Override

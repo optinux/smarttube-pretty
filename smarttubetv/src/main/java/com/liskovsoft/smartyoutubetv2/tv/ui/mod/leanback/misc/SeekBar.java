@@ -809,8 +809,6 @@ public final class SeekBar extends View {
     // Touch interceptor
 
     private int mScaledTouchSlop;
-    private int mPaddingLeft;
-    private int mPaddingRight;
     private int mTouchProgressOffset;
     private float mTouchDownX;
     private boolean mIsDragging;

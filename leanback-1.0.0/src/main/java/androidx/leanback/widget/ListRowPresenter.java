@@ -238,63 +238,36 @@ public class ListRowPresenter extends RowPresenter {
         }
 
         @Override
-        protected void onCreate(ItemBridgeAdapter.ViewHolder viewHolder) {
+        protected void onCreate(final ItemBridgeAdapter.ViewHolder viewHolder) {
             if (viewHolder.itemView instanceof ViewGroup) {
                 TransitionHelper.setTransitionGroup((ViewGroup) viewHolder.itemView, true);
             }
             if (mShadowOverlayHelper != null) {
                 mShadowOverlayHelper.onViewCreated(viewHolder.itemView);
             }
+            viewHolder.mHolder.view.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    BaseOnItemViewClickedListener listener = mRowViewHolder.getOnItemViewClickedListener();
+                    if (listener != null) {
+                        ItemBridgeAdapter.ViewHolder ibh = (ItemBridgeAdapter.ViewHolder)
+                                mRowViewHolder.mGridView.getChildViewHolder(viewHolder.itemView);
+                        listener.onItemClicked(viewHolder.mHolder,
+                                ibh != null ? ibh.mItem : viewHolder.mItem,
+                                mRowViewHolder, (ListRow) mRowViewHolder.mRow);
+                    }
+                }
+            });
         }
 
         @Override
         public void onBind(final ItemBridgeAdapter.ViewHolder viewHolder) {
-            // Only when having an OnItemClickListener, we will attach the OnClickListener.
-            if (mRowViewHolder.getOnItemViewClickedListener() != null) {
-                viewHolder.mHolder.view.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        ItemBridgeAdapter.ViewHolder ibh = (ItemBridgeAdapter.ViewHolder)
-                                mRowViewHolder.mGridView.getChildViewHolder(viewHolder.itemView);
-                        if (mRowViewHolder.getOnItemViewClickedListener() != null) {
-                            mRowViewHolder.getOnItemViewClickedListener().onItemClicked(viewHolder.mHolder,
-                                    ibh.mItem, mRowViewHolder, (ListRow) mRowViewHolder.mRow);
-                        }
-                    }
-                });
-
-                //// MOD: Open a video from a single tap
-                //viewHolder.mHolder.view.setOnTouchListener(new OnTouchListener() {
-                //    private long downTimeMs;
-                //
-                //    @SuppressLint("ClickableViewAccessibility")
-                //    @Override
-                //    public boolean onTouch(View v, MotionEvent event) {
-                //        // Handle UP instead of DOWN to give enough time to move a focus to the touched item
-                //        // Skip long touch (only open context menu)
-                //        if (event.getAction() == MotionEvent.ACTION_UP && System.currentTimeMillis() - downTimeMs < 500) {
-                //            ItemBridgeAdapter.ViewHolder ibh = (ItemBridgeAdapter.ViewHolder)
-                //                    mRowViewHolder.mGridView.getChildViewHolder(viewHolder.itemView);
-                //            if (mRowViewHolder.getOnItemViewClickedListener() != null) {
-                //                mRowViewHolder.getOnItemViewClickedListener().onItemClicked(viewHolder.mHolder,
-                //                        ibh.mItem, mRowViewHolder, (ListRow) mRowViewHolder.mRow);
-                //            }
-                //        } else if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                //            downTimeMs = System.currentTimeMillis();
-                //        }
-                //        return false;
-                //    }
-                //});
-            }
+            // Click listener is attached once in onCreate to avoid per-bind allocations.
         }
 
         @Override
         public void onUnbind(ItemBridgeAdapter.ViewHolder viewHolder) {
-            if (mRowViewHolder.getOnItemViewClickedListener() != null) {
-                viewHolder.mHolder.view.setOnClickListener(null);
-                // MOD: Open a video from a single tap
-                viewHolder.mHolder.view.setOnTouchListener(null);
-            }
+            // Preserve click/touch listeners (e.g. M3Motion press feedback) across recycles.
         }
 
         @Override
@@ -590,8 +563,10 @@ public class ListRowPresenter extends RowPresenter {
             paddingTop = 0;
             paddingBottom = vh.mPaddingBottom;
         }
-        vh.getGridView().setPadding(vh.mPaddingLeft, paddingTop, vh.mPaddingRight,
-                paddingBottom);
+        HorizontalGridView gridView = vh.getGridView();
+        if (gridView.getPaddingTop() != paddingTop || gridView.getPaddingBottom() != paddingBottom) {
+            gridView.setPadding(gridView.getPaddingLeft(), paddingTop, gridView.getPaddingRight(), paddingBottom);
+        }
     }
 
     @Override
@@ -839,6 +814,9 @@ public class ListRowPresenter extends RowPresenter {
     @Override
     protected void onSelectLevelChanged(RowPresenter.ViewHolder holder) {
         super.onSelectLevelChanged(holder);
+        if (mShadowOverlayHelper == null || !mShadowOverlayHelper.needsOverlay()) {
+            return;
+        }
         ViewHolder vh = (ViewHolder) holder;
         for (int i = 0, count = vh.mGridView.getChildCount(); i < count; i++) {
             applySelectLevelToChild(vh, vh.mGridView.getChildAt(i));

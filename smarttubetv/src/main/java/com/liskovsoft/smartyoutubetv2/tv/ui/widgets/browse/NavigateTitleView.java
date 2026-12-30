@@ -25,7 +25,7 @@ import androidx.leanback.widget.SearchOrbView.Colors;
 import androidx.leanback.widget.TitleView;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
-import com.bumptech.glide.request.target.SimpleTarget;
+import com.bumptech.glide.request.target.CustomTarget;
 import com.bumptech.glide.request.transition.Transition;
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account;
 import com.liskovsoft.sharedutils.locale.LocaleUtility;
@@ -94,6 +94,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
     private ValueAnimator mSettingsAnimator;
     private Drawable mMutatedBackground;
     private final Map<SearchOrbView, OnLayoutChangeListener> mPendingIconLayoutListeners = new HashMap<>();
+    private final Map<SearchOrbView, CustomTarget<Drawable>> mActiveIconTargets = new HashMap<>();
     private final Runnable mUpdateAccountIconTask = this::updateAccountIcon;
     private final Runnable mUpdateLanguageIconTask = this::loadLanguageIconNow;
 
@@ -463,6 +464,9 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         }
 
         float startProgress = mSettingsProgress;
+        final float density = getResources().getDisplayMetrics().density;
+        final boolean isRtl = ViewCompat.getLayoutDirection(this) == ViewCompat.LAYOUT_DIRECTION_RTL;
+        final boolean pipActive = PlaybackPresenter.instance(getContext()).isRunningInBackground();
         long baseDuration = inSettings ? M3Motion.SPRING_FAST_EFFECTS_MS : M3Motion.SPRING_DEFAULT_EFFECTS_MS;
         long duration = M3Motion.scaledDuration(baseDuration, targetProgress - startProgress);
         ValueAnimator animator = ValueAnimator.ofFloat(startProgress, targetProgress);
@@ -470,7 +474,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         animator.setInterpolator(inSettings ? M3Motion.fastEffects() : M3Motion.defaultEffects());
         animator.addUpdateListener(anim -> {
             mSettingsProgress = (float) anim.getAnimatedValue();
-            applySettingsProgress(mSettingsProgress);
+            applySettingsProgress(mSettingsProgress, density, isRtl, pipActive);
         });
         animator.addListener(new AnimatorListenerAdapter() {
             @Override
@@ -478,7 +482,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
                 if (mSettingsAnimator == animation) {
                     mSettingsAnimator = null;
                     mSettingsProgress = targetProgress;
-                    applySettingsProgress(targetProgress);
+                    applySettingsProgress(targetProgress, density, isRtl, pipActive);
                     updateSettingsInteractiveState(mInSettingsMode);
                 }
             }
@@ -528,10 +532,19 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         if (!mInitDone) {
             return;
         }
+        applySettingsProgress(
+                p,
+                getResources().getDisplayMetrics().density,
+                ViewCompat.getLayoutDirection(this) == ViewCompat.LAYOUT_DIRECTION_RTL,
+                PlaybackPresenter.instance(getContext()).isRunningInBackground());
+    }
+
+    private void applySettingsProgress(float p, float density, boolean isRtl, boolean pipActive) {
+        if (!mInitDone) {
+            return;
+        }
         float clamped = Math.max(0f, Math.min(1f, p));
         float fadeAlpha = 1f - clamped;
-        float density = getResources().getDisplayMetrics().density;
-        boolean isRtl = ViewCompat.getLayoutDirection(this) == ViewCompat.LAYOUT_DIRECTION_RTL;
         float rtlSign = isRtl ? -1f : 1f;
 
         boolean showBrowseItems = clamped < 0.999f;
@@ -592,7 +605,6 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
             }
         }
         if (mExitPip != null && mPipTitle != null) {
-            boolean pipActive = PlaybackPresenter.instance(getContext()).isRunningInBackground();
             if (pipActive && mSearchVisibility == View.VISIBLE) {
                 int vis = showBrowseItems ? View.VISIBLE : View.INVISIBLE;
                 mExitPip.setVisibility(vis);
@@ -876,22 +888,45 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
             entry.getKey().removeOnLayoutChangeListener(entry.getValue());
         }
         mPendingIconLayoutListeners.clear();
+        Context appContext = getContext() != null ? getContext().getApplicationContext() : null;
+        for (CustomTarget<Drawable> target : mActiveIconTargets.values()) {
+            if (appContext != null) {
+                Glide.with(appContext).clear(target);
+            }
+        }
+        mActiveIconTargets.clear();
     }
 
-    private static void loadIcon(Context context, SearchOrbView view, String url, int iconWidth, int iconHeight, boolean useCache) {
-        Glide.with(context)
+    private void loadIcon(Context context, SearchOrbView view, String url, int iconWidth, int iconHeight, boolean useCache) {
+        CustomTarget<Drawable> prev = mActiveIconTargets.remove(view);
+        if (prev != null) {
+            Glide.with(context.getApplicationContext()).clear(prev);
+        }
+        CustomTarget<Drawable> target = new CustomTarget<Drawable>(iconWidth, iconHeight) {
+            @Override
+            public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
+                if (mActiveIconTargets.get(view) == this) {
+                    mActiveIconTargets.remove(view);
+                }
+                Colors orbColors = view.getOrbColors();
+                view.setOrbColors(new Colors(orbColors.color, orbColors.brightColor, Color.TRANSPARENT));
+                view.setOrbIcon(resource);
+            }
+
+            @Override
+            public void onLoadCleared(@Nullable Drawable placeholder) {
+                if (mActiveIconTargets.get(view) == this) {
+                    mActiveIconTargets.remove(view);
+                }
+            }
+        };
+        mActiveIconTargets.put(view, target);
+        Glide.with(context.getApplicationContext())
                 .load(url)
                 .apply(ViewUtil.glideStaticOptions())
                 .diskCacheStrategy(useCache ? DiskCacheStrategy.ALL : DiskCacheStrategy.NONE)
                 .circleCrop() // resize image
-                .into(new SimpleTarget<Drawable>(iconWidth, iconHeight) {
-                    @Override
-                    public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
-                        Colors orbColors = view.getOrbColors();
-                        view.setOrbColors(new Colors(orbColors.color, orbColors.brightColor, Color.TRANSPARENT));
-                        view.setOrbIcon(resource);
-                    }
-                });
+                .into(target);
     }
 
     @Override

@@ -530,13 +530,6 @@ public class SearchSupportFragment extends Fragment {
         M3Motion.animateFocusScale(searchBarItems, focused, 1.015f);
     }
 
-    private void resultsAvailable() {
-        if ((mStatus & QUERY_COMPLETE) != 0) {
-            focusOnResults();
-        }
-        updateSearchBarNextFocusId();
-    }
-
     @Override
     public void onStart() {
         super.onStart();

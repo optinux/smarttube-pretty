@@ -527,7 +527,10 @@ public class MultiVideoGridFragment extends MultiGridFragment implements VideoSe
             VideoGroupObjectAdapter adapter = mGridAdapter2;
 
             int size = adapter.size();
-            int index = adapter.indexOf(item);
+            int index = getBrowseGrid2() != null ? getBrowseGrid2().getSelectedPosition() : -1;
+            if (index < 0 || index >= size) {
+                index = adapter.indexOf(item);
+            }
 
             if (index > (size - ViewUtil.GRID_SCROLL_CONTINUE_NUM)) {
                 mMainPresenter.onScrollEnd((Video) adapter.get(size - 1));

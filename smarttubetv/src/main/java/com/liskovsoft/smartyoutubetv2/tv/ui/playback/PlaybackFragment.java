@@ -908,11 +908,22 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         public void onItemSelected(Presenter.ViewHolder itemViewHolder, Object item,
                                    RowPresenter.ViewHolder rowViewHolder, Row row) {
             if (item instanceof Video) {
-                checkScrollEnd((Video)item);
+                checkScrollEnd((Video) item, rowViewHolder, row);
             }
         }
 
-        private void checkScrollEnd(Video item) {
+        private void checkScrollEnd(Video item, RowPresenter.ViewHolder rowViewHolder, Row row) {
+            if (row instanceof ListRow && rowViewHolder instanceof ListRowPresenter.ViewHolder) {
+                ObjectAdapter rowAdapter = ((ListRow) row).getAdapter();
+                int index = ((ListRowPresenter.ViewHolder) rowViewHolder).getGridView().getSelectedPosition();
+                if (rowAdapter != null && index >= 0 && index < rowAdapter.size() && rowAdapter.get(index) == item) {
+                    if (index > (rowAdapter.size() - 4)) {
+                        mPlaybackPresenter.onScrollEnd(item);
+                    }
+                    return;
+                }
+            }
+
             for (VideoGroupObjectAdapter adapter : mVideoGroupAdapters.values()) {
                 int index = adapter.indexOf(item);
 
@@ -977,8 +988,9 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
         if (mPlayerGlue != null && video != null) {
             // Preserve player formatting
-            mPlayerGlue.setTitle(video.getTitleFull() != null ? video.getTitleFull() : "...");
-            mPlayerGlue.setSubtitle(video.getSecondTitleFull() != null ? createSubtitle(video) : "...");
+            mPlayerGlue.setTitleAndSubtitle(
+                    video.getTitleFull() != null ? video.getTitleFull() : "...",
+                    video.getSecondTitleFull() != null ? createSubtitle(video) : "...");
             mPlayerGlue.setVideo(video);
         }
     }
@@ -998,6 +1010,10 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
         if (getContext() != null && video.isLive) {
             result = TextUtils.concat( result, " ", Video.TERTIARY_TEXT_DELIM, " ", Utils.color(getContext().getString(R.string.badge_live), ContextCompat.getColor(getContext(), R.color.m3_badge_live_bg)));
+        }
+
+        if (getContext() != null && MainUIData.instance(getContext()).isUserFriendlyUiEnabled()) {
+            return result;
         }
 
         if (getContext() != null && video.likeCount != null) {

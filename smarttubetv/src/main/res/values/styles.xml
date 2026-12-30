@@ -43,10 +43,6 @@
     <!-- M3 Expressive Typography & Widget Overrides                  -->
     <!-- ============================================================ -->
 
-    <style name="TextAppearance.M3" parent="TextAppearance.Leanback">
-        <item name="android:fontFamily">sans-serif</item>
-    </style>
-
     <style name="TextAppearance.M3.RowHeader" parent="TextAppearance.Leanback.Row.Header">
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textSize">20sp</item>
@@ -88,6 +84,10 @@
 
     <style name="Widget.M3.ImageCardView.ContentStyle" parent="Widget.Leanback.ImageCardView.ContentStyle">
         <item name="android:textAppearance">@style/TextAppearance.M3.CardContent</item>
+    </style>
+
+    <style name="Widget.M3.ImageCardViewStyle" parent="Widget.Leanback.ImageCardViewStyle">
+        <item name="lbImageCardViewType">Title|Content</item>
     </style>
 
     <style name="Widget.M3.ImageCardView.InfoAreaStyle" parent="Widget.Leanback.ImageCardView.InfoAreaStyle">
@@ -237,6 +237,7 @@
         <item name="playbackProgressSecondaryColor">@color/m3_seekbar_buffer</item>
         <item name="playbackControlsIconHighlightColor">@color/m3_teal_primary</item>
         <item name="playbackControlsTimeStyle">@style/Widget.M3.PlaybackControlsTimeStyle</item>
+        <item name="imageCardViewStyle">@style/Widget.M3.ImageCardViewStyle</item>
         <item name="imageCardViewTitleStyle">@style/Widget.M3.ImageCardView.TitleStyle</item>
         <item name="imageCardViewContentStyle">@style/Widget.M3.ImageCardView.ContentStyle</item>
         <item name="imageCardViewInfoAreaStyle">@style/Widget.M3.ImageCardView.InfoAreaStyle</item>
@@ -302,6 +303,7 @@
         <item name="headerStyle">@style/Widget.M3.Header</item>
         <item name="rowHeaderStyle">@style/Widget.M3.Row.Header</item>
         <item name="browseTitleTextStyle">@style/Widget.M3.Title.Text</item>
+        <item name="imageCardViewStyle">@style/Widget.M3.ImageCardViewStyle</item>
         <item name="imageCardViewTitleStyle">@style/Widget.M3.ImageCardView.TitleStyle</item>
         <item name="imageCardViewContentStyle">@style/Widget.M3.ImageCardView.ContentStyle</item>
         <item name="imageCardViewInfoAreaStyle">@style/Widget.M3.ImageCardView.InfoAreaStyle</item>

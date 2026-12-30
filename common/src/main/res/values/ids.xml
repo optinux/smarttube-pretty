@@ -34,5 +34,7 @@
     <item name="m3_corner_morph_animator" type="id"/>
     <item name="m3_live_surface_state_tag" type="id"/>
     <item name="m3_initial_animated_tag" type="id"/>
+    <item name="m3_focus_fg_drawable" type="id"/>
+    <item name="m3_alpha_animator" type="id"/>
     <item name="global_date" type="id"/>
 </resources>

@@ -121,7 +121,6 @@ public class ComplexImageCardView extends ImageCardView {
 
         if (mIsCardTextAutoScrollEnabled) {
             enableTitleAnimation(selected);
-            enableContentAnimation(selected);
         }
 
         enableVideoPreview(selected);

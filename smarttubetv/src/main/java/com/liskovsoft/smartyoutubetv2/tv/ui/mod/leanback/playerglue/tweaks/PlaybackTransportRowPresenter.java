@@ -109,8 +109,11 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
         long mTotalTimeInMs = Long.MIN_VALUE;
         long mCurrentTimeInMs = Long.MIN_VALUE;
         long mRemainingTimeInMs = Long.MIN_VALUE;
-        long mSecondaryProgressInMs;
+        long mSecondaryProgressInMs = Long.MIN_VALUE;
+        long mLastTotalTimeSec = Long.MIN_VALUE;
+        long mLastCurrentTimeSec = Long.MIN_VALUE;
         String mLastCurrentTimeText;
+        String mLastTotalTimeText;
         String mLastEndingTimeText;
         long mLastEndingTimeUpdateMs;
         int mLastEndingTimeVisibility = -1;
@@ -792,8 +795,17 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
          */
         protected void onSetDurationLabel(long totalTimeMs) {
             if (mTotalTime != null) {
+                long sec = totalTimeMs / 1000L;
+                if (sec == mLastTotalTimeSec && mLastTotalTimeText != null) {
+                    return;
+                }
+                mLastTotalTimeSec = sec;
                 formatTime(totalTimeMs, mTempBuilder);
-                mTotalTime.setText(mTempBuilder.toString());
+                String text = mTempBuilder.toString();
+                if (!text.equals(mLastTotalTimeText)) {
+                    mLastTotalTimeText = text;
+                    mTotalTime.setText(text);
+                }
             }
         }
 
@@ -820,6 +832,11 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
          */
         protected void onSetCurrentPositionLabel(long currentTimeMs) {
             if (mCurrentTime != null) {
+                long sec = currentTimeMs / 1000L;
+                if (sec == mLastCurrentTimeSec && mLastCurrentTimeText != null) {
+                    return;
+                }
+                mLastCurrentTimeSec = sec;
                 formatTime(currentTimeMs, mTempBuilder);
                 String text = mTempBuilder.toString();
                 if (!text.equals(mLastCurrentTimeText)) {
@@ -846,9 +863,12 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
         }
 
         void setBufferedPosition(long progressMs) {
+            if (mSecondaryProgressInMs == progressMs) {
+                return;
+            }
             mSecondaryProgressInMs = progressMs;
             // Solve the progress bar by using ratio
-            double ratio = (double) progressMs / mTotalTimeInMs;           // Range: [0, 1]
+            double ratio = mTotalTimeInMs > 0 ? (double) progressMs / mTotalTimeInMs : 0; // Range: [0, 1]
             double progressRatio = ratio * Integer.MAX_VALUE;   // Could safely cast to int
             mProgressBar.setSecondaryProgress((int) progressRatio);
         }
@@ -905,10 +925,14 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
 
         void setQualityInfo(String content) {
             if (content != null) {
-                if (mPlayerData.isQualityInfoEnabled()) {
+                boolean show = mPlayerData.isQualityInfoEnabled()
+                        && !com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData.instance(mQualityInfo.getContext()).isUserFriendlyUiEnabled();
+                if (show) {
                     mQualityInfo.setText(content);
-                    mQualityInfo.setVisibility(View.VISIBLE);
-                } else {
+                    if (mQualityInfo.getVisibility() != View.VISIBLE) {
+                        mQualityInfo.setVisibility(View.VISIBLE);
+                    }
+                } else if (mQualityInfo.getVisibility() != View.GONE) {
                     mQualityInfo.setVisibility(View.GONE);
                 }
             }

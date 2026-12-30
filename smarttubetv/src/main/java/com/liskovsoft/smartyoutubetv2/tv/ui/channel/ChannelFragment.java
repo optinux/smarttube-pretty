@@ -45,7 +45,9 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
         mChannelPresenter.setView(this);
 
         mProgressBarManager = new ProgressBarManager();
-        mHasChannelHeader = MainUIData.instance(getContext()).isChannelSearchBarEnabled();
+        MainUIData mainUIData = MainUIData.instance(getContext());
+        mHasChannelHeader = mainUIData.isChannelSearchBarEnabled()
+                && (ViewUtil.isTvRedesignEnabled(getContext()) || !mainUIData.isUserFriendlyUiEnabled());
         if (mHasChannelHeader) {
             addHeader(new ChannelHeaderCallback() {
                 @Override

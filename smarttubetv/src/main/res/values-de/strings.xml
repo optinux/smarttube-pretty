@@ -48,4 +48,5 @@
     <string name="settings_desc_dearrow">Reißerische Clickbait-Titel und -Vorschaubilder durch von der Community gepflegte Zusammenfassungen ersetzen.</string>
     <string name="settings_desc_backup">Einstellungen, angeheftete Bereiche und Konfigurationen geräteübergreifend sichern und wiederherstellen.</string>
     <string name="settings_desc_about">App-Build-Version, Diagnoseinformationen und Open-Source-Hinweise anzeigen.</string>
+    <string name="settings_user_friendly_hint">Vereinfachte Ansicht aktiv – schalte „Benutzerfreundliche Oberfläche“ oben aus, um alle erweiterten Einstellungen, Tasten und Seitenleisten-Tabs anzuzeigen.</string>
 </resources>

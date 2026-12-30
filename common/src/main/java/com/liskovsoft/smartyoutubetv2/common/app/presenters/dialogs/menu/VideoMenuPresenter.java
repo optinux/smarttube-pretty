@@ -55,13 +55,25 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
     private Disposable mPlaylistsInfoAction;
     private Video mVideo;
     public static WeakReference<Video> sVideoHolder = new WeakReference<>(null);
+    private static final long USER_FRIENDLY_MENU_ITEMS =
+            MainUIData.MENU_ITEM_EXIT_FROM_PIP
+                    | MainUIData.MENU_ITEM_PLAY_NEXT
+                    | MainUIData.MENU_ITEM_ADD_TO_WATCH_LATER
+                    | MainUIData.MENU_ITEM_ADD_TO_PLAYLIST
+                    | MainUIData.MENU_ITEM_OPEN_CHANNEL
+                    | MainUIData.MENU_ITEM_OPEN_PLAYLIST
+                    | MainUIData.MENU_ITEM_SUBSCRIBE
+                    | MainUIData.MENU_ITEM_NOT_INTERESTED
+                    | MainUIData.MENU_ITEM_REMOVE_FROM_HISTORY
+                    | MainUIData.MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS
+                    | MainUIData.MENU_ITEM_SAVE_REMOVE_PLAYLIST
+                    | MainUIData.MENU_ITEM_STREAM_REMINDER;
     private boolean mIsNotInterestedButtonEnabled;
     private boolean mIsNotRecommendChannelEnabled;
     private boolean mIsBlockChannelEnabled;
     private boolean mIsRemoveFromHistoryButtonEnabled;
     private boolean mIsRemoveFromSubscriptionsButtonEnabled;
     private boolean mIsOpenChannelButtonEnabled;
-    private boolean mIsOpenChannelUploadsButtonEnabled;
     private boolean mIsSubscribeButtonEnabled;
     private boolean mIsShareLinkButtonEnabled;
     private boolean mIsShareQRLinkButtonEnabled;
@@ -329,15 +341,6 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
 
         mDialogPresenter.appendSingleButton(
                 UiOptionItem.from(getContext().getString(R.string.open_playlist), optionItem -> ChannelUploadsPresenter.instance(getContext()).openChannel(mVideo)));
-    }
-
-    private void appendOpenChannelUploadsButton() {
-        if (!mIsOpenChannelUploadsButtonEnabled || mVideo == null) {
-            return;
-        }
-
-        mDialogPresenter.appendSingleButton(
-                UiOptionItem.from(getContext().getString(R.string.open_channel_uploads), optionItem -> ChannelUploadsPresenter.instance(getContext()).openChannel(mVideo)));
     }
 
     private void appendNotInterestedButton() {
@@ -1020,38 +1023,45 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
     }
 
     @Override
+    protected boolean isMenuItemEnabled(MainUIData mainUIData, long menuItem) {
+        if (mainUIData.isUserFriendlyUiEnabled()) {
+            return (USER_FRIENDLY_MENU_ITEMS & menuItem) == menuItem;
+        }
+        return super.isMenuItemEnabled(mainUIData, menuItem);
+    }
+
+    @Override
     protected void updateEnabledMenuItems() {
         super.updateEnabledMenuItems();
 
         MainUIData mainUIData = MainUIData.instance(getContext());
 
-        mIsOpenChannelUploadsButtonEnabled = true;
-        mIsOpenPlaylistButtonEnabled = true;
+        mIsOpenPlaylistButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_OPEN_PLAYLIST);
         mIsReturnToBackgroundVideoEnabled = true;
-        mIsOpenChannelButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_OPEN_CHANNEL);
-        mIsAddToRecentPlaylistButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_RECENT_PLAYLIST);
-        mIsAddToPlaybackQueueButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_ADD_TO_QUEUE);
-        mIsPlayNextButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_PLAY_NEXT);
-        mIsAddToWatchLaterButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_ADD_TO_WATCH_LATER);
-        mIsAddToPlaylistButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_ADD_TO_PLAYLIST);
-        mIsShareLinkButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_SHARE_LINK);
-        mIsShareQRLinkButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_SHARE_QR_LINK);
-        mIsShareEmbedLinkButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_SHARE_EMBED_LINK);
-        mIsNotInterestedButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_NOT_INTERESTED);
-        mIsNotRecommendChannelEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_NOT_RECOMMEND_CHANNEL);
-        mIsBlockChannelEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_BLOCK_CHANNEL);
-        mIsRemoveFromHistoryButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_REMOVE_FROM_HISTORY);
-        mIsRemoveFromSubscriptionsButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS);
-        mIsOpenDescriptionButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_OPEN_DESCRIPTION);
-        mIsPlayVideoButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_PLAY_VIDEO);
-        mIsPlayVideoIncognitoButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_PLAY_VIDEO_INCOGNITO);
-        mIsPlayFromStartButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_PLAY_FROM_START);
-        mIsSubscribeButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_SUBSCRIBE);
-        mIsStreamReminderButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_STREAM_REMINDER);
-        mIsShowPlaybackQueueButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_SHOW_QUEUE);
-        mIsPlaylistOrderButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_PLAYLIST_ORDER);
-        mIsMarkAsWatchedButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_MARK_AS_WATCHED);
-        mIsOpenCommentsButtonEnabled = mainUIData.isMenuItemEnabled(MainUIData.MENU_ITEM_OPEN_COMMENTS);
+        mIsOpenChannelButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_OPEN_CHANNEL);
+        mIsAddToRecentPlaylistButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_RECENT_PLAYLIST);
+        mIsAddToPlaybackQueueButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_ADD_TO_QUEUE);
+        mIsPlayNextButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_PLAY_NEXT);
+        mIsAddToWatchLaterButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_ADD_TO_WATCH_LATER);
+        mIsAddToPlaylistButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_ADD_TO_PLAYLIST);
+        mIsShareLinkButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_SHARE_LINK);
+        mIsShareQRLinkButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_SHARE_QR_LINK);
+        mIsShareEmbedLinkButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_SHARE_EMBED_LINK);
+        mIsNotInterestedButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_NOT_INTERESTED);
+        mIsNotRecommendChannelEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_NOT_RECOMMEND_CHANNEL);
+        mIsBlockChannelEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_BLOCK_CHANNEL);
+        mIsRemoveFromHistoryButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_REMOVE_FROM_HISTORY);
+        mIsRemoveFromSubscriptionsButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS);
+        mIsOpenDescriptionButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_OPEN_DESCRIPTION);
+        mIsPlayVideoButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_PLAY_VIDEO);
+        mIsPlayVideoIncognitoButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_PLAY_VIDEO_INCOGNITO);
+        mIsPlayFromStartButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_PLAY_FROM_START);
+        mIsSubscribeButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_SUBSCRIBE);
+        mIsStreamReminderButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_STREAM_REMINDER);
+        mIsShowPlaybackQueueButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_SHOW_QUEUE);
+        mIsPlaylistOrderButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_PLAYLIST_ORDER);
+        mIsMarkAsWatchedButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_MARK_AS_WATCHED);
+        mIsOpenCommentsButtonEnabled = isMenuItemEnabled(mainUIData, MainUIData.MENU_ITEM_OPEN_COMMENTS);
     }
 
     private void initMenuMapping() {
@@ -1089,7 +1099,6 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         mMenuMapping.put(MainUIData.MENU_ITEM_SHARE_EMBED_LINK, new MenuAction(this::appendShareEmbedLinkButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_SELECT_ACCOUNT, new MenuAction(this::appendAccountSelectionButton, false));
         mMenuMapping.put(MainUIData.MENU_ITEM_TOGGLE_HISTORY, new MenuAction(this::appendToggleHistoryButton, true));
-        mMenuMapping.put(MainUIData.MENU_ITEM_CLEAR_HISTORY, new MenuAction(this::appendClearHistoryButton, true));
         mMenuMapping.put(MainUIData.MENU_ITEM_OPEN_COMMENTS, new MenuAction(this::appendOpenCommentsButton, false));
 
         for (ContextMenuProvider provider : new ContextMenuManager(getContext()).getProviders()) {
@@ -1102,6 +1111,9 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
 
     private void appendContextMenuItem(ContextMenuProvider provider) {
         MainUIData mainUIData = MainUIData.instance(getContext());
+        if (mainUIData.isUserFriendlyUiEnabled()) {
+            return;
+        }
         if (mainUIData.isMenuItemEnabled(provider.getId()) && provider.isEnabled(getVideo())) {
             mDialogPresenter.appendSingleButton(
                     UiOptionItem.from(getContext().getString(provider.getTitleResId()), optionItem -> provider.onClicked(getVideo(), getCallback()))

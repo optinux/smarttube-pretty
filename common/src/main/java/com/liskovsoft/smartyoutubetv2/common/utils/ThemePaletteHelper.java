@@ -60,6 +60,12 @@ public final class ThemePaletteHelper {
     }
 
     private static final long SYSTEM_SEED_CACHE_TTL_MS = 10_000L;
+    private static final ThreadLocal<android.util.TypedValue> THREAD_TYPED_VALUE = new ThreadLocal<android.util.TypedValue>() {
+        @Override
+        protected android.util.TypedValue initialValue() {
+            return new android.util.TypedValue();
+        }
+    };
     private static MainUIData.ColorScheme sCachedScheme;
     private static int sCachedAccentColor = 0;
     private static int sCachedSystemSeed = 0;
@@ -531,7 +537,11 @@ public final class ThemePaletteHelper {
         }
         int attrId = getCachedAttrId(context, attrName);
         if (attrId != 0) {
-            android.util.TypedValue out = new android.util.TypedValue();
+            android.util.TypedValue out = THREAD_TYPED_VALUE.get();
+            if (out == null) {
+                out = new android.util.TypedValue();
+                THREAD_TYPED_VALUE.set(out);
+            }
             if (context.getTheme().resolveAttribute(attrId, out, true)) {
                 if (out.resourceId != 0) {
                     return ContextCompat.getColor(context, out.resourceId);

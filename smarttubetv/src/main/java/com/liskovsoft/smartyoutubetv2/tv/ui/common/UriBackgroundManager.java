@@ -5,9 +5,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.net.Uri;
 import android.os.Build;
-import android.os.Handler;
 import android.util.DisplayMetrics;
 import android.view.View;
 import androidx.annotation.NonNull;
@@ -25,24 +23,20 @@ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class UriBackgroundManager {
     private static final String TAG = UriBackgroundManager.class.getSimpleName();
-    private static final int BACKGROUND_UPDATE_DELAY_MS = 300;
-    private Uri mBackgroundURI;
     private Drawable mDefaultBackground;
     private DisplayMetrics mMetrics;
-    private Runnable mBackgroundTask;
     private BackgroundManager mBackgroundManager;
     private final Activity mActivity;
     private final Context mAppContext;
     private final boolean mIsPlayerActivity;
-    private final Handler mHandler;
     private SimpleTarget<Bitmap> mBackgroundTarget;
     private int mBackgroundColor = -1;
+    private boolean mIsDefaultBackgroundActive;
 
     public UriBackgroundManager(Activity activity) {
         mActivity = activity;
         mAppContext = activity.getApplicationContext();
         mIsPlayerActivity = activity instanceof PlaybackActivity;
-        mHandler = new Handler();
         prepareBackgroundManager();
         setDefaultBackground();
     }
@@ -52,21 +46,8 @@ public class UriBackgroundManager {
         mBackgroundManager.attach(mActivity.getWindow());
         int surfaceColor = ViewUtil.getThemeColor(mActivity, R.attr.m3Surface, R.color.m3_grey_surface);
         mDefaultBackground = new ColorDrawable(surfaceColor);
-        mBackgroundTask = new UpdateBackgroundTask();
         mMetrics = new DisplayMetrics();
         mActivity.getWindowManager().getDefaultDisplay().getMetrics(mMetrics);
-    }
-
-    private void startBackgroundTimer(Uri backgroundURI) {
-        mBackgroundURI = backgroundURI;
-        mHandler.removeCallbacks(mBackgroundTask);
-        mHandler.postDelayed(mBackgroundTask, BACKGROUND_UPDATE_DELAY_MS);
-    }
-
-    public void startBackgroundTimer(String bgImageUrl) {
-        if (bgImageUrl != null) {
-            startBackgroundTimer(Uri.parse(bgImageUrl));
-        }
     }
 
     private boolean isActivityInvalid() {
@@ -95,9 +76,7 @@ public class UriBackgroundManager {
     }
 
     public void onStart() {
-        if (mBackgroundURI != null) {
-            showBackground(mBackgroundURI.toString());
-        } else if (mBackgroundColor != -1) {
+        if (mBackgroundColor != -1) {
             setBackgroundColor(mBackgroundColor);
         } else {
             setDefaultBackground();
@@ -105,47 +84,38 @@ public class UriBackgroundManager {
     }
 
     public void onStop() {
+        mIsDefaultBackgroundActive = false;
         if (mBackgroundManager != null) {
             mBackgroundManager.release();
         }
     }
 
     public void onDestroy() {
-        mHandler.removeCallbacks(mBackgroundTask);
         clearBackgroundTarget();
         mBackgroundManager = null;
+        mIsDefaultBackgroundActive = false;
     }
 
     public void removeBackground() {
+        mIsDefaultBackgroundActive = false;
         if (mBackgroundManager != null) {
             mBackgroundManager.setDrawable(null);
         }
     }
 
     public void setDefaultBackground() {
-        if (mBackgroundManager != null) {
+        if (mBackgroundManager != null && !mIsDefaultBackgroundActive) {
+            mIsDefaultBackgroundActive = true;
             mBackgroundManager.setDrawable(mDefaultBackground);
         }
     }
 
     public void setBackgroundColor(int color) {
         mBackgroundColor = color;
+        mIsDefaultBackgroundActive = false;
         if (mBackgroundManager != null) {
             mBackgroundManager.setColor(color);
         }
-    }
-
-    private class UpdateBackgroundTask implements Runnable {
-        @Override
-        public void run() {
-            if (mBackgroundURI != null) {
-                showBackground(mBackgroundURI.toString());
-            }
-        }
-    }
-
-    public BackgroundManager getBackgroundManager() {
-        return mBackgroundManager;
     }
 
     public void showBackground(String uri) {
@@ -166,6 +136,7 @@ public class UriBackgroundManager {
             return;
         }
 
+        mIsDefaultBackgroundActive = false;
         int width = Math.min(Math.max(1, mMetrics.widthPixels), 1280);
         int height = Math.min(Math.max(1, mMetrics.heightPixels), 720);
 
@@ -177,6 +148,7 @@ public class UriBackgroundManager {
                 if (mBackgroundManager == null || isActivityInvalid() || mBackgroundTarget != this) {
                     return;
                 }
+                mIsDefaultBackgroundActive = false;
                 mBackgroundManager.setBitmap(resource);
             }
         };
@@ -215,6 +187,7 @@ public class UriBackgroundManager {
             return;
         }
 
+        mIsDefaultBackgroundActive = false;
         if (mBackgroundManager != null) {
             mBackgroundManager.setColor(ContextCompat.getColor(mActivity, colorResId));
         }

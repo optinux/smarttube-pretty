@@ -44,6 +44,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
 import com.liskovsoft.smartyoutubetv2.common.utils.ClickbaitRemover;
 import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 
@@ -740,7 +741,14 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
                 ? mNextVideo.bgImageUrl
                 : ClickbaitRemover.updateThumbnail(mNextVideo, thumbQuality);
         if (Build.VERSION.SDK_INT > 21 && !TextUtils.isEmpty(nextThumb)) {
-            Glide.with(mAppContext).downloadOnly().load(nextThumb).preload();
+            com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> preloadReq =
+                    Glide.with(mAppContext)
+                            .load(nextThumb)
+                            .apply(ViewUtil.glideOpaqueThumbnailOptions().centerCrop());
+            if (mPlayerView != null && mPlayerView.getWidth() > 0 && mPlayerView.getHeight() > 0) {
+                preloadReq = preloadReq.override(mPlayerView.getWidth(), mPlayerView.getHeight());
+            }
+            preloadReq.preload();
         }
 
         if (!canStartVideoPreview(mNextVideo)) {

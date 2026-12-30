@@ -4,13 +4,10 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.graphics.ColorMatrix;
-import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Outline;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.os.Build.VERSION;
 import android.text.Layout;
 import android.text.TextUtils.TruncateAt;
@@ -30,6 +27,7 @@ import androidx.leanback.widget.FocusHighlight;
 import androidx.leanback.widget.ListRow;
 import androidx.leanback.widget.RowPresenter;
 import androidx.leanback.widget.VerticalGridView;
+import com.bumptech.glide.load.DecodeFormat;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions;
 import com.bumptech.glide.request.RequestOptions;
@@ -40,9 +38,7 @@ import com.liskovsoft.smartyoutubetv2.common.utils.ThemePaletteHelper.M3Palette;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.adapter.VideoGroupObjectAdapter;
 import com.stfalcon.chatkit.messages.MessagesList;
-import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.marqueetextview.MarqueeTextView;
 import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.marqueetextviewcompat.MarqueeTextViewCompat;
-import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.speedmarquee.SpeedMarquee;
 
 public class ViewUtil {
     /**
@@ -149,10 +145,6 @@ public class ViewUtil {
 
         if (textView instanceof MarqueeTextViewCompat) {
             ((MarqueeTextViewCompat) textView).setMarqueeSpeedFactor(speed);
-        } else if (textView instanceof MarqueeTextView) {
-            ((MarqueeTextView) textView).setMarqueeSpeedFactor(speed);
-        } else if (textView instanceof SpeedMarquee) {
-            ((SpeedMarquee) textView).setSpeed(speed);
         }
     }
 
@@ -198,6 +190,12 @@ public class ViewUtil {
             .skipMemoryCache(true) // ensure start animation from beginning
             .autoClone();
 
+    private static final RequestOptions GLIDE_OPAQUE_THUMB_OPTIONS = new RequestOptions()
+            .diskCacheStrategy(VERSION.SDK_INT > 21 ? DiskCacheStrategy.AUTOMATIC : DiskCacheStrategy.NONE)
+            .skipMemoryCache(false)
+            .format(DecodeFormat.PREFER_RGB_565)
+            .autoClone();
+
     private static final DrawableTransitionOptions NO_TRANSITION = new DrawableTransitionOptions();
     private static final DrawableTransitionOptions FAST_CROSSFADE_TRANSITION =
             DrawableTransitionOptions.withCrossFade((int) M3Motion.DURATION_FAST_MS);
@@ -220,6 +218,10 @@ public class ViewUtil {
 
     public static RequestOptions glideAnimatedOptions() {
         return GLIDE_ANIMATED_OPTIONS;
+    }
+
+    public static RequestOptions glideOpaqueThumbnailOptions() {
+        return GLIDE_OPAQUE_THUMB_OPTIONS;
     }
 
     public static DrawableTransitionOptions glideCrossFade(Context context) {
@@ -250,7 +252,6 @@ public class ViewUtil {
         View itemsContainer = rootView.findViewById(R.id.list);
         View title = rootView.findViewById(R.id.decor_title_container);
         int transparent = ContextCompat.getColor(context, R.color.transparent);
-        int semiTransparent = ContextCompat.getColor(context, R.color.semi_grey);
 
         // Disable shadow outline and dim backdrop on parent fragment
         if (mainContainer instanceof FrameLayout && VERSION.SDK_INT >= 21) {
@@ -347,13 +348,6 @@ public class ViewUtil {
         }
     }
 
-    public static void makeMonochrome(ImageView iconView) {
-        ColorMatrix colorMatrix = new ColorMatrix();
-        colorMatrix.setSaturation(0);
-        ColorMatrixColorFilter filter = new ColorMatrixColorFilter(colorMatrix);
-        iconView.setColorFilter(filter);
-    }
-
     public static void setGravity(View view, int gravity) {
         if (view == null) {
             return;
@@ -405,7 +399,7 @@ public class ViewUtil {
     }
 
     /**
-     * Returns true when the redesigned Android TV UI setting is enabled (defaults to false / classic UI).
+     * Returns true when the redesigned Android TV UI setting is enabled (defaults to true).
      */
     public static boolean isTvRedesignEnabled(Context context) {
         return context != null && MainUIData.instance(context).isTvRedesignEnabled();
@@ -537,27 +531,6 @@ public class ViewUtil {
     }
 
     /**
-     * Creates a focus/selected state-list rounded drawable for M3 Expressive TV items.
-     */
-    public static Drawable createFocusSelectorDrawable(
-            int defaultFillColor,
-            int focusedFillColor,
-            int defaultStrokeColor,
-            int focusedStrokeColor,
-            int defaultStrokeWidthPx,
-            int focusedStrokeWidthPx,
-            float cornerRadiusPx) {
-        StateListDrawable states = new StateListDrawable();
-        Drawable focused = createRoundedDrawable(focusedFillColor, focusedStrokeColor, focusedStrokeWidthPx, cornerRadiusPx);
-        Drawable normal = createRoundedDrawable(defaultFillColor, defaultStrokeColor, defaultStrokeWidthPx, cornerRadiusPx);
-        states.addState(new int[]{android.R.attr.state_focused}, focused);
-        states.addState(new int[]{android.R.attr.state_selected}, focused);
-        states.addState(new int[]{android.R.attr.state_activated}, focused);
-        states.addState(new int[]{}, normal);
-        return states;
-    }
-
-    /**
      * Applies rounded outline clipping on API 21+, and falls back to rounded drawable backgrounds on older APIs.
      */
     public static void applyRoundedOutline(View view, float cornerRadiusPx) {
@@ -606,20 +579,6 @@ public class ViewUtil {
                 view.setClipToOutline(true);
             }
         }
-    }
-
-    /**
-     * Creates a ColorStateList switching between focused/selected and default text/icon colors.
-     */
-    public static ColorStateList createFocusColorStateList(int defaultColor, int focusedColor) {
-        int[][] states = new int[][]{
-                new int[]{android.R.attr.state_focused},
-                new int[]{android.R.attr.state_selected},
-                new int[]{android.R.attr.state_activated},
-                new int[]{}
-        };
-        int[] colors = new int[]{focusedColor, focusedColor, focusedColor, defaultColor};
-        return new ColorStateList(states, colors);
     }
 
     /**

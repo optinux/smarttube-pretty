@@ -184,10 +184,6 @@ public class ImageCardView extends BaseCardView {
         if (mImageView.getDrawable() == null) {
             mImageView.setVisibility(View.INVISIBLE);
         }
-        // Set Object Animator for image view.
-        mFadeInAnimator = ObjectAnimator.ofFloat(mImageView, ALPHA, 1f);
-        mFadeInAnimator.setDuration(
-                mImageView.getResources().getInteger(android.R.integer.config_shortAnimTime));
 
         mInfoArea = findViewById(R.id.info_field);
         if (hasImageOnly) {
@@ -467,6 +463,11 @@ public class ImageCardView extends BaseCardView {
     private void fadeIn() {
         mImageView.setAlpha(0f);
         if (mAttachedToWindow) {
+            if (mFadeInAnimator == null) {
+                mFadeInAnimator = ObjectAnimator.ofFloat(mImageView, ALPHA, 1f);
+                mFadeInAnimator.setDuration(
+                        mImageView.getResources().getInteger(android.R.integer.config_shortAnimTime));
+            }
             mFadeInAnimator.start();
         }
     }
@@ -488,7 +489,9 @@ public class ImageCardView extends BaseCardView {
     @Override
     protected void onDetachedFromWindow() {
         mAttachedToWindow = false;
-        mFadeInAnimator.cancel();
+        if (mFadeInAnimator != null) {
+            mFadeInAnimator.cancel();
+        }
         mImageView.setAlpha(1f);
         super.onDetachedFromWindow();
     }

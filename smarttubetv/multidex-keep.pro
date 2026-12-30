@@ -70,7 +70,7 @@
 -keepclassmembers class androidx.leanback.widget.BrowseRowsFrameLayout {
     <init>(...);
 }
--keepclassmembers class io.reactivex.android.schedulers.HandlerSaheduler {
+-keepclassmembers class io.reactivex.android.schedulers.HandlerScheduler {
     <init>(...);
 }
 -keepclassmembers class com.jayway.jsonpath.Configuration$ConfigurationBuilder {

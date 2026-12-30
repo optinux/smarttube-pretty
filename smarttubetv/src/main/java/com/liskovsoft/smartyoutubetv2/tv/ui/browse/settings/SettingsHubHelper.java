@@ -63,6 +63,8 @@ final class SettingsHubHelper {
         }
     }
 
+    private static String sCachedAppVersion;
+
     private SettingsHubHelper() {
     }
 
@@ -77,6 +79,8 @@ final class SettingsHubHelper {
             return entries;
         }
 
+        boolean userFriendly = MainUIData.instance(ctx).isUserFriendlyUiEnabled();
+
         List<SettingsItem> accountGroup = new ArrayList<>();
         List<SettingsItem> appearanceGroup = new ArrayList<>();
         List<SettingsItem> playbackGroup = new ArrayList<>();
@@ -88,6 +92,14 @@ final class SettingsHubHelper {
                 continue;
             }
             int id = resolveItemId(item);
+            if (userFriendly && (id == SettingsItem.ID_SEARCH
+                    || id == SettingsItem.ID_PLAYER_CONTROLS
+                    || id == SettingsItem.ID_AFR
+                    || id == SettingsItem.ID_DEARROW
+                    || id == SettingsItem.ID_REMOTE_KEYS
+                    || id == SettingsItem.ID_BACKUP)) {
+                continue;
+            }
             if (id == SettingsItem.ID_ACCOUNTS || id == SettingsItem.ID_LANGUAGE) {
                 accountGroup.add(item);
             } else if (id == SettingsItem.ID_APPEARANCE || id == SettingsItem.ID_BROWSE || id == SettingsItem.ID_SEARCH) {
@@ -384,9 +396,13 @@ final class SettingsHubHelper {
     }
 
     private static String getAppVersion(Context ctx) {
+        if (sCachedAppVersion != null) {
+            return sCachedAppVersion;
+        }
         try {
             PackageInfo info = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
-            return info.versionName != null ? "v" + info.versionName : "";
+            sCachedAppVersion = info.versionName != null ? "v" + info.versionName : "";
+            return sCachedAppVersion;
         } catch (Exception e) {
             return "";
         }

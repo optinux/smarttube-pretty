@@ -134,8 +134,6 @@ public class SearchBar extends RelativeLayout {
     private int mTextColorSpeechMode;
     private int mTextHintColor;
     private int mTextHintColorSpeechMode;
-    private int mBackgroundAlpha;
-    private int mBackgroundSpeechAlpha;
     private int mBarHeight;
     private SpeechRecognizer mSpeechRecognizer;
     private SpeechRecognitionCallback mSpeechRecognitionCallback;
@@ -178,9 +176,6 @@ public class SearchBar extends RelativeLayout {
 
         mTextColorSpeechMode = r.getColor(R.color.lb_search_bar_text_speech_mode);
         mTextColor = r.getColor(R.color.lb_search_bar_text);
-
-        mBackgroundSpeechAlpha = r.getInteger(R.integer.lb_search_bar_speech_mode_background_alpha);
-        mBackgroundAlpha = r.getInteger(R.integer.lb_search_bar_text_mode_background_alpha);
 
         mTextHintColorSpeechMode = r.getColor(R.color.lb_search_bar_hint_speech_mode);
         mTextHintColor = r.getColor(R.color.lb_search_bar_hint);

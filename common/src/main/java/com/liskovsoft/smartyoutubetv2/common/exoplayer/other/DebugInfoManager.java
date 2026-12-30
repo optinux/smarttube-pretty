@@ -108,6 +108,10 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
     private final AtomicBoolean mDiskCacheQueryInFlight = new AtomicBoolean(false);
     private Mode[] mCachedSupportedModes;
     private Format mLastVideoFormat;
+    private Format mLastAudioFormat;
+    private String mCachedPlayerUrl;
+    private boolean mCachedPlayerUrlFailed;
+    private CharSequence mCachedPlayerVersionValue;
     private boolean mDisplayModeDirty = true;
     private final List<Pair<String, String>> mVideoInfo = new ArrayList<>();
     private final List<Pair<String, String>> mDisplayModeId = new ArrayList<>();
@@ -166,6 +170,7 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
         mUhdHelper = new UhdHelper(mContext);
         mCachedSupportedModes = null;
         mLastVideoFormat = null;
+        mLastAudioFormat = null;
         mDisplayModeDirty = true;
         mLastDiskCacheQueryMs = 0L;
         mPlayer.addListener(this);
@@ -188,6 +193,7 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
         mUhdHelper = null;
         mCachedSupportedModes = null;
         mLastVideoFormat = null;
+        mLastAudioFormat = null;
         mDisplayModeDirty = true;
     }
 
@@ -271,6 +277,9 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
             }
         }
 
+        if (mDebugViewGroup == null || !mDebugViewGroup.isShown()) {
+            return;
+        }
         // Schedule next update
         mDebugViewGroup.removeCallbacks(this);
         mDebugViewGroup.postDelayed(this, REFRESH_INTERVAL_MS);
@@ -278,11 +287,13 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
 
     private void updateRareChangedValues() {
         Format currentVideo = mPlayer.getVideoFormat();
-        if (currentVideo != mLastVideoFormat) {
+        Format currentAudio = mPlayer.getAudioFormat();
+        if (currentVideo != mLastVideoFormat || currentAudio != mLastAudioFormat) {
             mLastVideoFormat = currentVideo;
+            mLastAudioFormat = currentAudio;
             mDisplayModeDirty = true;
+            updateVideoInfo();
         }
-        updateVideoInfo();
         if (mDisplayModeDirty) {
             updateDisplayModeId();
             updateDisplayInfo();
@@ -499,16 +510,18 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
         AppInfo appInfo = Helpers.firstNonNull(MediaServiceData.instance().getFailedAppInfo(), MediaServiceData.instance().getAppInfo());
         String playerUrl = appInfo != null ? appInfo.getPlayerUrl() : null;
         if (playerUrl != null) {
-            String playerVersion = UrlQueryStringFactory.parse(Uri.parse(playerUrl)).get("player");
-            String shortPlayerUrl = playerVersion != null ? playerUrl.split(playerVersion)[1] : null;
             boolean isFailed = MediaServiceData.instance().getFailedAppInfo() != null;
-            //appendRow("Player version", isFailed ? Utils.color(playerVersion, Color.RED) : playerVersion);
-            //appendRow("Player url", isFailed ? Utils.color(shortPlayerUrl, Color.RED) : shortPlayerUrl);
-
-            shortPlayerUrl = shortPlayerUrl != null ? shortPlayerUrl.split("/")[1] : null;
-            CharSequence coloredVersion = isFailed ? Utils.color(playerVersion, Color.RED) : playerVersion;
-            CharSequence coloredType = isFailed ? Utils.color(shortPlayerUrl, Color.RED) : shortPlayerUrl;
-            appendRow("Web player (Version/Type)", TextUtils.concat(coloredVersion, "/", coloredType));
+            if (!playerUrl.equals(mCachedPlayerUrl) || isFailed != mCachedPlayerUrlFailed || mCachedPlayerVersionValue == null) {
+                mCachedPlayerUrl = playerUrl;
+                mCachedPlayerUrlFailed = isFailed;
+                String playerVersion = UrlQueryStringFactory.parse(Uri.parse(playerUrl)).get("player");
+                String shortPlayerUrl = playerVersion != null ? playerUrl.split(playerVersion)[1] : null;
+                shortPlayerUrl = shortPlayerUrl != null ? shortPlayerUrl.split("/")[1] : null;
+                CharSequence coloredVersion = isFailed ? Utils.color(playerVersion, Color.RED) : playerVersion;
+                CharSequence coloredType = isFailed ? Utils.color(shortPlayerUrl, Color.RED) : shortPlayerUrl;
+                mCachedPlayerVersionValue = TextUtils.concat(coloredVersion, "/", coloredType);
+            }
+            appendRow("Web player (Version/Type)", mCachedPlayerVersionValue);
         }
     }
 
@@ -553,7 +566,7 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
             holder.nameView.setText(name);
         }
         CharSequence currentVal = holder.valueView.getText();
-        if (val instanceof Spanned || currentVal instanceof Spanned || !TextUtils.equals(currentVal, val)) {
+        if (currentVal != val && (val instanceof Spanned || currentVal instanceof Spanned || !TextUtils.equals(currentVal, val))) {
             holder.valueView.setText(val);
         }
     }

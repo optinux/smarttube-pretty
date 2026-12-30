@@ -343,9 +343,9 @@ public class ThumbsBar extends LinearLayout {
         if (heroView == null) {
             return;
         }
-        int heroWidth = heroView.getVisibility() != View.GONE && heroView.getMeasuredWidth() > 0
+        int heroWidth = heroView.getMeasuredWidth() > 0
                 ? heroView.getMeasuredWidth() : mHeroThumbWidthInPixel;
-        int heroHeight = heroView.getVisibility() != View.GONE && heroView.getMeasuredHeight() > 0
+        int heroHeight = heroView.getMeasuredHeight() > 0
                 ? heroView.getMeasuredHeight() : mHeroThumbHeightInPixel;
         int heroLeft = getWidth() / 2 - heroWidth / 2;
         int heroRight = getWidth() / 2 + heroWidth / 2;
@@ -386,7 +386,7 @@ public class ThumbsBar extends LinearLayout {
      */
     protected View createThumbView(ViewGroup parent) {
         ImageView imageView = new ImageView(parent.getContext());
-        imageView.setAdjustViewBounds(true); // MOD: fit width
+        imageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
         ViewUtil.applyRoundedOutline(imageView, mCornerRadiusPx);
         if (mRotation > 0) {
             imageView.setRotation((float) mRotation);
@@ -419,11 +419,17 @@ public class ThumbsBar extends LinearLayout {
         mBitmaps.put(index, bitmap);
         ImageView imageView = (ImageView) getChildAt(index);
         imageView.setImageBitmap(bitmap);
-        // MOD: exclude impact to final size of invisible images
-        imageView.setVisibility(bitmap != null ? View.VISIBLE : View.GONE);
+        // Use INVISIBLE instead of GONE so swapping bitmaps during scrubbing avoids full layout passes.
+        int vis = bitmap != null ? View.VISIBLE : View.INVISIBLE;
+        if (imageView.getVisibility() != vis) {
+            imageView.setVisibility(vis);
+        }
     }
 
     public void setThumbsRotation(int angle) {
+        if (mRotation == angle) {
+            return;
+        }
         mRotation = angle;
 
         for (int i = 0; i < getChildCount(); i++) {

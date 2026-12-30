@@ -21,6 +21,7 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
@@ -59,6 +60,10 @@ public class MarqueeTextViewCompat extends TextView {
     private final FrameCallback mFrameCallback = new FrameCallback() {
         @Override
         public void doFrame(long frameTimeNanos) {
+            if (!mIsScrolling || !mAttached || getWindowVisibility() != VISIBLE || !isShown()) {
+                stopScroll();
+                return;
+            }
             if (getLayoutDirection() == LAYOUT_DIRECTION_RTL) {
                 mLeftX += BASE_FPS / mFps * mSpeed;
             } else {
@@ -432,6 +437,9 @@ public class MarqueeTextViewCompat extends TextView {
 
     @Override
     public void setLayoutDirection(int layoutDirection) {
+        if (getLayoutDirection() == layoutDirection) {
+            return;
+        }
         super.setLayoutDirection(layoutDirection);
         mTextViewDirty = true;
         if (mTextView != null) {
@@ -441,6 +449,9 @@ public class MarqueeTextViewCompat extends TextView {
 
     @Override
     public void setTextDirection(int textDirection) {
+        if (getTextDirection() == textDirection) {
+            return;
+        }
         super.setTextDirection(textDirection);
         mTextViewDirty = true;
         if (mTextView != null) {
@@ -450,6 +461,9 @@ public class MarqueeTextViewCompat extends TextView {
 
     @Override
     public void setTextAlignment(int textAlignment) {
+        if (getTextAlignment() == textAlignment) {
+            return;
+        }
         super.setTextAlignment(textAlignment);
         mTextViewDirty = true;
         if (mTextView != null) {
@@ -459,6 +473,9 @@ public class MarqueeTextViewCompat extends TextView {
 
     @Override
     public void setGravity(int gravity) {
+        if (getGravity() == gravity) {
+            return;
+        }
         super.setGravity(gravity);
         mTextViewDirty = true;
         if (mTextView != null) {
@@ -469,6 +486,9 @@ public class MarqueeTextViewCompat extends TextView {
     @RequiresApi(28)
     @Override
     public void setFallbackLineSpacing(boolean enabled) {
+        if (isFallbackLineSpacing() == enabled) {
+            return;
+        }
         super.setFallbackLineSpacing(enabled);
         mTextViewDirty = true;
         if (mTextView != null) {
@@ -478,6 +498,9 @@ public class MarqueeTextViewCompat extends TextView {
 
     @Override
     public void setIncludeFontPadding(boolean includepad) {
+        if (getIncludeFontPadding() == includepad) {
+            return;
+        }
         super.setIncludeFontPadding(includepad);
         mTextViewDirty = true;
         if (mTextView != null) {
@@ -548,7 +571,7 @@ public class MarqueeTextViewCompat extends TextView {
         return !mIsMarqueeEnabled
                 || isTextFullyVisible()
                 || !(isFocused() || isSelected())
-                || (!mAttached || !mLaidOut || !isShown());
+                || (!mAttached || !mLaidOut || getWindowVisibility() != VISIBLE || !isShown());
     }
 
     private boolean isTextFullyVisible() {
@@ -595,6 +618,18 @@ public class MarqueeTextViewCompat extends TextView {
         if (mLaidOut) {
             updateMarquee();
         }
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        updateMarquee();
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        updateMarquee();
     }
 
     @Override

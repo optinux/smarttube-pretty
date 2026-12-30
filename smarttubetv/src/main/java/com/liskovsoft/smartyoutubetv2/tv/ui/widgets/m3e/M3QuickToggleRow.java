@@ -16,6 +16,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.DrawableRes;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
@@ -37,6 +38,61 @@ public class M3QuickToggleRow extends LinearLayout {
         void onStep(int delta);
     }
 
+    /**
+     * Pre-resolved theme tokens shared across rows rendered in the same batch to avoid
+     * repeating theme attribute lookups per row.
+     */
+    public static final class ThemeTokens {
+        final int restingFill;
+        final int focusedFill;
+        final int primary;
+        final int onSurface;
+        final int onSurfaceVariant;
+        final int onSecondaryContainer;
+        final int primaryContainer;
+        final int onPrimaryContainer;
+        final int outline;
+        final float outerRadiusPx;
+        final float innerRadiusPx;
+        final float pillRadiusPx;
+        final int focusStrokePx;
+        final float[] radiiSingle;
+        final float[] radiiTop;
+        final float[] radiiMiddle;
+        final float[] radiiBottom;
+
+        private ThemeTokens(@NonNull Context ctx) {
+            restingFill = ViewUtil.getThemeColor(ctx, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
+            focusedFill = ViewUtil.getThemeColor(ctx, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
+            primary = ViewUtil.getThemeColor(ctx, R.attr.m3Primary, R.color.m3_grey_primary);
+            onSurface = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
+            onSurfaceVariant = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
+            onSecondaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnSecondaryContainer, R.color.m3_grey_on_secondary_container);
+            primaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
+            onPrimaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnPrimaryContainer, R.color.m3_grey_on_primary_container);
+            outline = ViewUtil.getThemeColor(ctx, R.attr.m3Outline, R.color.m3_grey_outline);
+            outerRadiusPx = ctx.getResources().getDimension(R.dimen.m3_card_corner_radius);
+            innerRadiusPx = ctx.getResources().getDimension(R.dimen.m3_segment_inner_corner_radius);
+            pillRadiusPx = ctx.getResources().getDimension(R.dimen.m3_pill_corner_radius);
+            focusStrokePx = ViewUtil.getTvFocusStrokePx(ctx);
+            radiiSingle = M3Motion.buildSegmentedRadii(outerRadiusPx, innerRadiusPx, true, true);
+            radiiTop = M3Motion.buildSegmentedRadii(outerRadiusPx, innerRadiusPx, true, false);
+            radiiMiddle = M3Motion.buildSegmentedRadii(outerRadiusPx, innerRadiusPx, false, false);
+            radiiBottom = M3Motion.buildSegmentedRadii(outerRadiusPx, innerRadiusPx, false, true);
+        }
+
+        public static ThemeTokens resolve(@NonNull Context ctx) {
+            return new ThemeTokens(ctx);
+        }
+
+        float[] segmentedRadii(boolean isFirst, boolean isLast) {
+            if (isFirst && isLast) return radiiSingle;
+            if (isFirst) return radiiTop;
+            if (isLast) return radiiBottom;
+            return radiiMiddle;
+        }
+    }
+
     private ImageView mIconView;
     private TextView mTitleView;
     private TextView mSubtitleView;
@@ -47,7 +103,13 @@ public class M3QuickToggleRow extends LinearLayout {
     private OnStepListener mStepListener;
     private float[] mSegmentedRadii;
     private float mOuterRadiusPx;
+    private float mInnerRadiusPx;
+    private float mPillRadiusPx;
     private int mFocusStrokePx;
+    private ThemeTokens mTokens;
+    private boolean mVisualInitialized;
+    private boolean mLastVisualFocused;
+    private float[] mLastVisualRadii;
 
     private int mRestingFill;
     private int mFocusedFill;
@@ -60,7 +122,12 @@ public class M3QuickToggleRow extends LinearLayout {
     private int mOutline;
 
     public M3QuickToggleRow(Context context) {
-        this(context, null);
+        this(context, (ThemeTokens) null);
+    }
+
+    public M3QuickToggleRow(Context context, @Nullable ThemeTokens tokens) {
+        super(context);
+        init(context, tokens);
     }
 
     public M3QuickToggleRow(Context context, @Nullable AttributeSet attrs) {
@@ -69,10 +136,10 @@ public class M3QuickToggleRow extends LinearLayout {
 
     public M3QuickToggleRow(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
-        init(context);
+        init(context, null);
     }
 
-    private void init(Context context) {
+    private void init(Context context, @Nullable ThemeTokens tokens) {
         setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
         setFocusable(true);
@@ -85,8 +152,8 @@ public class M3QuickToggleRow extends LinearLayout {
         int padV = Math.round(10 * density);
         setPaddingRelative(padH, padV, padH, padV);
 
-        mOuterRadiusPx = context.getResources().getDimension(R.dimen.m3_card_corner_radius);
-        mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
+        mTokens = tokens != null ? tokens : ThemeTokens.resolve(context);
+        applyTokens(mTokens);
 
         mIconView = new ImageView(context);
         int iconSize = Math.round(22 * density);
@@ -131,10 +198,6 @@ public class M3QuickToggleRow extends LinearLayout {
         mValuePill.setVisibility(GONE);
         addView(mValuePill);
 
-        mSwitch = new M3Switch(context);
-        mSwitch.setVisibility(GONE);
-        addView(mSwitch);
-
         mTrailingIcon = new ImageView(context);
         int trailingSize = Math.round(20 * density);
         LayoutParams trailingLp = new LayoutParams(trailingSize, trailingSize);
@@ -143,7 +206,6 @@ public class M3QuickToggleRow extends LinearLayout {
         mTrailingIcon.setVisibility(GONE);
         addView(mTrailingIcon, trailingLp);
 
-        resolveThemeColors();
         applyVisualState(false, false);
 
         setOnFocusChangeListener((v, hasFocus) -> {
@@ -153,9 +215,26 @@ public class M3QuickToggleRow extends LinearLayout {
         M3Motion.attachPressFeedback(this, M3Motion.FOCUS_SCALE_SUBTLE);
     }
 
+    private void applyTokens(@NonNull ThemeTokens tokens) {
+        mRestingFill = tokens.restingFill;
+        mFocusedFill = tokens.focusedFill;
+        mPrimary = tokens.primary;
+        mOnSurface = tokens.onSurface;
+        mOnSurfaceVariant = tokens.onSurfaceVariant;
+        mOnSecondaryContainer = tokens.onSecondaryContainer;
+        mPrimaryContainer = tokens.primaryContainer;
+        mOnPrimaryContainer = tokens.onPrimaryContainer;
+        mOutline = tokens.outline;
+        mOuterRadiusPx = tokens.outerRadiusPx;
+        mInnerRadiusPx = tokens.innerRadiusPx;
+        mPillRadiusPx = tokens.pillRadiusPx;
+        mFocusStrokePx = tokens.focusStrokePx;
+    }
+
     public void setSegmentedPosition(boolean isFirst, boolean isLast) {
-        float innerRadiusPx = getResources().getDimension(R.dimen.m3_segment_inner_corner_radius);
-        mSegmentedRadii = M3Motion.buildSegmentedRadii(mOuterRadiusPx, innerRadiusPx, isFirst, isLast);
+        mSegmentedRadii = mTokens != null
+                ? mTokens.segmentedRadii(isFirst, isLast)
+                : M3Motion.buildSegmentedRadii(mOuterRadiusPx, mInnerRadiusPx, isFirst, isLast);
         applyVisualState(hasFocus(), false);
     }
 
@@ -182,16 +261,28 @@ public class M3QuickToggleRow extends LinearLayout {
         }
     }
 
+    private M3Switch ensureSwitch() {
+        if (mSwitch == null) {
+            mSwitch = new M3Switch(getContext());
+            int trailingIdx = indexOfChild(mTrailingIcon);
+            addView(mSwitch, trailingIdx >= 0 ? trailingIdx : getChildCount());
+        }
+        return mSwitch;
+    }
+
     public void bindSwitch(boolean checked, boolean animate) {
         mValuePill.setVisibility(GONE);
         mTrailingIcon.setVisibility(GONE);
         mTrailingIcon.setRotation(0f);
-        mSwitch.setVisibility(VISIBLE);
-        mSwitch.setChecked(checked, animate);
+        M3Switch sw = ensureSwitch();
+        sw.setVisibility(VISIBLE);
+        sw.setChecked(checked, animate);
     }
 
     public void bindValuePill(CharSequence text) {
-        mSwitch.setVisibility(GONE);
+        if (mSwitch != null) {
+            mSwitch.setVisibility(GONE);
+        }
         mTrailingIcon.setVisibility(GONE);
         mTrailingIcon.setRotation(0f);
         boolean wasVisible = mValuePill.getVisibility() == VISIBLE;
@@ -205,7 +296,9 @@ public class M3QuickToggleRow extends LinearLayout {
     }
 
     public void bindExpandableValuePill(CharSequence text, boolean expanded) {
-        mSwitch.setVisibility(GONE);
+        if (mSwitch != null) {
+            mSwitch.setVisibility(GONE);
+        }
         boolean wasVisible = mValuePill.getVisibility() == VISIBLE;
         mValuePill.setVisibility(VISIBLE);
         if (wasVisible) {
@@ -241,14 +334,15 @@ public class M3QuickToggleRow extends LinearLayout {
         if (bg instanceof GradientDrawable) {
             ((GradientDrawable) bg).setColor(mPrimaryContainer);
         } else {
-            float pillRadius = getResources().getDimension(R.dimen.m3_pill_corner_radius);
-            mValuePill.setBackground(ViewUtil.createRoundedDrawable(mPrimaryContainer, 0, 0, pillRadius));
+            mValuePill.setBackground(ViewUtil.createRoundedDrawable(mPrimaryContainer, 0, 0, mPillRadiusPx));
         }
         mValuePill.setTextColor(mOnPrimaryContainer);
     }
 
     public void bindTrailingIcon(@DrawableRes int resId, boolean accentTint) {
-        mSwitch.setVisibility(GONE);
+        if (mSwitch != null) {
+            mSwitch.setVisibility(GONE);
+        }
         mValuePill.setVisibility(GONE);
         mTrailingIcon.setRotation(0f);
         mTrailingAccentTint = accentTint;
@@ -271,8 +365,12 @@ public class M3QuickToggleRow extends LinearLayout {
     }
 
     public void refreshThemeColors() {
-        resolveThemeColors();
-        mSwitch.refreshThemeColors();
+        mTokens = ThemeTokens.resolve(getContext());
+        applyTokens(mTokens);
+        mVisualInitialized = false;
+        if (mSwitch != null) {
+            mSwitch.refreshThemeColors();
+        }
         applyVisualState(hasFocus(), false);
         if (mValuePill.getVisibility() == VISIBLE) {
             updateValuePillStyle();
@@ -287,31 +385,20 @@ public class M3QuickToggleRow extends LinearLayout {
                 return true;
             }
             if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                // Allow stepping down only if there is a left-step handler; caller returns focus to left rail if needed
-                // Wait: on TV, pressing LEFT at leftmost edge of right pane should jump back to Left Rail!
-                // So we only intercept DPAD_RIGHT or +/- or we let users cycle via OK / DPAD_RIGHT,
-                // OR we handle STEP via OK + dedicated stepper buttons.
-                // Let's keep DPAD_LEFT free for returning to the Left Category Rail!
                 return super.onKeyDown(keyCode, event);
             }
         }
         return super.onKeyDown(keyCode, event);
     }
 
-    private void resolveThemeColors() {
-        Context ctx = getContext();
-        mRestingFill = ViewUtil.getThemeColor(ctx, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
-        mFocusedFill = ViewUtil.getThemeColor(ctx, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
-        mPrimary = ViewUtil.getThemeColor(ctx, R.attr.m3Primary, R.color.m3_grey_primary);
-        mOnSurface = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
-        mOnSurfaceVariant = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
-        mOnSecondaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnSecondaryContainer, R.color.m3_grey_on_secondary_container);
-        mPrimaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
-        mOnPrimaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnPrimaryContainer, R.color.m3_grey_on_primary_container);
-        mOutline = ViewUtil.getThemeColor(ctx, R.attr.m3Outline, R.color.m3_grey_outline);
-    }
-
     private void applyVisualState(boolean focused, boolean animate) {
+        if (!animate && mVisualInitialized && mLastVisualFocused == focused && mLastVisualRadii == mSegmentedRadii) {
+            return;
+        }
+        mVisualInitialized = true;
+        mLastVisualFocused = focused;
+        mLastVisualRadii = mSegmentedRadii;
+
         if (!animate) {
             M3Motion.cancelFocusAnimations(this);
         }

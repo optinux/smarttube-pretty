@@ -408,6 +408,7 @@ public class ItemBridgeAdapter extends RecyclerView.Adapter implements FacetProv
     @Override
     public final void onViewRecycled(RecyclerView.ViewHolder holder) {
         ViewHolder viewHolder = (ViewHolder) holder;
+        FocusHighlightHelper.FocusAnimator.cancelOnView(viewHolder.itemView);
         viewHolder.mPresenter.onUnbindViewHolder(viewHolder.mHolder);
         onUnbind(viewHolder);
         if (mAdapterListener != null) {
@@ -435,6 +436,7 @@ public class ItemBridgeAdapter extends RecyclerView.Adapter implements FacetProv
     @Override
     public final void onViewDetachedFromWindow(RecyclerView.ViewHolder holder) {
         ViewHolder viewHolder = (ViewHolder) holder;
+        FocusHighlightHelper.FocusAnimator.cancelOnView(viewHolder.itemView);
         viewHolder.mPresenter.onViewDetachedFromWindow(viewHolder.mHolder);
         onDetachedFromWindow(viewHolder);
         if (mAdapterListener != null) {

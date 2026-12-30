@@ -27,7 +27,6 @@ import java.util.Set;
 
 public class StoryboardManager {
     private static final String TAG = StoryboardManager.class.getSimpleName();
-    private static final long FRAME_DURATION_MS = 10_000;
     private static final int MAX_PRELOADED_IMAGES = 3;
     private static final int DIRECTION_RIGHT = 0;
     private static final int DIRECTION_LEFT = 1;
@@ -109,10 +108,6 @@ public class StoryboardManager {
         }
     }
 
-    private long getFrameDurationMs() {
-        return FRAME_DURATION_MS;
-    }
-
     private long getFrameDurationMsAlt() {
         if (mStoryboard == null) {
             return -1;
@@ -188,7 +183,7 @@ public class StoryboardManager {
         Glide.with(mContext)
                 .asBitmap()
                 .load(mStoryboard.getGroupUrl(groupNum))
-                .apply(ViewUtil.glideOptions())
+                .apply(ViewUtil.glideOpaqueThumbnailOptions())
                 .override(Target.SIZE_ORIGINAL, Target.SIZE_ORIGINAL)
                 .transform(transformation)
                 .into(target);

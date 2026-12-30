@@ -2,13 +2,12 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.time;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.View;
 import android.widget.TextView;
-import androidx.core.content.ContextCompat;
+import androidx.annotation.NonNull;
 
 import com.liskovsoft.sharedutils.helpers.DateHelper;
 import com.liskovsoft.sharedutils.helpers.Helpers;
@@ -18,14 +17,14 @@ import com.liskovsoft.smartyoutubetv2.common.misc.TickleManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.TickleManager.TickleListener;
 import com.liskovsoft.smartyoutubetv2.common.prefs.common.DataChangeBase.OnDataChange;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
-import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 @SuppressLint("AppCompatCustomView")
 public class EndingTimeView extends TextView implements TickleListener, OnDataChange {
     private TickleManager mTickleManager;
     private PlayerData mPlayerData;
-    private boolean mIconIsSet;
+    private boolean mAttached;
+    private boolean mRegistered;
 
     public EndingTimeView(Context context) {
         super(context);
@@ -48,23 +47,16 @@ public class EndingTimeView extends TextView implements TickleListener, OnDataCh
         }
         mTickleManager = TickleManager.instance();
         mPlayerData = PlayerData.instance(getContext());
-        updateListener();
-    }
-
-    private void setIcon() {
-        Drawable drawable = ContextCompat.getDrawable(getContext(), R.drawable.icon_hourglass_bottom);
-        if (drawable != null) {
-            drawable.setBounds(3, 3, getLineHeight(), getLineHeight()); // add bounds to align vertically
-            setCompoundDrawables(drawable, null, null, null);
-            mIconIsSet = true;
-        }
     }
 
     private void updateListener() {
-        if (getVisibility() == View.VISIBLE) {
+        boolean shouldListen = mAttached && isShown();
+        if (shouldListen && !mRegistered) {
+            mRegistered = true;
             mTickleManager.addListener(this);
             mPlayerData.setOnChange(this);
-        } else {
+        } else if (!shouldListen && mRegistered) {
+            mRegistered = false;
             mTickleManager.removeListener(this);
             mPlayerData.removeOnChange(this);
         }
@@ -73,8 +65,15 @@ public class EndingTimeView extends TextView implements TickleListener, OnDataCh
     @Override
     public void setVisibility(int visibility) {
         super.setVisibility(visibility);
-
         updateListener();
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (mTickleManager != null && mPlayerData != null) {
+            updateListener();
+        }
     }
 
     @Override
@@ -88,45 +87,27 @@ public class EndingTimeView extends TextView implements TickleListener, OnDataCh
     }
 
     public void update() {
-        if (getVisibility() == View.VISIBLE) {
+        if (isShown()) {
             String endingTime = getEndingTime();
-
-            setText(!TextUtils.isEmpty(endingTime) ? String.format("%s %s", Helpers.HOURGLASS, endingTime) : null);
-
-            //if (endingTime != null) {
-            //    // https://stackoverflow.com/questions/5437674/what-unicode-characters-represent-time/9454080
-            //    //setText(TextUtils.concat( Utils.icon(getContext(), R.drawable.action_pip, getLineHeight()), " ", endingTime));
-            //    setText(String.format("⌛ %s", endingTime));
-            //    //setText(String.format("(%s)", endingTime));
-            //
-            //
-            //    // Use external icon
-            //    //setText(endingTime);
-            //    //if (!mIconIsSet) {
-            //    //    setIcon();
-            //    //}
-            //}
+            CharSequence newText = !TextUtils.isEmpty(endingTime) ? String.format("%s %s", Helpers.HOURGLASS, endingTime) : null;
+            if (!TextUtils.equals(getText(), newText)) {
+                setText(newText);
+            }
         }
     }
 
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-
+        mAttached = true;
         updateListener();
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        mAttached = false;
+        updateListener();
         super.onDetachedFromWindow();
-
-        // Player has been closed
-        if (mTickleManager != null) {
-            mTickleManager.removeListener(this);
-        }
-        if (mPlayerData != null) {
-            mPlayerData.removeOnChange(this);
-        }
     }
 
     private String getEndingTime() {

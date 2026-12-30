@@ -26,8 +26,6 @@ public class LeanbackPreferenceDialogFragment extends Fragment {
 
     public static final String ARG_KEY = "key";
 
-    private DialogPreference mPreference;
-
     public LeanbackPreferenceDialogFragment() {
         if (Build.VERSION.SDK_INT >= 21) {
             LeanbackPreferenceFragmentTransitionHelperApi21.addTransitions(this);
