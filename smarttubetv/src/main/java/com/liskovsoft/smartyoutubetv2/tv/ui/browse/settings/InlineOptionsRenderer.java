@@ -7,6 +7,7 @@ import android.graphics.Typeface;
 import android.os.Build;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
+import android.text.util.Linkify;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -35,7 +36,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
  * Renders {@link OptionCategory} lists produced by SmartTube settings presenters
@@ -59,7 +59,6 @@ public final class InlineOptionsRenderer {
 
     private static final Typeface TYPEFACE_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private static final Typeface TYPEFACE_BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD);
-    private static final WeakHashMap<View, Runnable> ACCORDION_COLLAPSE_ACTIONS = new WeakHashMap<>();
 
     private InlineOptionsRenderer() {
     }
@@ -77,7 +76,8 @@ public final class InlineOptionsRenderer {
         ViewParent parent = focusedView.getParent();
         while (parent instanceof View) {
             View parentView = (View) parent;
-            Runnable collapseAction = ACCORDION_COLLAPSE_ACTIONS.get(parentView);
+            Object tag = parentView.getTag(R.id.m3_accordion_collapse_tag);
+            Runnable collapseAction = tag instanceof Runnable ? (Runnable) tag : null;
             if (collapseAction != null && parentView.getVisibility() == View.VISIBLE) {
                 collapseAction.run();
                 return true;
@@ -312,6 +312,21 @@ public final class InlineOptionsRenderer {
             switchBindings.put(opt, new SwitchBinding(row, state));
             row.setOnClickListener(v -> {
                 boolean next = !state[0];
+                if (next && opt.getRequired() != null) {
+                    for (OptionItem req : opt.getRequired()) {
+                        if (req != null) {
+                            SwitchBinding reqBinding = switchBindings.get(req);
+                            boolean reqChecked = reqBinding != null ? reqBinding.state[0] : req.isSelected();
+                            if (!reqChecked) {
+                                Toast.makeText(
+                                        ctx,
+                                        ctx.getString(R.string.require_checked, req.getTitle()),
+                                        Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                        }
+                    }
+                }
                 if (next && opt.getRadio() != null) {
                     for (OptionItem sibling : opt.getRadio()) {
                         if (sibling != null && sibling != opt) {
@@ -683,7 +698,7 @@ public final class InlineOptionsRenderer {
             }
         };
 
-        ACCORDION_COLLAPSE_ACTIONS.put(listContainer, () -> {
+        listContainer.setTag(R.id.m3_accordion_collapse_tag, (Runnable) () -> {
             if (expanded[0]) {
                 expanded[0] = false;
                 setExpandedState.run();
@@ -725,7 +740,7 @@ public final class InlineOptionsRenderer {
         int primary = ViewUtil.getThemeColor(ctx, R.attr.m3Primary, R.color.m3_grey_primary);
         float cardRadius = ctx.getResources().getDimension(R.dimen.m3_card_corner_radius);
         int hairlinePx = ctx.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
-        int focusStrokePx = ctx.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+        int focusStrokePx = ViewUtil.getTvFocusStrokePx(ctx);
 
         TextView textView = new TextView(ctx);
         int pad = Math.round(16 * density);
@@ -754,7 +769,7 @@ public final class InlineOptionsRenderer {
                     cardRadius,
                     null);
         });
-        LinkifyCompat.addLinks(textView, LinkifyCompat.WEB_URLS | LinkifyCompat.EMAIL_ADDRESSES);
+        LinkifyCompat.addLinks(textView, Linkify.WEB_URLS | Linkify.EMAIL_ADDRESSES);
         host.attachReturnToRailOnLeft(textView);
         addSpacedRow(ctx, container, textView, sectionGap);
     }

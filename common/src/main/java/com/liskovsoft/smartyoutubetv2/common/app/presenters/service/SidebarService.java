@@ -81,14 +81,16 @@ public class SidebarService implements ProfileChangeListener {
 
     private boolean enableSectionInternal(int sectionId, boolean enabled) {
         if (enabled) {
-            if (sectionId == MediaGroup.TYPE_SETTINGS) {
+            boolean settingsFlagChanged = false;
+            if (sectionId == MediaGroup.TYPE_SETTINGS && !mIsSettingsSectionEnabled) {
                 mIsSettingsSectionEnabled = true; // prevent Settings lock
+                settingsFlagChanged = true;
             }
 
             Video section = Helpers.findFirst(mPinnedItems, item -> item != null && item.sectionId == sectionId);
 
             if (section != null) { // don't reorder if item already exists
-                return false;
+                return settingsFlagChanged;
             }
 
             Video item = new Video();
@@ -290,8 +292,11 @@ public class SidebarService implements ProfileChangeListener {
         });
     }
 
+    private boolean mHasPendingPersist;
+
     private void restoreState() {
         Utils.removeCallbacks(mPersistStateInt);
+        mHasPendingPersist = false;
         String data = mPrefs.getSidebarData();
 
         String[] split = Helpers.splitData(data);
@@ -332,15 +337,24 @@ public class SidebarService implements ProfileChangeListener {
         }
     }
 
+    public void persistIfPending() {
+        if (mHasPendingPersist) {
+            Utils.removeCallbacks(mPersistStateInt);
+            persistStateInt();
+        }
+    }
+
     public void persistNow() {
         Utils.post(mPersistStateInt);
     }
 
     public void persistState() {
+        mHasPendingPersist = true;
         Utils.postDelayed(mPersistStateInt, PERSIST_DELAY_MS);
     }
 
     private void persistStateInt() {
+        mHasPendingPersist = false;
         mPrefs.setSidebarData(Helpers.mergeData(mPinnedItems, mBootSectionId, mIsSettingsSectionEnabled));
     }
 

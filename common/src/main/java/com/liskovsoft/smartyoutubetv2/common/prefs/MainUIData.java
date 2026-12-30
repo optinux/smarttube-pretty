@@ -209,11 +209,19 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
     }
 
     public ColorScheme getColorScheme() {
-        return mColorSchemes.get(mColorSchemeIndex);
+        if (mColorSchemes.isEmpty()) {
+            return null;
+        }
+        int clamped = Math.max(0, Math.min(mColorSchemeIndex, mColorSchemes.size() - 1));
+        return mColorSchemes.get(clamped);
     }
 
     public void setColorScheme(ColorScheme scheme) {
-        mColorSchemeIndex = mColorSchemes.indexOf(scheme);
+        int index = mColorSchemes.indexOf(scheme);
+        if (index < 0) {
+            return;
+        }
+        mColorSchemeIndex = index;
         com.liskovsoft.smartyoutubetv2.common.utils.ThemePaletteHelper.invalidateCache();
         persistState();
         persistNow();
@@ -547,7 +555,11 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
             }
         }
 
-        if (mColorSchemes.size() <= mColorSchemeIndex) {
+        if (mColorSchemes.isEmpty()) {
+            mColorSchemeIndex = 0;
+        } else if (mColorSchemeIndex < 0) {
+            mColorSchemeIndex = 0;
+        } else if (mColorSchemes.size() <= mColorSchemeIndex) {
             mColorSchemeIndex = mColorSchemes.size() - 1;
         }
         

@@ -270,6 +270,24 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             }
         }
         if (removedAny) {
+            if (mHeroSpotlightRow != null) {
+                boolean hasListRow = false;
+                for (int i = 0; i < mRowsAdapter.size(); i++) {
+                    if (mRowsAdapter.get(i) instanceof ListRow) {
+                        hasListRow = true;
+                        break;
+                    }
+                }
+                if (!hasListRow || mHeroSpotlightRow.getVideos().isEmpty()) {
+                    mRowsAdapter.remove(mHeroSpotlightRow);
+                    mHeroSpotlightRow = null;
+                } else {
+                    int heroIdx = mRowsAdapter.indexOf(mHeroSpotlightRow);
+                    if (heroIdx >= 0) {
+                        mRowsAdapter.notifyArrayItemRangeChanged(heroIdx, 1);
+                    }
+                }
+            }
             if (isHeroSpotlightEnabled() && mChannelHeaderCallback == null) {
                 syncShelfChips();
             }
@@ -522,7 +540,11 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
                 }
             });
             mShelfChipRow.setChips(chips, 0);
+            int prevSelected = getSelectedPosition();
             mRowsAdapter.add(1, mShelfChipRow);
+            if (prevSelected >= 1) {
+                setSelectedPosition(prevSelected + 1, false);
+            }
         } else if (!areChipListsEqual(mShelfChipRow.getChips(), chips)) {
             mShelfChipRow.setChips(chips, mShelfChipRow.getSelectedIndex());
             int chipIndex = mRowsAdapter.indexOf(mShelfChipRow);
@@ -622,6 +644,22 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         @Override
         public void onItemSelected(Presenter.ViewHolder itemViewHolder, Object item,
                                    RowPresenter.ViewHolder rowViewHolder, Row row) {
+            if (mShelfChipRow != null && mRowsAdapter != null && row instanceof ListRow) {
+                int rowPos = mRowsAdapter.indexOf(row);
+                List<ChipItem> chips = mShelfChipRow.getChips();
+                for (int i = 0; i < chips.size(); i++) {
+                    if (chips.get(i).id == rowPos) {
+                        if (mShelfChipRow.getSelectedIndex() != i) {
+                            mShelfChipRow.setSelectedIndex(i);
+                            int chipIdx = mRowsAdapter.indexOf(mShelfChipRow);
+                            if (chipIdx >= 0) {
+                                mRowsAdapter.notifyArrayItemRangeChanged(chipIdx, 1);
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
             if (item instanceof Video) {
                 mBackgroundManager.setBackgroundFrom((Video) item);
 

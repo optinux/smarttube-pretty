@@ -272,7 +272,7 @@ public class MediaExtensionsParityTest {
             for (float speed : speeds) {
                 for (boolean fullMatch : fullMatches) {
                     List<SponsorSegment> expected = SponsorSegmentMatcher.findMatchedSegmentsJava(pos, speed, segments, fullMatch, actions);
-                    List<SponsorSegment> actual = SponsorSegmentMatcher.findMatchedSegments(pos, speed, segments, fullMatch, actions);
+                    List<SponsorSegment> actual = SponsorSegmentMatcher.findMatchedSegmentsRust(pos, speed, segments, fullMatch, actions);
                     String ctx = "pos=" + pos + " speed=" + speed + " fullMatch=" + fullMatch;
                     if (expected == null) {
                         assertNull(ctx, actual);

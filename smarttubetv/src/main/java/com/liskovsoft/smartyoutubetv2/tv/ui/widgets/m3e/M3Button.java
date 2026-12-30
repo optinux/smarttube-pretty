@@ -89,7 +89,9 @@ public class M3Button extends LinearLayout {
         mMorphedRadiusPx = context.getResources().getDimension(R.dimen.m3_card_small_corner_radius);
         mPressedRadiusPx = 8f * density;
         mCurrentRadiusPx = mRestingRadiusPx;
-        mFocusStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+        mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
+        mTvFocusStrokeEnabled = ViewUtil.isTvRedesignEnabled(context);
+        mFocusScale = mTvFocusStrokeEnabled ? M3Motion.FOCUS_SCALE_ICON : M3Motion.FOCUS_SCALE_DEFAULT;
         mHairlineStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
 
         mIconView = new ImageView(context);
@@ -166,7 +168,7 @@ public class M3Button extends LinearLayout {
     }
 
     public void setIcon(@DrawableRes int resId) {
-        if (resId > 0) {
+        if (resId != 0) {
             mIconView.setImageDrawable(ContextCompat.getDrawable(getContext(), resId));
             mIconView.setVisibility(VISIBLE);
             M3Motion.setImageTint(mIconView, hasFocus() ? mFocusedContent : mRestingContent);

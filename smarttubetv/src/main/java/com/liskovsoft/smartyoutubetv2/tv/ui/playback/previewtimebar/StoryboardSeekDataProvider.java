@@ -29,7 +29,9 @@ public class StoryboardSeekDataProvider extends PlaybackSeekDataProvider {
 
     @Override
     public void reset() {
-        mStoryboardManager.clearTargets();
+        // Leave in-flight targets intact so delayed previews can still land after D-pad key-up
+        // (matching upstream PlaybackTransportRowPresenter.stopSeek(false)). StoryboardManager.init()
+        // clears stale targets when switching videos.
     }
 
     public static void setSeekProvider(PlaybackTransportControlGlue<?> glue) {

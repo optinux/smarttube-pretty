@@ -166,18 +166,20 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
                 if (vh != null) {
                     vh.hasIconTint = false;
                 }
-                Glide.with(rootView.getContext())
-                        .load(iconUrl)
-                        .apply(ViewUtil.glideStaticOptions())
-                        .circleCrop()
-                        .error(mDefaultIcon)
-                        .listener(mErrorListener)
-                        .transition(ViewUtil.glideCrossFade(rootView.getContext()))
-                        .into(iconView);
+                if (!ViewUtil.isActivityDestroyed(rootView.getContext())) {
+                    Glide.with(rootView.getContext())
+                            .load(iconUrl)
+                            .apply(ViewUtil.glideStaticOptions())
+                            .circleCrop()
+                            .error(mDefaultIcon)
+                            .listener(mErrorListener)
+                            .transition(ViewUtil.glideCrossFade(rootView.getContext()))
+                            .into(iconView);
+                }
 
                 //ViewUtil.makeMonochrome(iconView);
             } else {
-                Glide.with(rootView.getContext()).clear(iconView);
+                Glide.with(rootView.getContext().getApplicationContext()).clear(iconView);
                 Drawable icon = resId > 0 ? ContextCompat.getDrawable(rootView.getContext(), resId) : mDefaultIcon;
                 iconView.setImageDrawable(icon);
             }
@@ -205,7 +207,7 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
                 vh.hasIconTint = false;
             }
             if (iconView != null) {
-                Glide.with(viewHolder.view.getContext()).clear(iconView);
+                Glide.with(viewHolder.view.getContext().getApplicationContext()).clear(iconView);
                 iconView.setImageDrawable(null);
                 ImageViewCompat.setImageTintList(iconView, null);
                 iconView.clearColorFilter();

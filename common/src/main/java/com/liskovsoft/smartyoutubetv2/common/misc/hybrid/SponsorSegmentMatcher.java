@@ -14,6 +14,8 @@ import java.util.List;
  * enabled and available, and falling back to the original Java logic otherwise.
  */
 public final class SponsorSegmentMatcher {
+    private static final int RUST_THRESHOLD = 64;
+
     public interface ActionLookup {
         int getAction(String category);
     }
@@ -44,7 +46,10 @@ public final class SponsorSegmentMatcher {
             return null;
         }
 
-        if (ServiceManagerProvider.isRustMediaExtensionsEnabled() && RustCoreBridge.isAvailable()) {
+        // Avoid per-second main-thread array/JNI allocations for typical small segment lists.
+        if (segments.size() >= RUST_THRESHOLD
+                && ServiceManagerProvider.isRustMediaExtensionsEnabled()
+                && RustCoreBridge.isAvailable()) {
             return findMatchedSegmentsRust(positionMs, speed, segments, fullMatch, actionLookup);
         }
 
@@ -73,7 +78,12 @@ public final class SponsorSegmentMatcher {
         }
 
         int[] indices = RustCoreBridge.matchSponsorSegments(positionMs, speed, fullMatch, startsMs, endsMs, isSkipAction);
-        if (indices == null || indices.length == 0) {
+        if (indices == null) {
+            return RustCoreBridge.isAvailable()
+                    ? null
+                    : findMatchedSegmentsJava(positionMs, speed, segments, fullMatch, actionLookup);
+        }
+        if (indices.length == 0) {
             return null;
         }
 

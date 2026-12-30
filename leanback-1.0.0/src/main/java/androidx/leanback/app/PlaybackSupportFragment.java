@@ -569,7 +569,6 @@ public class PlaybackSupportFragment extends Fragment {
         mBgFadeInAnimator.setDuration(MotionSpec.SPRING_DEFAULT_EFFECTS_MS * ANIMATION_MULTIPLIER);
         mBgFadeInAnimator.setInterpolator(mEffectsInInterpolator);
         mBgFadeInAnimator.addUpdateListener(listener);
-        mBgFadeInAnimator.addListener(mFadeListener);
 
         mBgFadeOutAnimator = loadAnimator(context, R.animator.lb_playback_bg_fade_out);
         mBgFadeOutAnimator.setDuration(MotionSpec.SPRING_FAST_EFFECTS_MS * ANIMATION_MULTIPLIER);
@@ -638,6 +637,7 @@ public class PlaybackSupportFragment extends Fragment {
         mControlRowFadeInAnimator = loadAnimator(context, R.animator.lb_playback_controls_fade_in);
         mControlRowFadeInAnimator.setDuration(OVERLAY_SHOW_SPATIAL_MS * ANIMATION_MULTIPLIER);
         mControlRowFadeInAnimator.addUpdateListener(fadeInListener);
+        mControlRowFadeInAnimator.addListener(mFadeListener);
         mControlRowFadeInAnimator.setInterpolator(mLinearInterpolator);
 
         mControlRowFadeOutAnimator = loadAnimator(context,

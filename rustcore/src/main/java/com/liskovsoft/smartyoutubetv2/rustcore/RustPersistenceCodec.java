@@ -12,7 +12,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
+import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,6 +21,7 @@ import java.util.List;
  */
 public final class RustPersistenceCodec {
     private static final int MAX_ITEMS = 50_000;
+    private static final Charset UTF_8 = Charset.forName("UTF-8");
 
     private RustPersistenceCodec() {
     }
@@ -213,7 +214,7 @@ public final class RustPersistenceCodec {
         if (len == 0) {
             return new StringResult("");
         }
-        String value = new String(buf.array(), buf.arrayOffset() + buf.position(), len, StandardCharsets.UTF_8);
+        String value = new String(buf.array(), buf.arrayOffset() + buf.position(), len, UTF_8);
         buf.position(buf.position() + len);
         return new StringResult(value);
     }

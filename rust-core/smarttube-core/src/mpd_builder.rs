@@ -64,7 +64,7 @@ fn read_input(data: &[u8]) -> Option<MpdBuildInput> {
     let limit_audio_codec = r.read_opt_str()?;
 
     let format_count = r.read_i32()?;
-    if format_count < 0 || format_count > 10_000 {
+    if !(0..=10_000).contains(&format_count) {
         return None;
     }
     let mut formats = Vec::with_capacity(format_count as usize);
@@ -130,7 +130,7 @@ fn read_input(data: &[u8]) -> Option<MpdBuildInput> {
     }
 
     let subtitle_count = r.read_i32()?;
-    if subtitle_count < 0 || subtitle_count > 10_000 {
+    if !(0..=10_000).contains(&subtitle_count) {
         return None;
     }
     let mut subtitles = Vec::with_capacity(subtitle_count as usize);
@@ -220,7 +220,7 @@ fn is_video(fmt: &MpdFormatInput) -> bool {
 fn is_audio(fmt: &MpdFormatInput) -> bool {
     fmt.raw_mime
         .as_deref()
-        .map_or(false, |m| m.contains("audio"))
+        .is_some_and(|m| m.contains("audio"))
 }
 
 fn create_representation_id(fmt: &MpdFormatInput) -> String {
@@ -271,7 +271,7 @@ fn write_group(
                 && !item
                     .raw_mime
                     .as_deref()
-                    .map_or(false, |m| m.contains(limit_v))
+                    .is_some_and(|m| m.contains(limit_v))
             {
                 continue;
             }
@@ -281,7 +281,7 @@ fn write_group(
                 && !item
                     .raw_mime
                     .as_deref()
-                    .map_or(false, |m| m.contains(limit_a))
+                    .is_some_and(|m| m.contains(limit_a))
             {
                 continue;
             }
@@ -377,7 +377,8 @@ fn write_group(
             let mut length_sec = input
                 .length_seconds
                 .as_deref()
-                .and_then(|s| s.parse::<i32>().ok())?;
+                .and_then(|s| s.parse::<i32>().ok())
+                .unwrap_or(0);
             if input.is_live_flag || length_sec <= 0 {
                 length_sec = MAX_DURATION_SEC;
             }
@@ -494,7 +495,7 @@ pub fn build_mpd_xml(input_bytes: &[u8]) -> Option<Vec<u8>> {
         .first()
         .or_else(|| webm_videos.first())
         .and_then(|f| f.url.as_deref())
-        .map_or(false, is_live_url);
+        .is_some_and(is_live_url);
 
     let duration_param = if input.media_duration_ms > 0 {
         format!(

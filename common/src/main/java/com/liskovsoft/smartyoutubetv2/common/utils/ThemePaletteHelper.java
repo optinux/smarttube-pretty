@@ -75,7 +75,7 @@ public final class ThemePaletteHelper {
     private ThemePaletteHelper() {
     }
 
-    public static void invalidateCache() {
+    public static synchronized void invalidateCache() {
         sCachedPalette = null;
         sCachedScheme = null;
         sCachedSystemSeedTimeMs = 0L;
@@ -86,7 +86,7 @@ public final class ThemePaletteHelper {
      * or {@code null} when the static XML color scheme should be used as-is.
      */
     @Nullable
-    public static M3Palette getActivePalette(Context context) {
+    public static synchronized M3Palette getActivePalette(Context context) {
         if (context == null) {
             return null;
         }
@@ -100,16 +100,17 @@ public final class ThemePaletteHelper {
             return null;
         }
 
+        boolean needsSystemSeed = isMaterialYou && customAccent == 0;
         long now = SystemClock.elapsedRealtime();
         if (sCachedPalette != null
                 && sCachedScheme == scheme
                 && sCachedAccentColor == customAccent
-                && (!isMaterialYou || (now - sCachedSystemSeedTimeMs) < SYSTEM_SEED_CACHE_TTL_MS)) {
+                && (!needsSystemSeed || (now - sCachedSystemSeedTimeMs) < SYSTEM_SEED_CACHE_TTL_MS)) {
             return sCachedPalette;
         }
 
-        int systemSeed = isMaterialYou ? getSystemSeedKey(context) : 0;
-        if (isMaterialYou) {
+        int systemSeed = needsSystemSeed ? getSystemSeedKey(context) : 0;
+        if (needsSystemSeed) {
             sCachedSystemSeedTimeMs = now;
         }
 
@@ -474,7 +475,7 @@ public final class ThemePaletteHelper {
 
         float pillRadius = 999f * density;
         float focusedRadius = 12f * density;
-        int strokePx = Math.max(2, Math.round(2.5f * density));
+        int strokePx = Math.round(3f * density);
 
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
         bg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);

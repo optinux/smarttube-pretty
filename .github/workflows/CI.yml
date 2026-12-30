@@ -154,14 +154,13 @@ jobs:
       - name: Run Rust core, JNI bridge & unit tests
         run: |
           cargo test --manifest-path rust-core/Cargo.toml --locked
+          cargo clippy --manifest-path rust-core/Cargo.toml --all-targets -- -D warnings
           ./gradlew :rustcore:testDebugUnitTest --stacktrace
-          ./gradlew :common:testStstableDebugUnitTest \
-            --tests "com.liskovsoft.smartyoutubetv2.common.misc.hybrid.*" \
-            --tests "com.liskovsoft.smartyoutubetv2.common.misc.DialServerRecoveryTest" \
-            --tests "com.liskovsoft.smartyoutubetv2.common.updater.UpdateChangelogFormatterTest" \
-            --tests "com.liskovsoft.smartyoutubetv2.common.updater.UpdateVerifierTest" \
-            --stacktrace
+          ./gradlew :common:testStstableDebugUnitTest --stacktrace
           ./gradlew :smarttubetv:testStstableDebugUnitTest --stacktrace
+
+      - name: Run Android Lint
+        run: ./gradlew :rustcore:lintDebug :common:lintStstableDebug :smarttubetv:lintStstableRelease --stacktrace
 
       - name: Build Debug APK (Pull Request Check)
         if: github.event_name == 'pull_request'

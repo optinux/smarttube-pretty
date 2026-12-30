@@ -79,13 +79,14 @@ public final class HybridMpdBuilder {
 
     @Nullable
     private List<RustOtfSegment> getOtfSegments(@Nullable String otfInitUrl) {
+        if (otfInitUrl == null) {
+            return null;
+        }
         if (!mOtfFetched) {
             mOtfFetched = true;
-            if (otfInitUrl != null) {
-                byte[] bytes = mOtfFetcher.fetch(otfInitUrl);
-                if (bytes != null) {
-                    mCachedOtfSegments = RustCoreBridge.parseOtfSegments(bytes);
-                }
+            byte[] bytes = mOtfFetcher.fetch(otfInitUrl);
+            if (bytes != null) {
+                mCachedOtfSegments = RustCoreBridge.parseOtfSegments(bytes);
             }
         }
         return mCachedOtfSegments;

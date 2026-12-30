@@ -29,7 +29,7 @@
         android:ellipsize="end"
         android:singleLine="true"
         android:textColor="@color/dialog_text_variant_color"
-        android:textSize="13sp" />
+        android:textSize="14sp" />
 
     <LinearLayout
         android:id="@+id/update_steps_row"
@@ -55,7 +55,7 @@
             android:singleLine="true"
             android:text="@string/update_step_download"
             android:textColor="@color/dialog_text_variant_color"
-            android:textSize="12sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/update_step_sep_1"
@@ -65,7 +65,7 @@
             android:paddingEnd="4dp"
             android:text="›"
             android:textColor="@color/dialog_text_variant_color"
-            android:textSize="13sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/update_step_verify"
@@ -82,7 +82,7 @@
             android:singleLine="true"
             android:text="@string/update_step_verify"
             android:textColor="@color/dialog_text_variant_color"
-            android:textSize="12sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/update_step_sep_2"
@@ -92,7 +92,7 @@
             android:paddingEnd="4dp"
             android:text="›"
             android:textColor="@color/dialog_text_variant_color"
-            android:textSize="13sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/update_step_install"
@@ -109,7 +109,7 @@
             android:singleLine="true"
             android:text="@string/update_step_install"
             android:textColor="@color/dialog_text_variant_color"
-            android:textSize="12sp" />
+            android:textSize="14sp" />
     </LinearLayout>
 
     <TextView
@@ -140,7 +140,7 @@
         android:layout_height="wrap_content"
         android:fontFamily="sans-serif"
         android:textColor="@color/dialog_text_variant_color"
-        android:textSize="13sp" />
+        android:textSize="14sp" />
 
     <LinearLayout
         android:id="@+id/update_progress_actions"

@@ -132,7 +132,7 @@ fn choose_best_size_idx(sizes: &[SizeSpec]) -> usize {
     for (idx, size) in sizes.iter().enumerate() {
         let is_better = widest < size.width
             || (widest == size.width
-                && widest_idx.map_or(false, |wi| sizes[wi].cols < size.cols));
+                && widest_idx.is_some_and(|wi| sizes[wi].cols < size.cols));
         if is_better && size.cols >= MIN_WIDTH {
             widest = size.width;
             widest_idx = Some(idx);

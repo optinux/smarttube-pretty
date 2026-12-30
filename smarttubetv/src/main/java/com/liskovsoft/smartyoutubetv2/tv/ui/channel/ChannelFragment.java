@@ -172,8 +172,8 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
         super.update(group);
         if (ViewUtil.isTvRedesignEnabled(getContext())) {
             refreshChannelHeaderText();
-            focusInitialContentIfNeeded();
         }
+        focusInitialContentIfNeeded();
     }
 
     private void refreshChannelHeaderText() {

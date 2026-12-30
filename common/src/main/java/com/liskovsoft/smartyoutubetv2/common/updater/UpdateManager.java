@@ -110,8 +110,35 @@ public final class UpdateManager {
         long installedVersion = UpdateVerifier.getInstalledVersionCode(mContext);
         if (pendingVersion > 0 && installedVersion >= pendingVersion) {
             prefs.clearPendingInstall();
-            mExecutor.execute(() -> UpdateDownloader.cleanupUpdatesDir(mContext));
         }
+        mExecutor.execute(() -> {
+            File dir = UpdateDownloader.getUpdatesDir(mContext);
+            if (!dir.isDirectory()) {
+                return;
+            }
+            File[] files = dir.listFiles();
+            if (files == null) {
+                return;
+            }
+            if (pendingVersion > 0 && installedVersion >= pendingVersion) {
+                UpdateDownloader.cleanupUpdatesDir(mContext);
+                return;
+            }
+            for (File f : files) {
+                String name = f.getName();
+                if (name.startsWith("SmartTube-Pretty-v") && name.endsWith(".apk")) {
+                    try {
+                        String codeStr = name.substring("SmartTube-Pretty-v".length(), name.length() - 4);
+                        long apkVersion = Long.parseLong(codeStr);
+                        if (installedVersion > 0 && apkVersion <= installedVersion) {
+                            UpdateDownloader.deleteQuietly(f);
+                            UpdateDownloader.deleteQuietly(new File(dir, name + ".part"));
+                        }
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+        });
         long skippedVersion = prefs.getSkippedVersionCode();
         if (skippedVersion > 0 && installedVersion >= skippedVersion) {
             prefs.clearSkippedVersionCode();
@@ -217,6 +244,7 @@ public final class UpdateManager {
                         mContext,
                         manifest.getApkUrl(),
                         manifest.getSha256(),
+                        manifest.getSizeBytes(),
                         safeName,
                         handle,
                         (downloaded, total, percent) -> post(() -> callback.onProgress(downloaded, total, percent))
@@ -229,7 +257,8 @@ public final class UpdateManager {
 
                 post(callback::onVerifying);
                 long installedVersion = UpdateVerifier.getInstalledVersionCode(mContext);
-                UpdateVerifier.verifyDownloadedApk(mContext, downloadedFile, manifest.getSha256(), installedVersion);
+                UpdateVerifier.verifyDownloadedApk(
+                        mContext, downloadedFile, manifest.getSha256(), installedVersion, manifest.getVersionCode());
 
                 File verifiedFile = downloadedFile;
                 post(() -> callback.onReadyToInstall(verifiedFile, manifest));
@@ -291,6 +320,8 @@ public final class UpdateManager {
             try {
                 File file = mDownloader.downloadSimpleFile(url, destinationFile, handle, progress);
                 if (handle.isCancelled()) {
+                    UpdateDownloader.deleteQuietly(destinationFile);
+                    post(() -> callback.onError(new java.io.IOException("Download cancelled")));
                     return;
                 }
                 post(() -> callback.onSuccess(file));

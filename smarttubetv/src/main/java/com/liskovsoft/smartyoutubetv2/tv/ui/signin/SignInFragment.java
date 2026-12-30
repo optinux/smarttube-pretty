@@ -54,8 +54,7 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
         super.onActivityCreated(savedInstanceState);
 
         styleGuidanceViews();
-        if (ViewUtil.isTvRedesignEnabled(getContext())
-                && savedInstanceState == null && getActions() != null && !getActions().isEmpty()) {
+        if (savedInstanceState == null && getActions() != null && !getActions().isEmpty()) {
             setSelectedActionPosition(0);
         }
         mSignInPresenter.onViewInitialized();
@@ -64,9 +63,7 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
     @Override
     public void onResume() {
         super.onResume();
-        if (ViewUtil.isTvRedesignEnabled(getContext())) {
-            ensureInitialActionFocus();
-        }
+        ensureInitialActionFocus();
     }
 
     private void ensureInitialActionFocus() {
@@ -213,7 +210,7 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
         mFullSignInUrl = fullSignInUrl != null ? fullSignInUrl : signInUrl;
 
         ImageView iconView = getGuidanceStylist().getIconView();
-        if (iconView != null) {
+        if (iconView != null && !ViewUtil.isActivityDestroyed(getContext())) {
             Glide.with(getContext())
                     .load(Utils.toQrCodeLink(mFullSignInUrl))
                     .placeholder(R.drawable.activate_account_qrcode)

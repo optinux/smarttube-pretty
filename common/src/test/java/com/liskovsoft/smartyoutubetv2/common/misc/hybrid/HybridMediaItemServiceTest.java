@@ -226,4 +226,30 @@ public class HybridMediaItemServiceTest {
         assertEquals(0, httpCalls.get());
         assertEquals(6, delegateCalls.get());
     }
+
+    @Test
+    public void deArrowBatchAbortsImmediatelyOnNetworkError() {
+        AtomicInteger delegateCalls = new AtomicInteger();
+        AtomicInteger httpCalls = new AtomicInteger();
+
+        HybridMediaItemService service = new HybridMediaItemService(
+                newStubDelegate(delegateCalls),
+                url -> {
+                    httpCalls.incrementAndGet();
+                    return new HybridMediaItemService.HttpFetchResult(0, null, true);
+                },
+                System::currentTimeMillis,
+                () -> false,
+                () -> '.'
+        );
+
+        List<DeArrowData> results = service
+                .getDeArrowDataObserve(Arrays.asList("v1", "v2", "v3", "v4"))
+                .toList()
+                .blockingGet();
+
+        assertTrue(results.isEmpty());
+        assertEquals("Batch must abort after first networkError instead of stalling", 1, httpCalls.get());
+        assertEquals(0, delegateCalls.get());
+    }
 }

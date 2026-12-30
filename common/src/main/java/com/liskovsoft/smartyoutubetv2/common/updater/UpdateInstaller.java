@@ -27,7 +27,6 @@ import java.io.OutputStream;
 public final class UpdateInstaller {
     private static final String TAG = UpdateInstaller.class.getSimpleName();
     private static final int STREAM_BUFFER_BYTES = 64 * 1024;
-    private static final int INSTALL_REQUEST_CODE = 4201;
 
     private UpdateInstaller() {}
 
@@ -86,6 +85,7 @@ public final class UpdateInstaller {
 
         int sessionId = packageInstaller.createSession(params);
         PackageInstaller.Session session = null;
+        boolean committed = false;
         try {
             session = packageInstaller.openSession(sessionId);
             byte[] buffer = new byte[STREAM_BUFFER_BYTES];
@@ -109,19 +109,23 @@ public final class UpdateInstaller {
 
             PendingIntent statusIntent = PendingIntent.getBroadcast(
                     appContext,
-                    INSTALL_REQUEST_CODE,
+                    sessionId,
                     callbackIntent,
                     flags
             );
             session.commit(statusIntent.getIntentSender());
-        } catch (IOException | SecurityException | IllegalStateException e) {
-            if (session != null) {
-                session.abandon();
-            }
+            committed = true;
+        } catch (Exception e) {
             throw new IOException("PackageInstaller session failed", e);
         } finally {
             if (session != null) {
                 session.close();
+            }
+            if (!committed) {
+                try {
+                    packageInstaller.abandonSession(sessionId);
+                } catch (Exception ignored) {
+                }
             }
         }
     }
@@ -129,7 +133,7 @@ public final class UpdateInstaller {
     @SuppressLint("SetWorldReadable")
     private static void installViaActionView(Context context, File apkFile) throws IOException {
         Uri apkUri;
-        if (Build.VERSION.SDK_INT >= 17) {
+        if (Build.VERSION.SDK_INT >= 24) {
             try {
                 apkUri = FileProvider.getUriForFile(
                         context,
@@ -137,12 +141,7 @@ public final class UpdateInstaller {
                         apkFile
                 );
             } catch (IllegalArgumentException e) {
-                if (Build.VERSION.SDK_INT >= 24) {
-                    throw new IOException("Unable to expose APK via FileProvider", e);
-                }
-                //noinspection ResultOfMethodCallIgnored
-                apkFile.setReadable(true, false);
-                apkUri = Uri.fromFile(apkFile);
+                throw new IOException("Unable to expose APK via FileProvider", e);
             }
         } else {
             //noinspection ResultOfMethodCallIgnored

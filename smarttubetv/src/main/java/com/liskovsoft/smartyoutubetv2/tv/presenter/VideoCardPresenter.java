@@ -243,14 +243,10 @@ public class VideoCardPresenter extends LongClickPresenter {
 
         ComplexImageCardView cardView = (ComplexImageCardView) viewHolder.view;
         cardView.stopPlayback();
-        if (mTvRedesign) {
-            M3Motion.resetOnUnbind(cardView);
-        } else {
-            M3Motion.cancelFocusAnimations(cardView);
-        }
+        M3Motion.resetOnUnbind(cardView);
 
-        // Cleanup Glide resources using matching RequestManager.
-        Glide.with(cardView).clear(cardView.getMainImageView());
+        // Cleanup Glide resources via application context so unbinding during teardown never throws.
+        Glide.with(cardView.getContext().getApplicationContext()).clear(cardView.getMainImageView());
     }
 
     private void updateDimensions(Context context) {

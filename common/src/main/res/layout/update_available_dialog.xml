@@ -41,7 +41,7 @@
             android:paddingBottom="4dp"
             android:singleLine="true"
             android:textColor="@color/dialog_text_color"
-            android:textSize="13sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/update_dialog_size_badge"
@@ -55,7 +55,7 @@
             android:paddingBottom="4dp"
             android:singleLine="true"
             android:textColor="@color/dialog_text_variant_color"
-            android:textSize="13sp" />
+            android:textSize="14sp" />
     </LinearLayout>
 
     <TextView
@@ -69,7 +69,7 @@
         android:paddingBottom="8dp"
         android:text="@string/update_required_notice"
         android:textColor="@color/dialog_text_color"
-        android:textSize="13sp"
+        android:textSize="14sp"
         android:visibility="gone" />
 
     <!-- Bounded scrollable release notes card -->
@@ -100,7 +100,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/update_whats_new"
                 android:textColor="@color/dialog_text_variant_color"
-                android:textSize="12sp" />
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/update_changelog_scroll_hint"
@@ -108,7 +108,7 @@
                 android:layout_height="wrap_content"
                 android:text="@string/update_scroll_hint"
                 android:textColor="@color/dialog_text_variant_color"
-                android:textSize="11sp"
+                android:textSize="14sp"
                 android:visibility="gone" />
         </LinearLayout>
 

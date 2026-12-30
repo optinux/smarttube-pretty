@@ -217,7 +217,7 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
         float density = res.getDisplayMetrics().density;
         mFocusedStrokePx = Math.max(2, Math.round(2f * density));
         mFocusedStrokeColor = resolveM3OutlineColor(context);
-        mUnfocusedCornerRadiusPx = 24f * density;
+        mUnfocusedCornerRadiusPx = 26f * density;
         mFocusedCornerRadiusPx = 12f * density;
         mCurrentCornerRadiusPx = mUnfocusedCornerRadiusPx;
         mSpatialInterpolator = MotionSpec.fastSpatial();

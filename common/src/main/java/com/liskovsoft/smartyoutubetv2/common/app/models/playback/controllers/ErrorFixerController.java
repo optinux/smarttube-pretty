@@ -404,7 +404,8 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
             YouTubeServiceManager.instance().switchNextClient();
             mVideoLoaderController.reloadVideo();
         } else if (Helpers.containsAny(message, "is not defined")) {
-            YouTubeServiceManager.instance().invalidateCache();
+            com.liskovsoft.smartyoutubetv2.common.misc.hybrid.ServiceManagerProvider.instance().invalidateCache();
+            com.liskovsoft.smartyoutubetv2.rustcore.RustCoreBridge.clearMediaExtensionsCache();
             mVideoLoaderController.reloadVideo();
         } else {
             Log.e(TAG, "Probably no internet connection");

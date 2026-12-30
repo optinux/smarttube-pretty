@@ -13,6 +13,9 @@ import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager.AccountChangeListener;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.Charset;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -34,15 +37,43 @@ public class AppPrefs extends SharedPreferencesBase implements AccountChangeList
     private static final String LAST_PROFILE_NAME = "last_profile_name";
     private String mBootResolution;
     private final WeakHashSet<ProfileChangeListener> mListeners = new WeakHashSet<>();
+    private static final Charset UTF_8 = Charset.forName("UTF-8");
     private final ExecutorService mWriteExecutor = Executors.newSingleThreadExecutor();
     private final ConcurrentHashMap<String, PendingWrite> mPendingData = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, Integer> mAsyncDataHashes = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, CachedValue> mWrittenDataHashes = new ConcurrentHashMap<>();
+    private volatile int mWriteEpoch;
+    private volatile boolean mWritesSuspended;
 
     private static final class PendingWrite {
         final String data;
 
         PendingWrite(String data) {
             this.data = data;
+        }
+    }
+
+    private static final class CachedValue {
+        final boolean isNull;
+        final int hash;
+        final int length;
+
+        CachedValue(String data) {
+            if (data == null) {
+                this.isNull = true;
+                this.hash = 0;
+                this.length = 0;
+            } else {
+                this.isNull = false;
+                this.hash = data.hashCode();
+                this.length = data.length();
+            }
+        }
+
+        boolean matches(String data) {
+            if (data == null) {
+                return isNull;
+            }
+            return !isNull && hash == data.hashCode() && length == data.length();
         }
     }
 
@@ -63,6 +94,9 @@ public class AppPrefs extends SharedPreferencesBase implements AccountChangeList
 
     @Override
     public void onAccountChanged(Account account) {
+        if (getContext() != null) {
+            SidebarService.instance(getContext()).persistIfPending();
+        }
         selectProfile(account);
         onProfileChanged();
     }
@@ -169,27 +203,30 @@ public class AppPrefs extends SharedPreferencesBase implements AccountChangeList
     }
 
     private synchronized void setDataAsync(String key, String data) {
-        if (key == null) {
+        if (key == null || mWritesSuspended) {
             return;
         }
 
-        int newHash = data != null ? data.hashCode() : -1;
-        Integer oldHash = mAsyncDataHashes.put(key, newHash);
-        if (oldHash != null && oldHash == newHash) {
+        CachedValue written = mWrittenDataHashes.get(key);
+        PendingWrite currentPending = mPendingData.get(key);
+        if (currentPending == null && written != null && written.matches(data)) {
             return;
         }
 
         final PendingWrite pending = new PendingWrite(data);
+        final int epoch = mWriteEpoch;
         mPendingData.put(key, pending);
 
         mWriteExecutor.execute(() -> {
             try {
-                if (mPendingData.get(key) != pending) {
-                    return; // Superseded by a newer write for the same key
+                if (mWritesSuspended || epoch != mWriteEpoch || mPendingData.get(key) != pending) {
+                    return; // Superseded or cancelled by restore/clear
                 }
                 File destination = getStorageFileLocal(key);
-                if (destination != null) {
-                    FileHelpers.stringToFile(data, destination);
+                if (destination != null && writeStringAtomically(data, destination)) {
+                    if (!mWritesSuspended && epoch == mWriteEpoch) {
+                        mWrittenDataHashes.put(key, new CachedValue(data));
+                    }
                 }
             } finally {
                 mPendingData.remove(key, pending);
@@ -197,9 +234,73 @@ public class AppPrefs extends SharedPreferencesBase implements AccountChangeList
         });
     }
 
+    private static boolean writeStringAtomically(String data, File destination) {
+        if (data == null) {
+            if (destination.exists()) {
+                return destination.delete() || !destination.exists();
+            }
+            return true;
+        }
+
+        File parent = destination.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            return false;
+        }
+
+        File tempFile = new File(destination.getPath() + ".tmp");
+        try (FileOutputStream fos = new FileOutputStream(tempFile)) {
+            fos.write(data.getBytes(UTF_8));
+            fos.flush();
+            fos.getFD().sync();
+        } catch (IOException e) {
+            //noinspection ResultOfMethodCallIgnored
+            tempFile.delete();
+            return false;
+        }
+
+        if (tempFile.renameTo(destination)) {
+            return true;
+        }
+        // Fallback for filesystems that fail atomic rename over an existing file.
+        if (destination.exists() && !destination.delete()) {
+            //noinspection ResultOfMethodCallIgnored
+            tempFile.delete();
+            return false;
+        }
+        if (tempFile.renameTo(destination)) {
+            return true;
+        }
+        //noinspection ResultOfMethodCallIgnored
+        tempFile.delete();
+        return false;
+    }
+
+    public synchronized void prepareForRestore() {
+        mWritesSuspended = true;
+        mWriteEpoch++;
+        mPendingData.clear();
+        mWrittenDataHashes.clear();
+        flush();
+    }
+
+    public synchronized void resumeWrites() {
+        mWritesSuspended = false;
+    }
+
+    @Override
+    public synchronized void clear() {
+        mWriteEpoch++;
+        mPendingData.clear();
+        mWrittenDataHashes.clear();
+        super.clear();
+        if (getContext() != null) {
+            FileHelpers.delete(new File(FileHelpers.getFilesDir(getContext()), PREFS_DIR));
+        }
+    }
+
     public void flush() {
         try {
-            mWriteExecutor.submit(() -> {}).get(2, TimeUnit.SECONDS);
+            mWriteExecutor.submit(() -> {}).get(5, TimeUnit.SECONDS);
         } catch (Exception ignored) {
             // Best-effort flush before backup or exit
         }

@@ -38,6 +38,7 @@ public class AppDialogPresenter extends BasePresenter<AppDialogView> {
     private boolean mBackupIsOverlay;
     private boolean mBackupIsExpandable;
     private InlineDialogListener mCaptureListener;
+    private Runnable mInlineCloseHandler;
 
     public interface InlineDialogListener {
         void onShowDialog(CharSequence title, List<OptionCategory> categories, Runnable onFinish);
@@ -130,9 +131,15 @@ public class AppDialogPresenter extends BasePresenter<AppDialogView> {
         mCaptureListener = listener;
     }
 
+    public void setInlineCloseHandler(Runnable handler) {
+        mInlineCloseHandler = handler;
+    }
+
     public void showDialog(CharSequence dialogTitle, Runnable onFinish) {
         mTitle = dialogTitle;
-        mOnFinish.add(onFinish);
+        if (onFinish != null) {
+            mOnFinish.add(onFinish);
+        }
 
         if (mCaptureListener != null) {
             InlineDialogListener listener = mCaptureListener;
@@ -142,6 +149,9 @@ public class AppDialogPresenter extends BasePresenter<AppDialogView> {
             List<OptionCategory> categories = mCategories != null
                     ? new java.util.ArrayList<>(mCategories)
                     : java.util.Collections.emptyList();
+            Set<Runnable> startCallbacks = mOnStart.isEmpty()
+                    ? null
+                    : new HashSet<>(mOnStart);
             Set<Runnable> finishCallbacks = mOnFinish.isEmpty()
                     ? null
                     : new HashSet<>(mOnFinish);
@@ -160,6 +170,13 @@ public class AppDialogPresenter extends BasePresenter<AppDialogView> {
             mOnFinish.clear();
             mTimeoutMs = 0;
 
+            if (startCallbacks != null) {
+                for (Runnable callback : startCallbacks) {
+                    if (callback != null) {
+                        callback.run();
+                    }
+                }
+            }
             listener.onShowDialog(title, categories, finishAction);
             return;
         }
@@ -179,6 +196,8 @@ public class AppDialogPresenter extends BasePresenter<AppDialogView> {
     public void closeDialog() {
         if (getView() != null) {
             getView().finish();
+        } else if (mInlineCloseHandler != null) {
+            mInlineCloseHandler.run();
         }
     }
 

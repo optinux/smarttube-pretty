@@ -247,7 +247,10 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
             ft.replace(R.id.scale_frame, fragment);
             //mFocusOnContent = !isShowingHeaders(); // Fix focus lost when error fragment shown and sidebar is hidden
             mFocusOnContent = hasFocus(); // Maintain focus
-            ft.runOnCommit(this::focusOnContentIfNeeded);
+            ft.runOnCommit(() -> {
+                focusOnContentIfNeeded();
+                syncTitleSettingsMode(isShowingHeaders(), false);
+            });
             ft.commitAllowingStateLoss(); // FIX: "Can not perform this action after onSaveInstanceState"
         }
     }

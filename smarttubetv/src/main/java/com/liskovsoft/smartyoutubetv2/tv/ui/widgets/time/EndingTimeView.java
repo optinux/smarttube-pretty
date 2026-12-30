@@ -50,7 +50,7 @@ public class EndingTimeView extends TextView implements TickleListener, OnDataCh
     }
 
     private void updateListener() {
-        boolean shouldListen = mAttached && isShown();
+        boolean shouldListen = mAttached && getWindowVisibility() == VISIBLE && isShown();
         if (shouldListen && !mRegistered) {
             mRegistered = true;
             mTickleManager.addListener(this);
@@ -71,6 +71,14 @@ public class EndingTimeView extends TextView implements TickleListener, OnDataCh
     @Override
     protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
         super.onVisibilityChanged(changedView, visibility);
+        if (mTickleManager != null && mPlayerData != null) {
+            updateListener();
+        }
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
         if (mTickleManager != null && mPlayerData != null) {
             updateListener();
         }

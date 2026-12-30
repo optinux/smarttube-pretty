@@ -1117,6 +1117,10 @@ public class HeroSpotlightPresenter extends RowPresenter {
         }
 
         private void applyCardFocusHighlight(boolean focused) {
+            if (mToneAnimator != null) {
+                mToneAnimator.cancel();
+                mToneAnimator = null;
+            }
             M3Motion.animateFocusScale(mCard, focused, mFocusedScale);
             if (mTvRedesign) {
                 M3Motion.applyTvFocusElevation(mCard, focused);
@@ -1427,7 +1431,9 @@ public class HeroSpotlightPresenter extends RowPresenter {
         private void triggerWatch() {
             if (mRow != null && mRow.getListener() != null && mRow.getCurrentVideo() != null) {
                 long previewPosMs = mPreviewController.getCurrentPositionMs();
-                mPreviewController.setResumed(false);
+                // Release hardware decoder before launching PlaybackActivity without permanently
+                // latching mIsResumed=false if an in-place item (playlist/channel) doesn't pause host.
+                mPreviewController.release();
                 mRow.getListener().onWatchClicked(mRow.getCurrentVideo(), previewPosMs);
             }
         }

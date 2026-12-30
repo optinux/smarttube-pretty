@@ -278,6 +278,9 @@ public final class DebugInfoManager implements Runnable, Player.EventListener {
         }
 
         if (mDebugViewGroup == null || !mDebugViewGroup.isShown()) {
+            mStarted = false;
+            mPlayer.removeListener(this);
+            mDebugViewGroup.removeCallbacks(this);
             return;
         }
         // Schedule next update

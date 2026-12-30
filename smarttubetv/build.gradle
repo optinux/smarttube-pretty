@@ -134,7 +134,7 @@ android {
 
         // The content of Universal apk
         ndk {
-            abiFilters 'armeabi-v7a', 'arm64-v8a'
+            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86'
         }
     }
 
@@ -217,6 +217,7 @@ android {
 
     lintOptions {
         abortOnError true
+        disable 'MissingTranslation', 'MissingQuantity'
         //checkReleaseBuilds false // fix for ClassNotFoundException: com.android.tools.lint.client.api.Vendor
     }
 

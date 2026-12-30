@@ -39,8 +39,7 @@ public class AddDeviceFragment extends GuidedStepSupportFragment implements AddD
         super.onActivityCreated(savedInstanceState);
 
         styleGuidanceViews();
-        if (ViewUtil.isTvRedesignEnabled(getContext())
-                && savedInstanceState == null && getActions() != null && !getActions().isEmpty()) {
+        if (savedInstanceState == null && getActions() != null && !getActions().isEmpty()) {
             setSelectedActionPosition(0);
         }
         mAddDevicePresenter.onViewInitialized();
@@ -49,9 +48,7 @@ public class AddDeviceFragment extends GuidedStepSupportFragment implements AddD
     @Override
     public void onResume() {
         super.onResume();
-        if (ViewUtil.isTvRedesignEnabled(getContext())) {
-            ensureInitialActionFocus();
-        }
+        ensureInitialActionFocus();
     }
 
     private void ensureInitialActionFocus() {

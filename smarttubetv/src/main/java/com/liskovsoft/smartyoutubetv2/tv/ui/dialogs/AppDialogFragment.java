@@ -279,8 +279,8 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
                 transaction.setCustomAnimations(
                         R.animator.m3_shared_axis_x_enter,
                         R.animator.m3_shared_axis_x_exit,
-                        R.animator.m3_shared_axis_x_enter,
-                        R.animator.m3_shared_axis_x_exit);
+                        R.animator.m3_shared_axis_x_pop_enter,
+                        R.animator.m3_shared_axis_x_pop_exit);
             }
             transaction
                     .addToBackStack(null)
@@ -620,7 +620,7 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
             final float[] mRadiiFirst = M3Motion.buildSegmentedRadii(outerItemRadius, innerItemRadius, true, false);
             final float[] mRadiiMiddle = M3Motion.buildSegmentedRadii(outerItemRadius, innerItemRadius, false, false);
             final float[] mRadiiLast = M3Motion.buildSegmentedRadii(outerItemRadius, innerItemRadius, false, true);
-            int strokeWidthPx = context.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+            int strokeWidthPx = ViewUtil.getTvFocusStrokePx(context);
             int surfaceContainerHigh = ViewUtil.getThemeColor(
                     context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
             int restingFill = androidx.core.graphics.ColorUtils.setAlphaComponent(surfaceContainerHigh, 190);

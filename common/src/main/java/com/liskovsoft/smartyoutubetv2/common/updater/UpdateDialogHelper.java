@@ -298,7 +298,7 @@ public final class UpdateDialogHelper {
         return dialog;
     }
 
-    public static void showUpdateAvailableDialog(
+    public static AlertDialog showUpdateAvailableDialog(
             Activity activity,
             UpdateManifest manifest,
             boolean requiresUpgrade,
@@ -308,7 +308,7 @@ public final class UpdateDialogHelper {
             Runnable onSkip,
             Runnable onLater) {
         if (!isActivityUsable(activity)) {
-            return;
+            return null;
         }
 
         View view = LayoutInflater.from(activity).inflate(R.layout.update_available_dialog, null, false);
@@ -406,7 +406,7 @@ public final class UpdateDialogHelper {
                 scrollView.setFocusable(canScroll);
                 if (canScroll) {
                     int restStroke = Math.max(1, Math.round(1f * density));
-                    int focusStroke = Math.max(2, Math.round(2.5f * density));
+                    int focusStroke = Math.round(3f * density);
                     scrollView.setNextFocusDownId(R.id.update_btn_install);
                     installBtn.setNextFocusUpId(R.id.update_changelog_scroll);
                     laterBtn.setNextFocusUpId(R.id.update_changelog_scroll);
@@ -503,6 +503,7 @@ public final class UpdateDialogHelper {
         ThemePaletteHelper.applyDialogWindowSurface(activity, dialog);
         applyTvDialogBounds(activity, dialog, MAX_DIALOG_WIDTH_DP);
         installBtn.requestFocus();
+        return dialog;
     }
 
     public static ProgressDialogController showDownloadProgressDialog(
@@ -615,13 +616,13 @@ public final class UpdateDialogHelper {
         return controller;
     }
 
-    public static void showInstallPermissionDialog(
+    public static AlertDialog showInstallPermissionDialog(
             Activity activity,
             boolean wasDenied,
             Runnable onOpenSettings,
             Runnable onCancel) {
         if (!isActivityUsable(activity)) {
-            return;
+            return null;
         }
 
         final boolean[] actionTaken = {false};
@@ -662,15 +663,16 @@ public final class UpdateDialogHelper {
         if (positive != null) {
             positive.requestFocus();
         }
+        return dialog;
     }
 
-    public static void showCheckErrorDialog(
+    public static AlertDialog showCheckErrorDialog(
             Activity activity,
             String detail,
             Runnable onRetry,
             Runnable onClose) {
         if (!isActivityUsable(activity)) {
-            return;
+            return null;
         }
 
         final boolean[] actionTaken = {false};
@@ -715,6 +717,7 @@ public final class UpdateDialogHelper {
         if (positive != null) {
             positive.requestFocus();
         }
+        return dialog;
     }
 
     static String formatVersionTransition(Context context, String newVersionName) {

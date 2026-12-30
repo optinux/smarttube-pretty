@@ -40,27 +40,30 @@ public class VerticalGridPresenter extends Presenter {
             if (mShadowOverlayHelper != null) {
                 mShadowOverlayHelper.onViewCreated(viewHolder.itemView);
             }
-            viewHolder.mHolder.view.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View view) {
-                    OnItemViewClickedListener listener = getOnItemViewClickedListener();
-                    if (listener != null) {
-                        // Row is always null
-                        listener.onItemClicked(
-                                viewHolder.mHolder, viewHolder.mItem, null, null);
-                    }
-                }
-            });
         }
 
         @Override
         public void onBind(final ItemBridgeAdapter.ViewHolder itemViewHolder) {
-            // Click listener is attached once in onCreate to avoid per-bind allocations.
+            if (getOnItemViewClickedListener() != null) {
+                itemViewHolder.mHolder.view.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        OnItemViewClickedListener listener = getOnItemViewClickedListener();
+                        if (listener != null) {
+                            // Row is always null
+                            listener.onItemClicked(
+                                    itemViewHolder.mHolder, itemViewHolder.mItem, null, null);
+                        }
+                    }
+                });
+            }
         }
 
         @Override
         public void onUnbind(ItemBridgeAdapter.ViewHolder viewHolder) {
-            // Preserve click/touch listeners (e.g. M3Motion press feedback) across recycles.
+            if (getOnItemViewClickedListener() != null) {
+                viewHolder.mHolder.view.setOnClickListener(null);
+            }
         }
 
         @Override

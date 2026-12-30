@@ -56,8 +56,7 @@ public class UpdateChannelsWorker extends Worker {
             // Called after 15 minutes
             workManager.enqueueUniquePeriodicWork(
                     WORK_NAME,
-                    //ExistingPeriodicWorkPolicy.UPDATE, // fix duplicates (when old worker is running)
-                    ExistingPeriodicWorkPolicy.KEEP, // only enqueue if no work with this name exists
+                    ExistingPeriodicWorkPolicy.UPDATE, // fix duplicates (when old worker is running)
                     new PeriodicWorkRequest.Builder(UpdateChannelsWorker.class, REPEAT_INTERVAL_MINUTES, TimeUnit.MINUTES)
                             .setConstraints(constraints)
                             .addTag(WORK_NAME)
@@ -67,7 +66,7 @@ public class UpdateChannelsWorker extends Worker {
     }
 
     public static void cancel(Context context) {
-        if (VERSION.SDK_INT >= 23 && GlobalPreferences.instance(context).isChannelsServiceEnabled()) {
+        if (VERSION.SDK_INT >= 23) {
             Log.d(TAG, "Unregistering Channels update job...");
 
             SafeWorkManager workManager = SafeWorkManager.getInstance(context);

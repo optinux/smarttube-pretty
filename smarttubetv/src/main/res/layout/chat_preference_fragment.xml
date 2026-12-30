@@ -65,6 +65,7 @@
         android:paddingBottom="16dp"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
+        android:clipChildren="false"
         android:clipToPadding="false"
         app:textAutoLink="web"
         app:showIncomingTime="false"

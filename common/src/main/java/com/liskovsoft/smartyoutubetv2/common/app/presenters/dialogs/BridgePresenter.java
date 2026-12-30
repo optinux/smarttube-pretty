@@ -108,6 +108,17 @@ abstract class BridgePresenter extends BasePresenter<Void> implements MotherActi
         UpdateManager.instance(context).downloadBridgeApk(pkgUrl, destination, null, new UpdateManager.SimpleFileCallback() {
             @Override
             public void onSuccess(File file) {
+                Context ctx = getContext();
+                if (ctx == null || file == null || !file.isFile()) {
+                    onError(new IllegalStateException("Downloaded bridge APK is missing"));
+                    return;
+                }
+                PackageInfo archiveInfo = ctx.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(), 0);
+                if (archiveInfo == null) {
+                    file.delete();
+                    onError(new IllegalStateException("Downloaded bridge file is not a valid Android APK"));
+                    return;
+                }
                 mBridgePath = file.getAbsolutePath();
                 if (mForceInstall) {
                     installBridgeIfNeeded();
@@ -118,8 +129,11 @@ abstract class BridgePresenter extends BasePresenter<Void> implements MotherActi
 
             @Override
             public void onError(Exception error) {
-                LoadingManager.showLoading(getContext(), false);
-                Log.e(TAG, "Failed to download bridge apk: %s", error.getMessage());
+                Context ctx = getContext();
+                if (ctx != null) {
+                    LoadingManager.showLoading(ctx, false);
+                }
+                Log.e(TAG, "Failed to download bridge apk: %s", error != null ? error.getMessage() : "unknown error");
             }
         });
     }

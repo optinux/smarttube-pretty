@@ -148,7 +148,12 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
 
     private void backupDataAsync() {
         RxHelper.disposeActions(mBackupAction);
-        mBackupAction = RxHelper.runAsync(this::backupData);
+        mBackupAction = RxHelper.runAsync(() -> {
+            if (backupData()) {
+                new Handler(mContext.getMainLooper()).post(
+                        () -> MessageHelpers.showMessage(mContext, R.string.msg_done));
+            }
+        });
     }
 
     private void restoreDataAsync(String backupName) {
@@ -156,14 +161,14 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
         mRestoreAction = RxHelper.runAsync(() -> restoreData(backupName));
     }
 
-    public void backupData() {
+    public boolean backupData() {
         Log.d(TAG, "App has been updated or installed. Doing data backup...");
 
         File currentBackup = getBackup();
 
         if (currentBackup == null || !hasStoragePermissions(mContext)) {
             Log.d(TAG, "Oops. Backup location not writable.");
-            return;
+            return false;
         }
 
         //if (hasAccessOnlyToAppFolders()) {
@@ -196,10 +201,11 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
             RxHelper.disposeActions(mZipAction);
             mZipAction = RxHelper.runAsync(this::saveDataToZip);
         }
+        return true;
     }
 
     public void backupToDir(File target) {
-        AppPrefs.instance(mContext).flush();
+        Utils.flushDataSync(mContext);
 
         if (target.isDirectory()) { // plain sdcard storage
             // remove old backup <app_id>/Backup
@@ -235,14 +241,20 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
             return;
         }
 
-        if (mSharedPrefsDir.isDirectory()) {
-            // remove old data
-            FileHelpers.delete(mSharedPrefsDir);
-        }
+        AppPrefs.instance(mContext).prepareForRestore();
+        try {
+            if (mSharedPrefsDir.isDirectory()) {
+                // remove old data
+                FileHelpers.delete(mSharedPrefsDir);
+            }
 
-        FileHelpers.copy(sharedPrefsBackupDir, mSharedPrefsDir);
-        FileHelpers.copy(filesBackupDir, mFilesDir);
-        fixFileNames(mSharedPrefsDir);
+            FileHelpers.copy(sharedPrefsBackupDir, mSharedPrefsDir);
+            FileHelpers.copy(filesBackupDir, mFilesDir);
+            fixFileNames(mSharedPrefsDir);
+        } catch (RuntimeException e) {
+            AppPrefs.instance(mContext).resumeWrites();
+            throw e;
+        }
 
         mainHandler.post(() -> MessageHelpers.showMessage(mContext, R.string.msg_done));
 

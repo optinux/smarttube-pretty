@@ -347,8 +347,12 @@ public class MarqueeTextViewCompat extends TextView {
     }
 
     private void updateFps() {
+        updateFps(false);
+    }
+
+    private void updateFps(boolean force) {
         int cached = sCachedFps;
-        if (cached > 0) {
+        if (!force && cached > 0) {
             mFps = cached;
             return;
         }
@@ -615,6 +619,9 @@ public class MarqueeTextViewCompat extends TextView {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         mAttached = true;
+        if (Build.VERSION.SDK_INT > 19) {
+            updateFps(true);
+        }
         if (mLaidOut) {
             updateMarquee();
         }

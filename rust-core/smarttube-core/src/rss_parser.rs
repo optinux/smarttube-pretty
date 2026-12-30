@@ -50,7 +50,7 @@ fn parse_ascii_digits(s: &str) -> Option<u32> {
 /// Parses ISO-8601 UTC/offset timestamps (e.g. `2022-09-11T23:39:38+00:00`, `2024-02-29T12:30:00+02:00`,
 /// `2023-01-16T08:00:00Z`, `2023-01-15`) matching `DateHelper.toUnixTimeMs`. Returns `0` on invalid input.
 pub fn parse_iso8601_utc_ms(ts: &str) -> i64 {
-    if ts.len() < 10 {
+    if !ts.is_ascii() || ts.len() < 10 {
         return 0;
     }
     let bytes = ts.as_bytes();
@@ -378,5 +378,7 @@ mod tests {
         assert_eq!(parse_iso8601_utc_ms(""), 0);
         assert_eq!(parse_iso8601_utc_ms("2023-02-29"), 0);
         assert_eq!(parse_iso8601_utc_ms("not-a-date"), 0);
+        assert_eq!(parse_iso8601_utc_ms("€€€€-01-01T00:00:00Z"), 0);
+        assert_eq!(parse_iso8601_utc_ms("2024-01-01T00:00:00+€€:00"), 0);
     }
 }

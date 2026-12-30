@@ -255,7 +255,7 @@ public class ChannelCardPresenter extends LongClickPresenter {
         super.onUnbindViewHolder(viewHolder);
         M3Motion.resetOnUnbind(viewHolder.view);
         ChannelViewHolder vh = (ChannelViewHolder) viewHolder;
-        Glide.with(vh.imageView).clear(vh.imageView);
+        Glide.with(vh.imageView.getContext().getApplicationContext()).clear(vh.imageView);
     }
 
     private void updateDimensions(Context context) {

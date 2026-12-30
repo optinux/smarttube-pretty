@@ -63,7 +63,7 @@ fn read_input(data: &[u8]) -> Option<DashPlanInput> {
     let start_segment_num = r.read_i32()?;
 
     let format_count = r.read_i32()?;
-    if format_count < 0 || format_count > 10_000 {
+    if !(0..=10_000).contains(&format_count) {
         return None;
     }
     let mut formats = Vec::with_capacity(format_count as usize);
@@ -91,7 +91,7 @@ fn read_input(data: &[u8]) -> Option<DashPlanInput> {
     }
 
     let subtitle_count = r.read_i32()?;
-    if subtitle_count < 0 || subtitle_count > 10_000 {
+    if !(0..=10_000).contains(&subtitle_count) {
         return None;
     }
     let mut subtitles = Vec::with_capacity(subtitle_count as usize);
@@ -226,7 +226,8 @@ fn build_media_rep<'a>(
         let mut length_sec = input
             .length_seconds
             .as_deref()
-            .and_then(|s| s.parse::<i32>().ok())?;
+            .and_then(|s| s.parse::<i32>().ok())
+            .unwrap_or(0);
         if input.is_live || length_sec <= 0 {
             length_sec = MAX_DURATION_SEC;
         }

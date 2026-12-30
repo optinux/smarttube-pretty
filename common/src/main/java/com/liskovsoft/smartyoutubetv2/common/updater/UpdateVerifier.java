@@ -63,6 +63,15 @@ public final class UpdateVerifier {
             File apkFile,
             String expectedSha256,
             long installedVersionCode) throws VerificationException {
+        verifyDownloadedApk(context, apkFile, expectedSha256, installedVersionCode, -1L);
+    }
+
+    public static void verifyDownloadedApk(
+            Context context,
+            File apkFile,
+            String expectedSha256,
+            long installedVersionCode,
+            long expectedVersionCode) throws VerificationException {
         if (apkFile == null || !apkFile.isFile() || apkFile.length() <= 0) {
             throw new VerificationException("Downloaded APK file is missing or empty");
         }
@@ -75,7 +84,7 @@ public final class UpdateVerifier {
             throw new VerificationException("Failed to compute APK SHA-256", e);
         }
 
-        verifyApkMetadataAndSignature(context, apkFile, installedVersionCode);
+        verifyApkMetadataAndSignature(context, apkFile, installedVersionCode, expectedVersionCode);
     }
 
     @SuppressLint("PackageManagerGetSignatures")
@@ -83,7 +92,8 @@ public final class UpdateVerifier {
     private static void verifyApkMetadataAndSignature(
             Context context,
             File apkFile,
-            long installedVersionCode) throws VerificationException {
+            long installedVersionCode,
+            long expectedVersionCode) throws VerificationException {
         PackageManager pm = context.getPackageManager();
         int flags = Build.VERSION.SDK_INT >= 28
                 ? PackageManager.GET_SIGNING_CERTIFICATES
@@ -105,19 +115,37 @@ public final class UpdateVerifier {
             throw new VerificationException(
                     "APK versionCode (" + archiveVersionCode + ") is older than installed (" + installedVersionCode + ")");
         }
+        if (expectedVersionCode > 0 && archiveVersionCode != expectedVersionCode) {
+            throw new VerificationException(
+                    "APK versionCode (" + archiveVersionCode + ") does not match manifest (" + expectedVersionCode + ")");
+        }
 
         Set<String> installedCerts = getSigningCertDigests(getInstalledPackageInfo(pm, packageName, flags));
         Set<String> archiveCerts = getSigningCertDigests(archiveInfo);
 
-        if (!installedCerts.isEmpty() && !archiveCerts.isEmpty()) {
-            boolean matches = false;
-            for (String cert : archiveCerts) {
-                if (installedCerts.contains(cert)) {
-                    matches = true;
-                    break;
+        verifySigningCerts(installedCerts, archiveCerts);
+    }
+
+    static void verifySigningCerts(Set<String> installedCerts, Set<String> archiveCerts)
+            throws VerificationException {
+        if (installedCerts == null || installedCerts.isEmpty()) {
+            throw new VerificationException("Installed app signing certificate could not be read");
+        }
+        if (archiveCerts == null || archiveCerts.isEmpty()) {
+            throw new VerificationException("APK signing certificate could not be verified");
+        }
+
+        if (!installedCerts.equals(archiveCerts)) {
+            boolean rotatedMatch = false;
+            if (installedCerts.size() == 1 || archiveCerts.size() == 1) {
+                for (String cert : archiveCerts) {
+                    if (installedCerts.contains(cert)) {
+                        rotatedMatch = true;
+                        break;
+                    }
                 }
             }
-            if (!matches) {
+            if (!rotatedMatch) {
                 throw new VerificationException(
                         "Signing certificate does not match the installed app. Uninstall the previous build once to switch signing keys.");
             }

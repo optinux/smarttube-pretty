@@ -51,7 +51,7 @@ public final class ProgressBarManager {
                 if (mProgressBarView == null) {
                     mProgressBarView = createProgressBar(rootView, mPosition);
                     animateShow(mProgressBarView);
-                } else if (mUserProvidedProgressBar) {
+                } else {
                     mProgressBarView.setVisibility(View.VISIBLE);
                     animateShow(mProgressBarView);
                 }
@@ -192,6 +192,9 @@ public final class ProgressBarManager {
         if (mEnableProgressBar) {
             mIsShowing = true;
             Utils.removeCallbacks(hideRunnable);
+            if (mProgressBarView != null) {
+                mProgressBarView.animate().cancel();
+            }
             Utils.postDelayed(showRunnable, System.currentTimeMillis() - mHideTimeMs > HIDE_DELAY_MS ? SHOW_DELAY_MS : 0);
         }
     }

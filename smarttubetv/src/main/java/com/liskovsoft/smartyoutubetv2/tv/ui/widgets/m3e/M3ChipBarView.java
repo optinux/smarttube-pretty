@@ -179,6 +179,7 @@ public class M3ChipBarView extends HorizontalScrollView {
 
     private boolean resolveThemeColors() {
         Context ctx = getContext();
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(ctx);
         float density = ctx.getResources().getDisplayMetrics().density;
         int surfaceHigh = ViewUtil.getThemeColor(ctx, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
         int primaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
@@ -193,7 +194,8 @@ public class M3ChipBarView extends HorizontalScrollView {
         int focusStrokePx = ViewUtil.getTvFocusStrokePx(ctx);
         int hairlineStrokePx = ctx.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
 
-        boolean changed = mSurfaceHigh != surfaceHigh
+        boolean changed = mTvRedesign != tvRedesign
+                || mSurfaceHigh != surfaceHigh
                 || mPrimaryContainer != primaryContainer
                 || mSecondaryContainer != secondaryContainer
                 || mOnPrimaryContainer != onPrimaryContainer
@@ -206,6 +208,7 @@ public class M3ChipBarView extends HorizontalScrollView {
                 || mFocusStrokePx != focusStrokePx
                 || mHairlineStrokePx != hairlineStrokePx;
 
+        mTvRedesign = tvRedesign;
         mSurfaceHigh = surfaceHigh;
         mPrimaryContainer = primaryContainer;
         mSecondaryContainer = secondaryContainer;
@@ -309,8 +312,8 @@ public class M3ChipBarView extends HorizontalScrollView {
     }
 
     private void smoothEnsureVisible(View child) {
-        int left = child.getLeft() - getPaddingStart();
-        int right = child.getRight() + getPaddingEnd();
+        int left = child.getLeft() - getPaddingLeft();
+        int right = child.getRight() + getPaddingRight();
         int scrollX = getScrollX();
         int width = getWidth();
         if (width <= 0) {

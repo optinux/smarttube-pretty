@@ -267,11 +267,16 @@ public class TooltipCompatHandler implements View.OnLongClickListener, View.OnHo
     }
 
     private void scheduleShow() {
+        mAnchor.removeOnAttachStateChangeListener(this);
+        mAnchor.addOnAttachStateChangeListener(this);
         mAnchor.postDelayed(mShowRunnable, ViewConfiguration.getLongPressTimeout());
     }
 
     private void cancelPendingShow() {
         mAnchor.removeCallbacks(mShowRunnable);
+        if (mPopup == null) {
+            mAnchor.removeOnAttachStateChangeListener(this);
+        }
     }
 
     /**

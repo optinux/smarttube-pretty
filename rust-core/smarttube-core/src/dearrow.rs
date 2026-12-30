@@ -99,19 +99,15 @@ pub fn cache_lookup(video_id: &str, now_ms: u64) -> Vec<u8> {
 }
 
 pub fn cache_put_json(video_id: &str, json: &[u8], now_ms: u64) -> Option<Vec<u8>> {
-    let encoded = parse_dearrow_json(video_id, json).map(|dto| encode_dearrow(&dto));
+    // Valid empty JSON (`{}`) parses as Some(_); None means invalid JSON/HTML — do not negative-cache.
+    let encoded = encode_dearrow(&parse_dearrow_json(video_id, json)?);
 
     let mut guard = match cache().lock() {
         Ok(g) => g,
         Err(poisoned) => poisoned.into_inner(),
     };
-
-    match &encoded {
-        Some(bytes) => guard.put_positive(video_id.to_string(), bytes.clone(), now_ms),
-        None => guard.put_negative(video_id.to_string(), now_ms),
-    }
-
-    encoded
+    guard.put_positive(video_id.to_string(), encoded.clone(), now_ms);
+    Some(encoded)
 }
 
 pub fn cache_put_empty(video_id: String, now_ms: u64) {
@@ -169,5 +165,9 @@ mod tests {
     fn rejects_invalid_json() {
         assert!(parse_dearrow_json("bad", b"[]").is_none());
         assert!(parse_dearrow_json("bad", b"not json").is_none());
+        clear_cache();
+        assert!(cache_put_json("bad", b"<html>bad</html>", 1_000).is_none());
+        assert_eq!(cache_lookup("bad", 1_001), vec![CACHE_MISS]);
+        clear_cache();
     }
 }

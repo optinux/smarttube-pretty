@@ -394,10 +394,8 @@ public class MultiVideoGridFragment extends MultiGridFragment implements VideoSe
     private void clear2() {
         if (mGridAdapter2 != null) {
             mGridAdapter2.clear();
-            if (ViewUtil.isTvRedesignEnabled(getContext())) {
-                mSelectedItemIndex2 = -1;
-                setSelectedPosition2(0);
-            }
+            mSelectedItemIndex2 = -1;
+            setSelectedPosition2(0);
         }
     }
 

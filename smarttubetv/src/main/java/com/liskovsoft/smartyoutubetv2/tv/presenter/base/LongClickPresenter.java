@@ -4,6 +4,7 @@ import android.view.KeyEvent;
 import androidx.leanback.widget.Presenter;
 import com.liskovsoft.sharedutils.helpers.KeyHelpers;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
+import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
 
 public abstract class LongClickPresenter extends Presenter {
     private OnItemLongPressedListener mLongPressedListener;
@@ -32,7 +33,7 @@ public abstract class LongClickPresenter extends Presenter {
             return false; // work as usual
         });
 
-        viewHolder.view.setOnKeyListener((v, keyCode, event) -> {
+        M3Motion.setSecondaryKeyListener(viewHolder.view, (v, keyCode, event) -> {
             if (mLongPressedListener != null) {
                 if (KeyHelpers.isMenuKey(keyCode)) {
                     if (event.getAction() == KeyEvent.ACTION_DOWN) {
@@ -51,8 +52,6 @@ public abstract class LongClickPresenter extends Presenter {
             viewHolder.view.setOnLongClickListener(null);
         }
 
-        if (mLongPressedListener != null) {
-            viewHolder.view.setOnKeyListener(null);
-        }
+        M3Motion.setSecondaryKeyListener(viewHolder.view, null);
     }
 }

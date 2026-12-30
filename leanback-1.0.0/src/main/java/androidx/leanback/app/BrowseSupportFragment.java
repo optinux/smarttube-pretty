@@ -1083,6 +1083,9 @@ public class BrowseSupportFragment extends BaseSupportFragment {
                 mHeadersSupportFragment.onTransitionStart();
                 if (!areAnimationsEnabled(getContext())) {
                     mHeadersTransition = null;
+                    if (mBrowseTransitionListener != null) {
+                        mBrowseTransitionListener.onHeadersTransitionStart(withHeaders);
+                    }
                     showHeaders(withHeaders);
                     finishHeadersTransition(withHeaders);
                 } else {

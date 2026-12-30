@@ -36,5 +36,7 @@
     <item name="m3_initial_animated_tag" type="id"/>
     <item name="m3_focus_fg_drawable" type="id"/>
     <item name="m3_alpha_animator" type="id"/>
+    <item name="m3_accordion_collapse_tag" type="id"/>
+    <item name="m3_chained_key_listener_tag" type="id"/>
     <item name="global_date" type="id"/>
 </resources>

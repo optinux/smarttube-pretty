@@ -417,7 +417,7 @@ public final class SeekBar extends View {
         if (mSeekBarRectangles.isEmpty()) {
             // Fast path without canvas.clipPath: draw independent rounded segments with 2dp inner gap corners
             drawTrackNoSegments(canvas, barRadius, gapSize, gapLeft, gapRight);
-        } else {
+        } else if (VERSION.SDK_INT >= 18) {
             final int trackSave = canvas.save();
             if (mClipPathLeft != mBackgroundRect.left
                     || mClipPathTop != mBackgroundRect.top
@@ -442,6 +442,16 @@ public final class SeekBar extends View {
                 drawTrackSlice(canvas, mBackgroundRect.left, mBackgroundRect.right, barRadius);
             }
             canvas.restoreToCount(trackSave);
+        } else {
+            // API 17 hardware-accelerated Canvas throws UnsupportedOperationException on clipPath().
+            if (gapSize > 0.5f) {
+                drawTrackSlice(canvas, mBackgroundRect.left, Math.min(mBackgroundRect.right, gapLeft), barRadius);
+                if (gapRight < mBackgroundRect.right) {
+                    drawTrackSlice(canvas, Math.max(mBackgroundRect.left, gapRight), mBackgroundRect.right, barRadius);
+                }
+            } else {
+                drawTrackSlice(canvas, mBackgroundRect.left, mBackgroundRect.right, barRadius);
+            }
         }
 
         // M3 Expressive 4dp end stop indicator at trailing edge of inactive track (hidden within ~12dp of end)
@@ -582,6 +592,9 @@ public final class SeekBar extends View {
             if (rectangle.rect.right <= sliceLeft || rectangle.rect.left >= sliceRight) {
                 continue;
             }
+            // Keep SponsorBlock/chapter segment heights in lockstep with the 6dp -> 10dp focus animation.
+            rectangle.rect.top = mBackgroundRect.top;
+            rectangle.rect.bottom = mBackgroundRect.bottom;
             canvas.drawRect(rectangle.rect, rectangle.paint);
         }
         canvas.restoreToCount(sliceSave);

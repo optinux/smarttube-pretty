@@ -68,7 +68,13 @@ public class WebProxyDialog {
     }
 
     protected void appendStatusMessage(String msgFormat, Object ...args) {
+        if (mProxyConfigDialog == null) {
+            return;
+        }
         TextView statusView = mProxyConfigDialog.findViewById(R.id.proxy_config_message);
+        if (statusView == null) {
+            return;
+        }
         String message = String.format(msgFormat, args);
         if (statusView.getText().toString().isEmpty())
             statusView.append(message);
@@ -114,13 +120,7 @@ public class WebProxyDialog {
 
     @RequiresApi(19)
     protected void testProxyConnections() {
-        // Run async to avoid NetworkOnMainThreadException in OkHttpCommons.setupProxy
-        RxHelper.runAsync(this::testProxyConnectionsInt);
-    }
-
-    @RequiresApi(19)
-    private void testProxyConnectionsInt() {
-        Proxy proxy;
+        final Proxy proxy;
         try {
             proxy = validateProxyConfigFields();
         } catch (IllegalArgumentException e) {
@@ -131,7 +131,12 @@ public class WebProxyDialog {
             appendStatusMessage(R.string.proxy_test_aborted);
             return;
         }
+        // Run async to avoid NetworkOnMainThreadException in OkHttpCommons.setupProxy
+        RxHelper.runAsync(() -> testProxyConnectionsInt(proxy));
+    }
 
+    @RequiresApi(19)
+    private void testProxyConnectionsInt(Proxy proxy) {
         mProxyManager.saveProxyInfoToPrefs(proxy, true);
         mProxyManager.configureSystemProxy();
 
@@ -141,7 +146,7 @@ public class WebProxyDialog {
         for (String urlString: testUrls) {
             int serialNo = ++ mNumTests;
             Request request = new Request.Builder().url(urlString).head().build();
-            appendStatusMessage(R.string.proxy_test_start, serialNo, urlString);
+            mProxyTestHandler.post(() -> appendStatusMessage(R.string.proxy_test_start, serialNo, urlString));
             Call call = okHttpClient.newCall(request);
             call.enqueue(new Callback() {
                 @Override
@@ -192,7 +197,6 @@ public class WebProxyDialog {
             for (EditText field : new EditText[]{hostField, portField, userField, passField}) {
                 field.setTextColor(textColor);
                 field.setHintTextColor(hintColor);
-                field.setTextSize(15f);
             }
             typeLabel.setTextColor(textColor);
             typeLabel.setTextSize(14f);
@@ -232,7 +236,12 @@ public class WebProxyDialog {
                 .create();
 
         mNumTests = 0;
-        mProxyConfigDialog.show();
+        try {
+            mProxyConfigDialog.show();
+        } catch (RuntimeException e) {
+            Log.e(TAG, "Unable to show proxy config dialog: %s", e.getMessage());
+            return;
+        }
         ThemePaletteHelper.applyDialogWindowSurface(mContext, mProxyConfigDialog);
 
         mProxyConfigDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener((view) -> {

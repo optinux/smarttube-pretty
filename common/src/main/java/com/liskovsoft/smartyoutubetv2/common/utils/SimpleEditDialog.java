@@ -56,7 +56,6 @@ public class SimpleEditDialog {
                     : ContextCompat.getColor(context, R.color.dialog_text_variant_color);
             editField.setTextColor(textColor);
             editField.setHintTextColor(hintColor);
-            editField.setTextSize(15f);
         }
         KeyHelpers.fixShowKeyboard(editField);
 

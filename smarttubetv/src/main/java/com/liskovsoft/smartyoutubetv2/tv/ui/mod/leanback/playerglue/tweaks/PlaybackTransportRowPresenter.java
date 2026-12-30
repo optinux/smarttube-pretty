@@ -1152,15 +1152,14 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
     public void onReappear(RowPresenter.ViewHolder rowViewHolder) {
         ViewHolder vh = (ViewHolder) rowViewHolder;
         boolean hadFocus = vh.view.hasFocus();
-        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(vh.view.getContext());
-        if (hadFocus || (tvRedesign && (vh.mInSeek || vh.mControlsMode != ViewHolder.CONTROLS_MODE_FULL))) {
+        if (hadFocus || vh.mInSeek || vh.mControlsMode != ViewHolder.CONTROLS_MODE_FULL) {
             // Reset position in mode 'Seek with confirmation (play while seeking)'
             vh.stopSeek(Build.VERSION.SDK_INT >= 21
                     ? !vh.mProgressBar.isAccessibilityFocused() : true);
 
             // player controls hidden
             vh.setControlsMode(ViewHolder.CONTROLS_MODE_FULL);
-            if (!tvRedesign || hadFocus) {
+            if (hadFocus) {
                 vh.mProgressBar.requestFocus();
             }
         }

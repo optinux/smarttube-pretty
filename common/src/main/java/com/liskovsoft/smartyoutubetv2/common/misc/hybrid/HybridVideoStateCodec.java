@@ -12,7 +12,7 @@ import com.liskovsoft.smartyoutubetv2.rustcore.model.RustVideoStateSnapshot;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,6 +22,7 @@ import java.util.List;
  * and {@code &vi;} delimiters.
  */
 public final class HybridVideoStateCodec {
+    private static final Charset UTF_8 = Charset.forName("UTF-8");
     public static final class DecodedVideoStates {
         public final boolean isHistoryBroken;
         public final List<VideoStateService.State> states;
@@ -49,7 +50,7 @@ public final class HybridVideoStateCodec {
             return new DecodedVideoStates(false, new ArrayList<>());
         }
         RustVideoStateSnapshot snapshot =
-                RustCoreBridge.parseVideoStateData(data.getBytes(StandardCharsets.UTF_8), maxEntries);
+                RustCoreBridge.parseVideoStateData(data.getBytes(UTF_8), maxEntries);
         if (snapshot == null) {
             return null;
         }
@@ -96,11 +97,13 @@ public final class HybridVideoStateCodec {
             return null;
         }
         try {
-            ByteArrayOutputStream baos = new ByteArrayOutputStream(32 + states.size() * 192);
+            // Snapshot once so concurrent CopyOnWriteArrayList writes cannot mismatch count vs records.
+            VideoStateService.State[] snapshot = states.toArray(new VideoStateService.State[0]);
+            ByteArrayOutputStream baos = new ByteArrayOutputStream(32 + snapshot.length * 192);
             DataOutputStream out = new DataOutputStream(baos);
             out.writeBoolean(isHistoryBroken);
-            out.writeInt(states.size());
-            for (VideoStateService.State state : states) {
+            out.writeInt(snapshot.length);
+            for (VideoStateService.State state : snapshot) {
                 Video v = state != null ? state.video : null;
                 boolean hasVideo = v != null;
                 out.writeBoolean(hasVideo);
@@ -134,7 +137,7 @@ public final class HybridVideoStateCodec {
             }
             out.flush();
             byte[] encoded = RustCoreBridge.serializeVideoStateData(baos.toByteArray());
-            return encoded != null ? new String(encoded, StandardCharsets.UTF_8) : null;
+            return encoded != null ? new String(encoded, UTF_8) : null;
         } catch (IOException | RuntimeException e) {
             return null;
         }

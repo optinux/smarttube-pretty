@@ -32,8 +32,8 @@ fn cache() -> &'static Mutex<TtlLruCache<Vec<u8>>> {
     CACHE.get_or_init(|| Mutex::new(TtlLruCache::new(CACHE_CAPACITY, POSITIVE_TTL_MS, NEGATIVE_TTL_MS)))
 }
 
-pub fn parse_segments_json(json: &[u8]) -> Option<Vec<SponsorSegmentDto>> {
-    let raw: Vec<RawSegment> = serde_json::from_slice(json).ok()?;
+fn parse_segments_json_checked(json: &[u8]) -> Result<Option<Vec<SponsorSegmentDto>>, ()> {
+    let raw: Vec<RawSegment> = serde_json::from_slice(json).map_err(|_| ())?;
     let mut result = Vec::with_capacity(raw.len());
 
     for item in raw {
@@ -67,10 +67,14 @@ pub fn parse_segments_json(json: &[u8]) -> Option<Vec<SponsorSegmentDto>> {
     }
 
     if result.is_empty() {
-        None
+        Ok(None)
     } else {
-        Some(result)
+        Ok(Some(result))
     }
+}
+
+pub fn parse_segments_json(json: &[u8]) -> Option<Vec<SponsorSegmentDto>> {
+    parse_segments_json_checked(json).ok().flatten()
 }
 
 pub fn encode_segments(segments: &[SponsorSegmentDto]) -> Vec<u8> {
@@ -99,19 +103,24 @@ pub fn cache_lookup(key: &str, now_ms: u64) -> Vec<u8> {
 }
 
 pub fn cache_put_json(key: String, json: &[u8], now_ms: u64) -> Option<Vec<u8>> {
-    let encoded = parse_segments_json(json).map(|segs| encode_segments(&segs));
+    // Only cache valid empty JSON responses (`[]` / all-empty objects) as negative hits;
+    // malformed HTTP 200 bodies (e.g. captive portal HTML) must not suppress retries.
+    let parsed = match parse_segments_json_checked(json) {
+        Ok(segs) => segs.map(|s| encode_segments(&s)),
+        Err(()) => return None,
+    };
 
     let mut guard = match cache().lock() {
         Ok(g) => g,
         Err(poisoned) => poisoned.into_inner(),
     };
 
-    match &encoded {
+    match &parsed {
         Some(bytes) => guard.put_positive(key, bytes.clone(), now_ms),
         None => guard.put_negative(key, now_ms),
     }
 
-    encoded
+    parsed
 }
 
 pub fn cache_put_empty(key: String, now_ms: u64) {
@@ -200,7 +209,7 @@ mod tests {
         assert_eq!(segments.len(), 2);
         assert_eq!(segments[0].category.as_deref(), Some("sponsor"));
         assert_eq!(segments[0].action, None);
-        assert_eq!(segments[0].start_ms, (123.456789_f32 * 1_000.0_f32) as i64);
+        assert_eq!(segments[0].start_ms, (123.456_79_f32 * 1_000.0_f32) as i64);
         assert_eq!(segments[1].category.as_deref(), Some("intro"));
         assert_eq!(segments[1].action.as_deref(), Some("mute"));
     }
@@ -221,5 +230,15 @@ mod tests {
         // Dialog (non-skip) stops immediately without chaining even when a skip segment overlaps.
         assert_eq!(match_segments(41_000, 1.0, true, &starts, &ends, &skip), vec![3]);
         assert_eq!(match_segments(52_500, 1.0, true, &starts, &ends, &skip), vec![4]);
+    }
+
+    #[test]
+    fn malformed_json_is_not_negatively_cached() {
+        clear_cache();
+        assert!(cache_put_json("bad_sb".to_string(), b"<html>error</html>", 1_000).is_none());
+        assert_eq!(cache_lookup("bad_sb", 1_001), vec![crate::wire::CACHE_MISS]);
+        assert!(cache_put_json("empty_sb".to_string(), b"[]", 1_000).is_none());
+        assert_eq!(cache_lookup("empty_sb", 1_001), vec![CACHE_NEGATIVE_HIT]);
+        clear_cache();
     }
 }

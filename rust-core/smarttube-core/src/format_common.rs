@@ -227,9 +227,10 @@ pub fn insert_sorted_dedup<T>(
 
     let mut insert_idx = bucket.len();
     for (idx, existing) in bucket.iter().enumerate() {
+        // MediaFormatComparator returns +1 whenever either operand has global_segment_list,
+        // so regular formats are routed after existing global-segment items in TreeSet order.
         if has_global(existing) {
-            insert_idx = idx;
-            break;
+            continue;
         }
         let cmp = match existing.height_cmp(&height, item_h) {
             Ordering::Equal => item_b.cmp(&bitrate(existing)),
@@ -364,9 +365,11 @@ fn get_media_mime_type(codec: &str) -> Option<&'static str> {
     } else if lower.starts_with("mp4a") {
         let mut resolved = None;
         if let Some(rest) = lower.strip_prefix("mp4a.") {
-            if rest.len() >= 2 {
-                if let Ok(obj_type) = u8::from_str_radix(&rest[..2], 16) {
-                    resolved = mime_from_mp4_object_type(obj_type);
+            if let Some(prefix) = rest.as_bytes().get(..2) {
+                if let Ok(hex) = std::str::from_utf8(prefix) {
+                    if let Ok(obj_type) = u8::from_str_radix(hex, 16) {
+                        resolved = mime_from_mp4_object_type(obj_type);
+                    }
                 }
             }
         }
@@ -459,5 +462,39 @@ pub fn derive_track_kind(sample_mime: Option<&str>) -> u8 {
         TRACK_TYPE_TEXT
     } else {
         TRACK_TYPE_UNKNOWN
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mp4a_multibyte_utf8_does_not_panic() {
+        assert_eq!(get_media_mime_type("mp4a.€"), Some("audio/mp4a-latm"));
+        assert_eq!(get_media_mime_type("mp4a.40.2"), Some("audio/mp4a-latm"));
+        assert_eq!(get_media_mime_type("mp4a.a5"), Some("audio/ac3"));
+    }
+
+    #[test]
+    fn insert_sorted_dedup_keeps_existing_global_before_regular() {
+        #[derive(Debug, PartialEq)]
+        struct Item {
+            id: &'static str,
+            global: bool,
+            h: i32,
+            b: i32,
+        }
+        let mut bucket = Vec::new();
+        for item in [
+            Item { id: "G1", global: true, h: 0, b: 0 },
+            Item { id: "A", global: false, h: 720, b: 1000 },
+            Item { id: "B", global: false, h: 1080, b: 2000 },
+            Item { id: "G2", global: true, h: 0, b: 0 },
+        ] {
+            insert_sorted_dedup(&mut bucket, item, |i| i.global, |i| i.h, |i| i.b);
+        }
+        let ids: Vec<&str> = bucket.into_iter().map(|i| i.id).collect();
+        assert_eq!(ids, vec!["G1", "B", "A", "G2"]);
     }
 }

@@ -133,7 +133,7 @@ public class TagPresenter extends LongClickPresenter {
 
             if (post.tag != null) {
                 cardView.setCardText(post.tag);
-                //cardView.setCardIcon(R.drawable.ic_tag);
+                cardView.clearCardIcon();
             }
         } else if (item instanceof User) {
             User post = (User) item;
@@ -148,6 +148,10 @@ public class TagPresenter extends LongClickPresenter {
 
     @Override
     public void onUnbindViewHolder(ViewHolder viewHolder) {
+        super.onUnbindViewHolder(viewHolder);
+        if (viewHolder.view instanceof TagCardView) {
+            ((TagCardView) viewHolder.view).clearCardIcon();
+        }
         M3Motion.resetOnUnbind(viewHolder.view);
     }
 

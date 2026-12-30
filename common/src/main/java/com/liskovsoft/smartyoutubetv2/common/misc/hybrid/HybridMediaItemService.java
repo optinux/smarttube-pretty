@@ -256,41 +256,57 @@ public final class HybridMediaItemService implements MediaItemService {
         }
     }
 
-    @Nullable
-    private DeArrowData getDeArrowData(@Nullable String videoId) {
-        if (videoId == null) {
-            return null;
+    private static final class DeArrowFetchOutcome {
+        @Nullable
+        final DeArrowData data;
+        final boolean networkError;
+
+        DeArrowFetchOutcome(@Nullable DeArrowData data, boolean networkError) {
+            this.data = data;
+            this.networkError = networkError;
         }
-        long nowMs = mClock.nowMs();
-        RustCacheResult<RustDeArrowData> cached = RustCoreBridge.deArrowCacheLookup(videoId, nowMs);
+    }
+
+    private DeArrowFetchOutcome fetchDeArrowData(@Nullable String videoId) {
+        if (videoId == null) {
+            return new DeArrowFetchOutcome(null, false);
+        }
+        long lookupNowMs = mClock.nowMs();
+        RustCacheResult<RustDeArrowData> cached = RustCoreBridge.deArrowCacheLookup(videoId, lookupNowMs);
         if (cached.status == RustCacheResult.Status.HIT && cached.value != null) {
-            return new DeArrowDataAdapter(cached.value);
+            return new DeArrowFetchOutcome(new DeArrowDataAdapter(cached.value), false);
         }
         if (cached.status == RustCacheResult.Status.NEGATIVE_HIT) {
-            return null;
+            return new DeArrowFetchOutcome(null, false);
         }
 
         String url = buildQueryUrl(DEARROW_BRANDING_URL, "videoID", videoId);
         if (url == null) {
-            return null;
+            return new DeArrowFetchOutcome(null, false);
         }
         HttpFetchResult response = mFetcher.fetch(url);
         if (response.networkError) {
-            return null;
+            return new DeArrowFetchOutcome(null, true);
         }
+        long storeNowMs = mClock.nowMs();
         if (response.statusCode == 404 || response.statusCode == 204) {
-            RustCoreBridge.deArrowCachePutEmpty(videoId, nowMs);
-            return null;
+            RustCoreBridge.deArrowCachePutEmpty(videoId, storeNowMs);
+            return new DeArrowFetchOutcome(null, false);
         }
         if (response.statusCode >= 200 && response.statusCode < 300) {
             if (response.body == null || response.body.length == 0) {
-                RustCoreBridge.deArrowCachePutEmpty(videoId, nowMs);
-                return null;
+                RustCoreBridge.deArrowCachePutEmpty(videoId, storeNowMs);
+                return new DeArrowFetchOutcome(null, false);
             }
-            RustDeArrowData parsed = RustCoreBridge.deArrowCachePutJson(videoId, response.body, nowMs);
-            return parsed != null ? new DeArrowDataAdapter(parsed) : null;
+            RustDeArrowData parsed = RustCoreBridge.deArrowCachePutJson(videoId, response.body, storeNowMs);
+            return new DeArrowFetchOutcome(parsed != null ? new DeArrowDataAdapter(parsed) : null, false);
         }
-        return null;
+        return new DeArrowFetchOutcome(null, false);
+    }
+
+    @Nullable
+    private DeArrowData getDeArrowData(@Nullable String videoId) {
+        return fetchDeArrowData(videoId).data;
     }
 
     @Nullable
@@ -318,16 +334,17 @@ public final class HybridMediaItemService implements MediaItemService {
         if (response.networkError) {
             return null;
         }
+        long storeNowMs = mClock.nowMs();
         if (response.statusCode == 404 || response.statusCode == 204) {
-            RustCoreBridge.rydCachePutEmpty(cacheKey, nowMs);
+            RustCoreBridge.rydCachePutEmpty(cacheKey, storeNowMs);
             return null;
         }
         if (response.statusCode >= 200 && response.statusCode < 300) {
             if (response.body == null || response.body.length == 0) {
-                RustCoreBridge.rydCachePutEmpty(cacheKey, nowMs);
+                RustCoreBridge.rydCachePutEmpty(cacheKey, storeNowMs);
                 return null;
             }
-            RustDislikeData parsed = RustCoreBridge.rydCachePutJson(cacheKey, response.body, decimalSep, nowMs);
+            RustDislikeData parsed = RustCoreBridge.rydCachePutJson(cacheKey, response.body, decimalSep, storeNowMs);
             return parsed != null ? new DislikeDataAdapter(parsed) : null;
         }
         return null;
@@ -369,16 +386,17 @@ public final class HybridMediaItemService implements MediaItemService {
         if (response.networkError) {
             return null;
         }
+        long storeNowMs = mClock.nowMs();
         if (response.statusCode == 404 || response.statusCode == 204) {
-            RustCoreBridge.sponsorCachePutEmpty(cacheKey, nowMs);
+            RustCoreBridge.sponsorCachePutEmpty(cacheKey, storeNowMs);
             return null;
         }
         if (response.statusCode >= 200 && response.statusCode < 300) {
             if (response.body == null || response.body.length == 0) {
-                RustCoreBridge.sponsorCachePutEmpty(cacheKey, nowMs);
+                RustCoreBridge.sponsorCachePutEmpty(cacheKey, storeNowMs);
                 return null;
             }
-            return wrapSponsorSegments(RustCoreBridge.sponsorCachePutJson(cacheKey, response.body, nowMs));
+            return wrapSponsorSegments(RustCoreBridge.sponsorCachePutJson(cacheKey, response.body, storeNowMs));
         }
         return null;
     }
@@ -418,9 +436,13 @@ public final class HybridMediaItemService implements MediaItemService {
                     if (emitter.isDisposed()) {
                         break;
                     }
-                    DeArrowData result = getDeArrowData(videoId);
-                    if (result != null) {
-                        emitter.onNext(result);
+                    DeArrowFetchOutcome outcome = fetchDeArrowData(videoId);
+                    if (outcome.networkError) {
+                        // Fail fast on network/timeout errors instead of serially stalling the entire batch.
+                        break;
+                    }
+                    if (outcome.data != null) {
+                        emitter.onNext(outcome.data);
                     }
                 }
             }

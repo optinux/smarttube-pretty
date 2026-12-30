@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.text.TextUtils;
@@ -319,6 +320,9 @@ public class ChannelHeaderPresenter extends RowPresenter {
         int onSurface = ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface);
         int tvOnSurfaceVariant = ViewUtil.getTvOnSurfaceVariantColor(context);
 
+        boolean isRtl = Build.VERSION.SDK_INT >= 17
+                && searchBar.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+
         searchBar.setClipChildren(false);
         searchBar.setClipToPadding(false);
 
@@ -332,8 +336,8 @@ public class ChannelHeaderPresenter extends RowPresenter {
                 lp.setMarginStart(0);
                 speechOrbView.setLayoutParams(lp);
             }
-            speechOrbView.setNextFocusLeftId(R.id.lb_search_bar_speech_orb);
-            speechOrbView.setNextFocusRightId(R.id.lb_search_text_editor);
+            speechOrbView.setNextFocusLeftId(isRtl ? R.id.lb_search_text_editor : R.id.lb_search_bar_speech_orb);
+            speechOrbView.setNextFocusRightId(isRtl ? R.id.lb_search_bar_speech_orb : R.id.lb_search_text_editor);
         }
 
         View searchBarItems = searchBar.findViewById(R.id.lb_search_bar_items);
@@ -385,8 +389,8 @@ public class ChannelHeaderPresenter extends RowPresenter {
             searchTextEditor.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             searchTextEditor.setTextColor(onSurface);
             searchTextEditor.setHintTextColor(tvOnSurfaceVariant);
-            searchTextEditor.setNextFocusLeftId(R.id.lb_search_bar_speech_orb);
-            searchTextEditor.setNextFocusRightId(R.id.search_settings_orb);
+            searchTextEditor.setNextFocusLeftId(isRtl ? R.id.search_settings_orb : R.id.lb_search_bar_speech_orb);
+            searchTextEditor.setNextFocusRightId(isRtl ? R.id.lb_search_bar_speech_orb : R.id.search_settings_orb);
         }
 
         SearchOrbView searchSettingsOrbView = searchBar.findViewById(R.id.search_settings_orb);
@@ -402,8 +406,8 @@ public class ChannelHeaderPresenter extends RowPresenter {
             if (tuneIcon != null) {
                 searchSettingsOrbView.setOrbIcon(tuneIcon);
             }
-            searchSettingsOrbView.setNextFocusLeftId(R.id.lb_search_text_editor);
-            searchSettingsOrbView.setNextFocusRightId(R.id.lb_search_bar_search_orb);
+            searchSettingsOrbView.setNextFocusLeftId(isRtl ? R.id.lb_search_bar_search_orb : R.id.lb_search_text_editor);
+            searchSettingsOrbView.setNextFocusRightId(isRtl ? R.id.lb_search_text_editor : R.id.lb_search_bar_search_orb);
         }
 
         SearchOrbView searchOrbView = searchBar.findViewById(R.id.lb_search_bar_search_orb);
@@ -415,8 +419,8 @@ public class ChannelHeaderPresenter extends RowPresenter {
                 lp.setMarginEnd(0);
                 searchOrbView.setLayoutParams(lp);
             }
-            searchOrbView.setNextFocusLeftId(R.id.search_settings_orb);
-            searchOrbView.setNextFocusRightId(R.id.lb_search_bar_search_orb);
+            searchOrbView.setNextFocusLeftId(isRtl ? R.id.lb_search_bar_search_orb : R.id.search_settings_orb);
+            searchOrbView.setNextFocusRightId(isRtl ? R.id.search_settings_orb : R.id.lb_search_bar_search_orb);
         }
     }
 

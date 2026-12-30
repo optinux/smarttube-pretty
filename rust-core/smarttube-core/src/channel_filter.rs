@@ -43,50 +43,6 @@ fn normalize_opt_name(name: Option<&str>) -> Option<String> {
     name.map(normalize_channel_name)
 }
 
-fn matches_channel(item: &BlockedChannel, channel_id: Option<&str>, channel_name: Option<&str>) -> bool {
-    if let (Some(a), Some(b)) = (channel_id, item.channel_id.as_deref()) {
-        return a == b;
-    }
-    match (channel_name, item.channel_name.as_deref()) {
-        (Some(a), Some(b)) => a.eq_ignore_ascii_case(b) || a.to_lowercase() == b.to_lowercase(),
-        _ => false,
-    }
-}
-
-fn compare_channels(a: &BlockedChannel, b: &BlockedChannel) -> Ordering {
-    let name_cmp = match (a.channel_name.as_deref(), b.channel_name.as_deref()) {
-        (None, None) => Ordering::Equal,
-        (None, Some(_)) => Ordering::Less,
-        (Some(_), None) => Ordering::Greater,
-        (Some(na), Some(nb)) => na.to_lowercase().cmp(&nb.to_lowercase()),
-    };
-    if name_cmp != Ordering::Equal {
-        name_cmp
-    } else {
-        a.channel_id
-            .as_deref()
-            .unwrap_or("null")
-            .cmp(b.channel_id.as_deref().unwrap_or("null"))
-    }
-}
-
-fn replace_channel(list: &mut Vec<BlockedChannel>, channel: BlockedChannel) {
-    list.retain(|existing| {
-        !matches_channel(
-            existing,
-            channel.channel_id.as_deref(),
-            channel.channel_name.as_deref(),
-        )
-    });
-    if !list.iter().any(|existing| compare_channels(existing, &channel) == Ordering::Equal) {
-        let pos = list
-            .iter()
-            .position(|existing| compare_channels(&channel, existing) == Ordering::Less)
-            .unwrap_or(list.len());
-        list.insert(pos, channel);
-    }
-}
-
 fn build_index(channels: &[(Option<String>, Option<String>)]) -> BlockedChannelIndex {
     let mut index = BlockedChannelIndex::default();
     for (id, name) in channels {
@@ -107,7 +63,7 @@ fn build_index(channels: &[(Option<String>, Option<String>)]) -> BlockedChannelI
 fn read_pairs(input_bytes: &[u8]) -> Option<Vec<(Option<String>, Option<String>)>> {
     let mut r = WireReader::new(input_bytes);
     let count = r.read_i32()?;
-    if count < 0 || count > 50_000 {
+    if !(0..=50_000).contains(&count) {
         return None;
     }
     let mut pairs = Vec::with_capacity(count as usize);
@@ -171,11 +127,59 @@ pub fn filter_blocked_channels(input_bytes: &[u8]) -> Option<Vec<u8>> {
     Some(mask)
 }
 
+struct NormalizedChannel {
+    channel: BlockedChannel,
+    lower_name: Option<String>,
+}
+
+impl NormalizedChannel {
+    fn new(channel_id: Option<String>, channel_name: Option<String>) -> Self {
+        let lower_name = channel_name.as_deref().map(|n| n.to_lowercase());
+        Self {
+            channel: BlockedChannel {
+                channel_id,
+                channel_name,
+            },
+            lower_name,
+        }
+    }
+
+    fn matches(&self, channel_id: Option<&str>, lower_name: Option<&str>) -> bool {
+        if let (Some(a), Some(b)) = (channel_id, self.channel.channel_id.as_deref()) {
+            return a == b;
+        }
+        match (lower_name, self.lower_name.as_deref()) {
+            (Some(a), Some(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
+fn compare_normalized(a: &NormalizedChannel, b: &NormalizedChannel) -> Ordering {
+    let name_cmp = match (a.lower_name.as_deref(), b.lower_name.as_deref()) {
+        (None, None) => Ordering::Equal,
+        (None, Some(_)) => Ordering::Less,
+        (Some(_), None) => Ordering::Greater,
+        (Some(na), Some(nb)) => na.cmp(nb),
+    };
+    if name_cmp != Ordering::Equal {
+        name_cmp
+    } else {
+        a.channel
+            .channel_id
+            .as_deref()
+            .unwrap_or("null")
+            .cmp(b.channel.channel_id.as_deref().unwrap_or("null"))
+    }
+}
+
 /// Parses persisted `blocked_channel_data` (current `%AR%`/`&vi;` list + legacy `%PR%` map).
 pub fn parse_blocked_channels_data(raw_utf8: &[u8]) -> Option<Vec<u8>> {
+    use std::collections::HashMap;
+
     let raw = std::str::from_utf8(raw_utf8).ok()?;
     let outer = java_split_str(raw, DATA_DELIM);
-    let mut channels: Vec<BlockedChannel> = Vec::new();
+    let mut channels: Vec<NormalizedChannel> = Vec::new();
 
     if let Some(list_spec) = parse_helpers_str(outer.first().copied()) {
         for item in java_split_str(list_spec, ARRAY_DELIM) {
@@ -185,17 +189,21 @@ pub fn parse_blocked_channels_data(raw_utf8: &[u8]) -> Option<Vec<u8>> {
             }
             let id = parse_helpers_str(Some(parts[0])).map(str::to_owned);
             let name = normalize_opt_name(parse_helpers_str(Some(parts[1])));
-            replace_channel(
-                &mut channels,
-                BlockedChannel {
-                    channel_id: id,
-                    channel_name: name,
-                },
-            );
+            let candidate = NormalizedChannel::new(id, name);
+            channels.retain(|e| {
+                !e.matches(
+                    candidate.channel.channel_id.as_deref(),
+                    candidate.lower_name.as_deref(),
+                )
+            });
+            channels.push(candidate);
         }
     }
 
+    // Legacy map: Java Helpers.parseMap() uses HashMap (duplicate keys keep the last value).
     if let Some(map_spec) = parse_helpers_str(outer.get(1).copied()) {
+        let mut legacy_map: HashMap<Option<String>, Option<String>> = HashMap::new();
+        let mut legacy_order: Vec<Option<String>> = Vec::new();
         for item in java_split_str(map_spec, ARRAY_DELIM) {
             let parts = java_split_str(item, PAIR_DELIM);
             if parts.len() != 2 {
@@ -203,36 +211,34 @@ pub fn parse_blocked_channels_data(raw_utf8: &[u8]) -> Option<Vec<u8>> {
             }
             let id = parse_helpers_str(Some(parts[0])).map(str::to_owned);
             let name = normalize_opt_name(parse_helpers_str(Some(parts[1])));
-            let candidate = BlockedChannel {
-                channel_id: id,
-                channel_name: name,
-            };
-            let already_present = channels.iter().any(|existing| {
-                matches_channel(
-                    existing,
-                    candidate.channel_id.as_deref(),
-                    candidate.channel_name.as_deref(),
+            if !legacy_map.contains_key(&id) {
+                legacy_order.push(id.clone());
+            }
+            legacy_map.insert(id, name);
+        }
+        for id in legacy_order {
+            let name = legacy_map.remove(&id).flatten();
+            let candidate = NormalizedChannel::new(id, name);
+            let already_present = channels.iter().any(|e| {
+                e.matches(
+                    candidate.channel.channel_id.as_deref(),
+                    candidate.lower_name.as_deref(),
                 )
             });
-            if !already_present
-                && !channels
-                    .iter()
-                    .any(|existing| compare_channels(existing, &candidate) == Ordering::Equal)
-            {
-                let pos = channels
-                    .iter()
-                    .position(|existing| compare_channels(&candidate, existing) == Ordering::Less)
-                    .unwrap_or(channels.len());
-                channels.insert(pos, candidate);
+            if !already_present {
+                channels.push(candidate);
             }
         }
     }
 
+    channels.sort_by(compare_normalized);
+    channels.dedup_by(|a, b| compare_normalized(a, b) == Ordering::Equal);
+
     let mut w = WireWriter::with_capacity(8 + channels.len() * 32);
     w.write_i32(channels.len() as i32);
     for ch in &channels {
-        w.write_opt_str(ch.channel_id.as_deref());
-        w.write_opt_str(ch.channel_name.as_deref());
+        w.write_opt_str(ch.channel.channel_id.as_deref());
+        w.write_opt_str(ch.channel.channel_name.as_deref());
     }
     Some(w.into_vec())
 }
@@ -321,5 +327,13 @@ mod tests {
         assert_eq!(normalize_channel_name("\u{00A0} 840K"), "\u{00A0} 840K");
         assert_eq!(normalize_channel_name("  Author \u{00A0} 1M  "), "Author");
         assert_eq!(normalize_channel_name("  Author \u{2022} 1M  "), "Author");
+    }
+
+    #[test]
+    fn collapses_no_id_entry_replaced_by_same_name_with_id() {
+        let raw = b"null&vi;News%AR%UC1&vi;News%OB%null";
+        let parsed = parse_blocked_channels_data(raw).unwrap();
+        let pairs = read_pairs(&parsed).unwrap();
+        assert_eq!(pairs, vec![(Some("UC1".to_owned()), Some("News".to_owned()))]);
     }
 }

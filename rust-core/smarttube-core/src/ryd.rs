@@ -103,19 +103,15 @@ pub fn cache_lookup(key: &str, now_ms: u64) -> Vec<u8> {
 }
 
 pub fn cache_put_json(key: String, json: &[u8], decimal_sep: char, now_ms: u64) -> Option<Vec<u8>> {
-    let encoded = parse_ryd_json(json, decimal_sep).map(|dto| encode_ryd(&dto));
+    // Valid empty JSON (`{}`) parses as Some(_); None means invalid JSON/HTML — do not negative-cache.
+    let encoded = encode_ryd(&parse_ryd_json(json, decimal_sep)?);
 
     let mut guard = match cache().lock() {
         Ok(g) => g,
         Err(poisoned) => poisoned.into_inner(),
     };
-
-    match &encoded {
-        Some(bytes) => guard.put_positive(key, bytes.clone(), now_ms),
-        None => guard.put_negative(key, now_ms),
-    }
-
-    encoded
+    guard.put_positive(key, encoded.clone(), now_ms);
+    Some(encoded)
 }
 
 pub fn cache_put_empty(key: String, now_ms: u64) {
@@ -165,5 +161,9 @@ mod tests {
         assert_eq!(pretty_count(1_234_567, ','), "1,2M");
         assert_eq!(pretty_count(1_000_000_000, '.'), "1B");
         assert_eq!(pretty_count(i32::MAX as i64, '.'), "2.1B");
+        clear_cache();
+        assert!(cache_put_json("bad_ryd".to_string(), b"<html>err</html>", '.', 1_000).is_none());
+        assert_eq!(cache_lookup("bad_ryd", 1_001), vec![CACHE_MISS]);
+        clear_cache();
     }
 }

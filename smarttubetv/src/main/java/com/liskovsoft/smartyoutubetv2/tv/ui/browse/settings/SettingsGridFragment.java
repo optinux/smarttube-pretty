@@ -5,11 +5,13 @@ import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.util.TypedValue;
+import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -111,6 +113,7 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
     private int mLastSafeInsetBottom = -1;
     private boolean mNeedsRestart;
     private int mDetailRequestToken;
+    private boolean mPendingFocusDetailOnLoad;
     private Runnable mPendingCategoryOnFinish;
     private boolean mPasswordUnlocked;
     private boolean mWasPaused;
@@ -372,6 +375,11 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
     public void onPause() {
         super.onPause();
         mWasPaused = true;
+        if (getContext() != null) {
+            AppDialogPresenter dp = AppDialogPresenter.instance(getContext());
+            dp.captureNextDialog(null);
+            dp.setInlineCloseHandler(null);
+        }
     }
 
     @Override
@@ -385,9 +393,13 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         String railSig = buildRailSummarySignature();
         boolean railChanged = !TextUtils.equals(railSig, mLastRailStateSignature);
         if (railChanged) {
-            mLastRailStateSignature = railSig;
-            if (mRailAdapter != null && mRailList != null && !mRailList.hasFocus()) {
-                mRailAdapter.notifyDataSetChanged();
+            if (mRailAdapter != null && mRailList != null) {
+                mLastRailStateSignature = railSig;
+                if (!mRailList.hasFocus()) {
+                    mRailAdapter.notifyDataSetChanged();
+                } else {
+                    mRailAdapter.notifyItemRangeChanged(0, mRailEntries.size());
+                }
             }
         }
 
@@ -399,7 +411,9 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
                         || mDetailContainer == null || mDetailContainer.getChildCount() == 0) {
                     renderSelectedDetail(false);
                 }
-            } else if (railChanged || mDetailContainer == null || mDetailContainer.getChildCount() == 0) {
+            } else {
+                // Always refresh inline category panes after returning from a sub-dialog so changes
+                // outside the rail summary signature are reflected immediately.
                 renderSelectedDetail(false);
             }
         }
@@ -410,7 +424,7 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
             ((SettingsHubRootLayout) rootView).setOnRestoreFocusListener((direction, previouslyFocusedRect) -> {
                 if (mLastFocusInDetail && mDetailContainer != null) {
                     View last = mLastFocusedDetailView.get();
-                    if (last != null && last.isAttachedToWindow() && last.isFocusable() && last.getVisibility() == View.VISIBLE) {
+                    if (last != null && ViewCompat.isAttachedToWindow(last) && last.isFocusable() && last.getVisibility() == View.VISIBLE) {
                         return last.requestFocus();
                     }
                     View first = findFirstFocusable(mDetailContainer);
@@ -486,9 +500,12 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
             ViewCompat.setOnApplyWindowInsetsListener(mRootLayout, null);
         }
         if (getContext() != null) {
-            AppDialogPresenter.instance(getContext()).captureNextDialog(null);
+            AppDialogPresenter dp = AppDialogPresenter.instance(getContext());
+            dp.captureNextDialog(null);
+            dp.setInlineCloseHandler(null);
         }
         flushPendingCategoryFinish();
+        clearQuickControlsRefs();
         super.onDestroyView();
     }
 
@@ -671,7 +688,10 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         }
         View target = findFirstFocusable(mDetailContainer);
         if (target != null) {
+            mPendingFocusDetailOnLoad = false;
             target.requestFocus();
+        } else {
+            mPendingFocusDetailOnLoad = true;
         }
     }
 
@@ -738,7 +758,7 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
     }
 
     private void attachReturnToRailOnLeft(View view) {
-        view.setOnKeyListener((v, keyCode, event) -> {
+        M3Motion.chainOnKeyListener(view, (v, keyCode, event) -> {
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
                 boolean isRtl = ViewCompat.getLayoutDirection(v) == ViewCompat.LAYOUT_DIRECTION_RTL;
                 int towardStartKey = isRtl ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT;
@@ -751,8 +771,19 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         });
     }
 
+    private void clearQuickControlsRefs() {
+        mPreviewCard = null;
+        mPreviewBadge = null;
+        mPreviewTitle = null;
+        mPreviewSubtitle = null;
+        mPreviewThumb = null;
+        mPreviewProgress = null;
+        mRestartBanner = null;
+    }
+
     private void renderSelectedDetail(boolean animate) {
         mDetailRenderPending = false;
+        mPendingFocusDetailOnLoad = false;
         mUiHandler.removeCallbacks(mDebouncedDetailRenderRunnable);
         if (!isAdded() || getContext() == null || mDetailContainer == null) {
             return;
@@ -762,10 +793,14 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         }
         boolean restoreDetailFocus = !animate && mDetailContainer.hasFocus();
         mDetailRequestToken++;
-        AppDialogPresenter.instance(getContext()).captureNextDialog(null);
+        AppDialogPresenter dp = AppDialogPresenter.instance(getContext());
+        dp.captureNextDialog(null);
+        dp.setInlineCloseHandler(null);
+        com.liskovsoft.smartyoutubetv2.common.app.presenters.settings.AccountSettingsPresenter.instance(getContext()).cancelPending();
         flushPendingCategoryFinish();
 
         RailEntry entry = mRailEntries.get(mSelectedRailPosition);
+        clearQuickControlsRefs();
         mDetailContainer.removeAllViews();
         if (animate && mDetailScroll != null) {
             if (M3Motion.areAnimationsEnabled(getContext())) {
@@ -841,18 +876,22 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
             schemeRow.bindValuePill(active != null ? getString(active.nameResId) : "");
         };
         syncSchemeLabel.run();
-        Runnable cycleScheme = () -> {
+        M3QuickToggleRow.OnStepListener stepScheme = delta -> {
             List<ColorScheme> schemes = uiData.getColorSchemes();
             if (schemes.isEmpty()) return;
-            int idx = schemes.indexOf(uiData.getColorScheme());
-            int nextIdx = (idx + 1) % schemes.size();
+            int idx = Math.max(0, schemes.indexOf(uiData.getColorScheme()));
+            int nextIdx = (idx + delta + schemes.size()) % schemes.size();
             uiData.setColorScheme(schemes.get(nextIdx));
             syncSchemeLabel.run();
             markNeedsRestart();
             refreshLivePreview();
+            if (mRailAdapter != null) {
+                mLastRailStateSignature = buildRailSummarySignature();
+                mRailAdapter.notifyItemRangeChanged(0, mRailEntries.size());
+            }
         };
-        schemeRow.setOnClickListener(v -> cycleScheme.run());
-        schemeRow.setOnStepListener(delta -> cycleScheme.run());
+        schemeRow.setOnClickListener(v -> stepScheme.onStep(1));
+        schemeRow.setOnStepListener(stepScheme);
         attachReturnToRailOnLeft(schemeRow);
         addSpacedRow(schemeRow, Math.round(4 * density));
 
@@ -930,15 +969,15 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
             previewRow.bindValuePill(getString(res));
         };
         syncPreviewLabel.run();
-        Runnable cyclePreview = () -> {
-            int next = (uiData.getCardPreviewType() + 1) % 3;
+        M3QuickToggleRow.OnStepListener stepPreview = delta -> {
+            int next = (uiData.getCardPreviewType() + delta + 3) % 3;
             uiData.setCardPreviewType(next);
             uiData.persistNow();
             syncPreviewLabel.run();
             mLastQuickControlsSignature = buildQuickControlsSignature();
         };
-        previewRow.setOnClickListener(v -> cyclePreview.run());
-        previewRow.setOnStepListener(delta -> cyclePreview.run());
+        previewRow.setOnClickListener(v -> stepPreview.onStep(1));
+        previewRow.setOnStepListener(stepPreview);
         attachReturnToRailOnLeft(previewRow);
         addSpacedRow(previewRow, Math.round(4 * density));
 
@@ -951,7 +990,7 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
             boolean next = !generalData.isGlobalClockEnabled();
             generalData.setGlobalClockEnabled(next);
             clockRow.bindSwitch(next, true);
-            uiData.onDataChange();
+            markNeedsRestart();
             mLastQuickControlsSignature = buildQuickControlsSignature();
         });
         attachReturnToRailOnLeft(clockRow);
@@ -1012,28 +1051,30 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         // Section: Display Scale
         InlineOptionsRenderer.addSectionHeader(ctx, mDetailContainer, getString(R.string.settings_qc_sec_scale), true);
 
-        // 9. Video Grid Scale stepper
-        M3QuickToggleRow gridScaleRow = new M3QuickToggleRow(ctx, rowTokens);
-        gridScaleRow.setTitle(getString(R.string.video_grid_scale));
-        gridScaleRow.setSegmentedPosition(true, false);
-        gridScaleRow.bindValuePill(String.format(Locale.US, "%.2gx", uiData.getVideoGridScale()));
-        M3QuickToggleRow.OnStepListener stepGridScale = delta -> {
-            float next = nextScaleStep(uiData.getVideoGridScale(), delta);
-            uiData.setVideoGridScale(next);
-            uiData.persistNow();
-            gridScaleRow.bindValuePill(String.format(Locale.US, "%.2gx", next));
-            markNeedsRestart();
-            mLastQuickControlsSignature = buildQuickControlsSignature();
-        };
-        gridScaleRow.setOnClickListener(v -> stepGridScale.onStep(1));
-        gridScaleRow.setOnStepListener(stepGridScale);
-        attachReturnToRailOnLeft(gridScaleRow);
-        addSpacedRow(gridScaleRow, Math.round(4 * density));
+        // 9. Video Grid Scale stepper (hidden on API <= 19 matching MainUISettingsPresenter)
+        if (Build.VERSION.SDK_INT > 19) {
+            M3QuickToggleRow gridScaleRow = new M3QuickToggleRow(ctx, rowTokens);
+            gridScaleRow.setTitle(getString(R.string.video_grid_scale));
+            gridScaleRow.setSegmentedPosition(true, false);
+            gridScaleRow.bindValuePill(String.format(Locale.US, "%.2gx", uiData.getVideoGridScale()));
+            M3QuickToggleRow.OnStepListener stepGridScale = delta -> {
+                float next = nextScaleStep(uiData.getVideoGridScale(), delta);
+                uiData.setVideoGridScale(next);
+                uiData.persistNow();
+                gridScaleRow.bindValuePill(String.format(Locale.US, "%.2gx", next));
+                markNeedsRestart();
+                mLastQuickControlsSignature = buildQuickControlsSignature();
+            };
+            gridScaleRow.setOnClickListener(v -> stepGridScale.onStep(1));
+            gridScaleRow.setOnStepListener(stepGridScale);
+            attachReturnToRailOnLeft(gridScaleRow);
+            addSpacedRow(gridScaleRow, Math.round(4 * density));
+        }
 
         // 10. UI Scale stepper (last in segmented group)
         M3QuickToggleRow uiScaleRow = new M3QuickToggleRow(ctx, rowTokens);
         uiScaleRow.setTitle(getString(R.string.settings_ui_scale));
-        uiScaleRow.setSegmentedPosition(false, true);
+        uiScaleRow.setSegmentedPosition(Build.VERSION.SDK_INT <= 19, true);
         uiScaleRow.bindValuePill(String.format(Locale.US, "%.2gx", uiData.getUIScale()));
         M3QuickToggleRow.OnStepListener stepUiScale = delta -> {
             float next = nextScaleStep(uiData.getUIScale(), delta);
@@ -1168,14 +1209,18 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         Context ctx = getContext();
         float density = ctx.getResources().getDisplayMetrics().density;
         MainUIData uiData = MainUIData.instance(ctx);
+        ColorScheme scheme = uiData.getColorScheme();
+        Context themeCtx = (scheme != null && com.liskovsoft.smartyoutubetv2.common.utils.ThemePaletteHelper.getActivePalette(ctx) == null && scheme.browseThemeResId != 0)
+                ? new ContextThemeWrapper(ctx, scheme.browseThemeResId)
+                : ctx;
 
-        int surfaceHigh = ViewUtil.getThemeColor(ctx, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
-        int outlineVariant = ViewUtil.getThemeColor(ctx, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
-        int primary = ViewUtil.getThemeColor(ctx, R.attr.m3Primary, R.color.m3_grey_primary);
-        int primaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
-        int onPrimaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnPrimaryContainer, R.color.m3_grey_on_primary_container);
-        int onSurface = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
-        int onSurfaceVariant = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
+        int surfaceHigh = ViewUtil.getThemeColor(themeCtx, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
+        int outlineVariant = ViewUtil.getThemeColor(themeCtx, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
+        int primary = ViewUtil.getThemeColor(themeCtx, R.attr.m3Primary, R.color.m3_grey_primary);
+        int primaryContainer = ViewUtil.getThemeColor(themeCtx, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
+        int onPrimaryContainer = ViewUtil.getThemeColor(themeCtx, R.attr.m3OnPrimaryContainer, R.color.m3_grey_on_primary_container);
+        int onSurface = ViewUtil.getThemeColor(themeCtx, R.attr.m3OnSurface, R.color.m3_on_surface);
+        int onSurfaceVariant = ViewUtil.getThemeColor(themeCtx, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
 
         boolean rounded = uiData.isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS);
         float cardRadius = rounded ? ctx.getResources().getDimension(R.dimen.m3_card_large_corner_radius) : 4f * density;
@@ -1223,6 +1268,11 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         final TextView[] headerSubtitle = new TextView[1];
 
         AppDialogPresenter dialogPresenter = AppDialogPresenter.instance(ctx);
+        dialogPresenter.setInlineCloseHandler(() -> {
+            if (isAdded() && getContext() != null && requestToken == mDetailRequestToken) {
+                renderSelectedDetail(false);
+            }
+        });
         dialogPresenter.captureNextDialog((title, categories, onFinish) -> {
             deliveredSync[0] = true;
             if (!isAdded() || getContext() == null || mDetailContainer == null || requestToken != mDetailRequestToken) {
@@ -1254,7 +1304,7 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
                 float slidePx = M3Motion.SLIDE_OFFSET_COMPACT_DP * getResources().getDisplayMetrics().density;
                 M3Motion.animateEnter(mDetailContainer, slidePx, 0f);
             }
-            if (restoreFocus) {
+            if (restoreFocus || mPendingFocusDetailOnLoad) {
                 focusDetailPane();
             }
         });
@@ -1511,7 +1561,7 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
             mOnPrimaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnPrimaryContainer, R.color.m3_grey_on_primary_container);
             mOuterRadius = ctx.getResources().getDimension(R.dimen.m3_card_corner_radius);
             mInnerRadius = ctx.getResources().getDimension(R.dimen.m3_segment_inner_corner_radius);
-            mFocusStrokePx = ctx.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+            mFocusStrokePx = ViewUtil.getTvFocusStrokePx(ctx);
             mRadiiSingle = M3Motion.buildSegmentedRadii(mOuterRadius, mInnerRadius, true, true);
             mRadiiTop = M3Motion.buildSegmentedRadii(mOuterRadius, mInnerRadius, true, false);
             mRadiiMiddle = M3Motion.buildSegmentedRadii(mOuterRadius, mInnerRadius, false, false);

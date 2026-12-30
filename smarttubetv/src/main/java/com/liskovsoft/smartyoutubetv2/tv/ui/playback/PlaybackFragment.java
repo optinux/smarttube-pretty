@@ -1399,8 +1399,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         boolean animate = mIsUIAnimationsEnabled && M3Motion.areAnimationsEnabled(getContext());
         super.showControlsOverlay(animate);
 
-        if (ViewUtil.isTvRedesignEnabled(getContext())
-                && isOverlayShown() && mRowsSupportFragment != null && mRowsSupportFragment.getVerticalGridView() != null
+        if (isOverlayShown() && mRowsSupportFragment != null && mRowsSupportFragment.getVerticalGridView() != null
                 && !mRowsSupportFragment.getVerticalGridView().hasFocus()) {
             mRowsSupportFragment.getVerticalGridView().requestFocus();
         }
@@ -1431,8 +1430,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
         // Keep focus inside Leanback's VerticalGridView (so EventsOverridePlaybackFragment#onInterceptInputEvent
         // continues receiving DPAD/BACK/seek events cleanly while controls are faded out).
-        if (ViewUtil.isTvRedesignEnabled(getContext())
-                && !isOverlayShown() && mRowsSupportFragment != null && mRowsSupportFragment.getVerticalGridView() != null
+        if (!isOverlayShown() && mRowsSupportFragment != null && mRowsSupportFragment.getVerticalGridView() != null
                 && !mRowsSupportFragment.getVerticalGridView().hasFocus()) {
             mRowsSupportFragment.getVerticalGridView().requestFocus();
         }

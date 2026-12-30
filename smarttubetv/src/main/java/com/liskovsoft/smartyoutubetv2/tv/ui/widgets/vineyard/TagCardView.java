@@ -54,10 +54,8 @@ public class TagCardView extends BaseCardView {
             int padVPx = Math.round(10 * density);
             setMinimumHeight(minHeightPx);
 
-            int hairlineColor = ViewUtil.getThemeColor(context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
-            int hairlineStrokePx = getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
             float pillRadius = 22f * density;
-            setBackground(ViewUtil.createRoundedDrawable(bgColor, hairlineColor, hairlineStrokePx, pillRadius));
+            setBackground(ViewUtil.createRoundedDrawable(bgColor, 0, 0, pillRadius));
             if (Build.VERSION.SDK_INT >= 21) {
                 OutlineCompat.applyBackgroundOutline(this);
             }
@@ -111,6 +109,14 @@ public class TagCardView extends BaseCardView {
         mResultImage.setImageDrawable(ContextCompat.getDrawable(getContext(), resource));
         if (mTagNameText != null) {
             mResultImage.setColorFilter(mTagNameText.getCurrentTextColor(), PorterDuff.Mode.SRC_IN);
+        }
+    }
+
+    public void clearCardIcon() {
+        if (mResultImage != null) {
+            mResultImage.setImageDrawable(null);
+            mResultImage.clearColorFilter();
+            mResultImage.setVisibility(View.GONE);
         }
     }
 

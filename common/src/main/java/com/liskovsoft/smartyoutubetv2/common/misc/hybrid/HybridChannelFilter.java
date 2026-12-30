@@ -8,7 +8,7 @@ import com.liskovsoft.smartyoutubetv2.rustcore.RustPersistenceCodec;
 import com.liskovsoft.smartyoutubetv2.rustcore.model.RustBlockedChannel;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -18,6 +18,7 @@ import java.util.List;
  * {@code VideoGroup.appendPage(...)}. Single-item lookups stay in Java's O(1) {@code HashSet}.
  */
 public final class HybridChannelFilter {
+    private static final Charset UTF_8 = Charset.forName("UTF-8");
     private HybridChannelFilter() {
     }
 
@@ -68,7 +69,7 @@ public final class HybridChannelFilter {
         if (data == null) {
             return Collections.emptyList();
         }
-        return RustCoreBridge.parseBlockedChannelsData(data.getBytes(StandardCharsets.UTF_8));
+        return RustCoreBridge.parseBlockedChannelsData(data.getBytes(UTF_8));
     }
 
     @Nullable
@@ -80,7 +81,7 @@ public final class HybridChannelFilter {
             byte[] encoded = RustCoreBridge.serializeBlockedChannelsData(
                     RustPersistenceCodec.encodeChannelPairs(channels)
             );
-            return encoded != null ? new String(encoded, StandardCharsets.UTF_8) : null;
+            return encoded != null ? new String(encoded, UTF_8) : null;
         } catch (IOException | RuntimeException e) {
             return null;
         }

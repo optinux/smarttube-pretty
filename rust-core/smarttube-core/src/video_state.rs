@@ -265,8 +265,14 @@ pub fn parse_state_updater_data(raw_utf8: &[u8]) -> Option<Vec<u8>> {
 pub fn parse_state_updater_data_bounded(raw_utf8: &[u8], max_entries: usize) -> Option<Vec<u8>> {
     let raw = std::str::from_utf8(raw_utf8).ok()?;
     let outer = java_split_str(raw, DATA_DELIM);
-    let states_blob = parse_helpers_str(outer.first().copied());
-    let is_history_broken = parse_java_bool(outer.get(1).copied());
+    let (states_blob, is_history_broken) = if outer.len() == 1 && outer[0] == "true" {
+        (None, true)
+    } else {
+        (
+            parse_helpers_str(outer.first().copied()),
+            parse_java_bool(outer.get(1).copied()),
+        )
+    };
 
     let mut entries = Vec::new();
     if let Some(blob) = states_blob {
@@ -306,7 +312,7 @@ pub fn serialize_state_updater_data(input_bytes: &[u8]) -> Option<Vec<u8>> {
     let mut r = WireReader::new(input_bytes);
     let is_history_broken = r.read_bool()?;
     let count = r.read_i32()?;
-    if count < 0 || count > 10_000 {
+    if !(0..=10_000).contains(&count) {
         return None;
     }
 
@@ -401,10 +407,10 @@ pub fn serialize_state_updater_data(input_bytes: &[u8]) -> Option<Vec<u8>> {
     }
 
     if is_history_broken {
-        // Helpers.mergeData(getStateData(), true) omits DATA_DELIM when sb is empty.
-        if !out.is_empty() {
-            out.push_str(DATA_DELIM);
+        if out.is_empty() {
+            out.push(' ');
         }
+        out.push_str(DATA_DELIM);
         out.push_str("true");
     }
 
@@ -541,7 +547,16 @@ mod tests {
         let empty = encode_snapshot(false, &[]);
         assert_eq!(serialize_state_updater_data(&empty).unwrap(), b"");
         let empty_broken = encode_snapshot(true, &[]);
-        assert_eq!(serialize_state_updater_data(&empty_broken).unwrap(), b"true");
+        let empty_broken_bytes = serialize_state_updater_data(&empty_broken).unwrap();
+        assert_eq!(empty_broken_bytes, b" %OB%true");
+        let reparsed_empty_broken =
+            decode_snapshot(&parse_state_updater_data(&empty_broken_bytes).unwrap());
+        assert!(reparsed_empty_broken.0);
+        assert!(reparsed_empty_broken.1.is_empty());
+        // Legacy format without DATA_DELIM still decodes cleanly without a fake "true" video.
+        let reparsed_legacy_broken = decode_snapshot(&parse_state_updater_data(b"true").unwrap());
+        assert!(reparsed_legacy_broken.0);
+        assert!(reparsed_legacy_broken.1.is_empty());
         assert!(serialize_state_updater_data(&[]).is_none());
     }
 

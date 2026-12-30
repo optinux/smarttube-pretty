@@ -36,6 +36,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
+import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.ExoMediaSourceFactory;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.versions.renderer.CustomOverridesRenderersFactory;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
@@ -248,7 +249,7 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
         }
         mIsResumed = resumed;
         if (!resumed) {
-            pausePlaybackAndTimer();
+            releasePlayerOnly();
         } else {
             resumeIfNeeded();
         }
@@ -260,7 +261,7 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
         }
         mIsHeroVisible = visible;
         if (!visible) {
-            pausePlaybackAndTimer();
+            releasePlayerOnly();
         } else {
             resumeIfNeeded();
         }
@@ -315,6 +316,13 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
     }
 
     void release() {
+        releasePlayerOnly();
+        if (mMediaSourceFactory != null) {
+            mMediaSourceFactory.release();
+        }
+    }
+
+    private void releasePlayerOnly() {
         cancelTimeouts();
         stopPlaybackTicker();
         disposeFormatRequest();
@@ -322,10 +330,6 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
         mAbortedToThumbnail = false;
         mLastFallbackElapsedMs = 0L;
         mPreparedVideoId = null;
-
-        if (mMediaSourceFactory != null) {
-            mMediaSourceFactory.release();
-        }
 
         if (mPlayer != null) {
             try {
@@ -778,6 +782,12 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
 
     private boolean canStartVideoPreview(@Nullable Video video) {
         if (video == null || !video.hasVideo() || TextUtils.isEmpty(video.videoId) || video.isUpcoming) {
+            return false;
+        }
+        if (PlaybackPresenter.instance(mAppContext).isRunningInBackground()) {
+            return false;
+        }
+        if (MainUIData.instance(mAppContext).getCardPreviewType() == MainUIData.CARD_PREVIEW_DISABLED) {
             return false;
         }
         return !shouldSkipAutoplay(mAppContext);

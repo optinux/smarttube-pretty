@@ -76,6 +76,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoSt
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.SplashPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.WebBrowserPresenter;
+import com.liskovsoft.smartyoutubetv2.common.app.presenters.service.SidebarService;
 import com.liskovsoft.smartyoutubetv2.common.app.views.PlaybackView;
 import com.liskovsoft.smartyoutubetv2.common.app.views.ViewManager;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem.VideoPreset;
@@ -84,6 +85,7 @@ import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.track.MediaTrack
 import com.liskovsoft.smartyoutubetv2.common.misc.MotherActivity;
 import com.liskovsoft.smartyoutubetv2.common.misc.RemoteControlService;
 import com.liskovsoft.smartyoutubetv2.common.misc.ScreensaverManager;
+import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.HiddenPrefs;
@@ -144,6 +146,7 @@ public class Utils {
     private static Boolean sGlobalVolumeFixed;
     private static int sCurrentVolume = -1;
     private static final Runnable sForceFinishTheApp = () -> Runtime.getRuntime().exit(0);
+    private static Runnable sPendingForceFinish;
 
     public static void displayShareVideoDialog(Context context, String videoId) {
         displayShareVideoDialog(context, videoId, 0);
@@ -858,17 +861,33 @@ public class Utils {
      */
     public static void forceFinishTheApp(Context context) {
         persistData(context);
-        postDelayed(sForceFinishTheApp, 1_000);
+        if (sPendingForceFinish != null) {
+            removeCallbacks(sPendingForceFinish);
+        }
+        final Context appContext = context != null ? context.getApplicationContext() : null;
+        sPendingForceFinish = () -> {
+            sPendingForceFinish = null;
+            AppPrefs.instance(appContext != null ? appContext : context).flush();
+            sForceFinishTheApp.run();
+        };
+        postDelayed(sPendingForceFinish, 1_000);
     }
 
     public static void cancelFinishTheApp(Context context) {
         ViewManager.instance(context).cancelOnFinish();
+        if (sPendingForceFinish != null) {
+            removeCallbacks(sPendingForceFinish);
+            sPendingForceFinish = null;
+        }
         removeCallbacks(sForceFinishTheApp);
     }
 
     public static void restartTheApp(Context context) {
         persistData(context);
-        postDelayed(() -> restartTheAppInt(context), 1_000);
+        postDelayed(() -> {
+            AppPrefs.instance(context).flush();
+            restartTheAppInt(context);
+        }, 1_000);
     }
 
     private static void restartTheAppInt(Context context) {
@@ -883,7 +902,10 @@ public class Utils {
 
     public static void restartTheApp(Context context, Video video, long posMs) {
         persistData(context);
-        postDelayed(() -> restartTheAppInt(context, video, posMs), 1_000);
+        postDelayed(() -> {
+            AppPrefs.instance(context).flush();
+            restartTheAppInt(context, video, posMs);
+        }, 1_000);
     }
 
     private static void restartTheAppInt(Context context, Video video, long posMs) {
@@ -1172,12 +1194,38 @@ public class Utils {
         });
     }
 
+    public static void flushDataSync(Context context) {
+        if (context == null) {
+            return;
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            persistData(context);
+            AppPrefs.instance(context).flush();
+            return;
+        }
+        java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        sHandler.post(() -> {
+            try {
+                persistData(context);
+            } finally {
+                latch.countDown();
+            }
+        });
+        try {
+            latch.await(2, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+        }
+        AppPrefs.instance(context).flush();
+    }
+
     private static void persistData(Context context) {
         VideoStateService.instance(context).persistNow();
         PlayerData.instance(context).persistNow();
         PlayerTweaksData.instance(context).persistNow();
         MainUIData.instance(context).persistNow();
         GeneralData.instance(context).persistNow();
+        SidebarService.instance(context).persistNow();
         MediaServiceData mediaServiceData = MediaServiceData.instance();
         mediaServiceData.persistNow();
         BlockedChannelData.instance(context).persistNow();

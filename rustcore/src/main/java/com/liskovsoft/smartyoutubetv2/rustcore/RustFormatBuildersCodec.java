@@ -14,7 +14,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
+import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,6 +23,7 @@ import java.util.List;
  */
 public final class RustFormatBuildersCodec {
     private static final int MAX_LIST_ITEMS = 50_000;
+    private static final Charset UTF_8 = Charset.forName("UTF-8");
 
     private RustFormatBuildersCodec() {
     }
@@ -31,7 +32,7 @@ public final class RustFormatBuildersCodec {
         if (value == null) {
             out.writeInt(-1);
         } else {
-            byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+            byte[] bytes = value.getBytes(UTF_8);
             out.writeInt(bytes.length);
             if (bytes.length > 0) {
                 out.write(bytes);
@@ -377,7 +378,7 @@ public final class RustFormatBuildersCodec {
         if (len == 0) {
             return new StringResult("");
         }
-        String value = new String(buf.array(), buf.arrayOffset() + buf.position(), len, StandardCharsets.UTF_8);
+        String value = new String(buf.array(), buf.arrayOffset() + buf.position(), len, UTF_8);
         buf.position(buf.position() + len);
         return new StringResult(value);
     }

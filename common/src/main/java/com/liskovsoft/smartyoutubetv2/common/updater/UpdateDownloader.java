@@ -2,12 +2,14 @@ package com.liskovsoft.smartyoutubetv2.common.updater;
 
 import android.content.Context;
 
-import com.liskovsoft.sharedutils.okhttp.OkHttpManager;
+import com.liskovsoft.sharedutils.mylogger.Log;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.Charset;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -24,6 +26,8 @@ import okhttp3.ResponseBody;
  */
 public final class UpdateDownloader {
     private static final long MAX_MANIFEST_BYTES = 1024 * 1024; // 1 MiB safety cap
+    private static final long MAX_APK_BYTES = 512L * 1024L * 1024L; // 512 MiB fallback hard ceiling
+    private static final Charset UTF_8 = Charset.forName("UTF-8");
     private static final int STREAM_BUFFER_BYTES = 32 * 1024;
     private static final long PROGRESS_THROTTLE_MS = 120L;
 
@@ -58,7 +62,9 @@ public final class UpdateDownloader {
     private final OkHttpClient mClient;
 
     public UpdateDownloader() {
-        mClient = OkHttpManager.instance().getClient().newBuilder()
+        // Standalone client: do NOT inherit OkHttpManager's API <= 24 trust-all X509TrustManager,
+        // BODY logging interceptor (which buffers full APKs in debug builds), or UnzippingInterceptor.
+        mClient = new OkHttpClient.Builder()
                 .connectTimeout(20, TimeUnit.SECONDS)
                 .readTimeout(60, TimeUnit.SECONDS)
                 .followRedirects(true)
@@ -105,15 +111,43 @@ public final class UpdateDownloader {
             if (contentLength > MAX_MANIFEST_BYTES) {
                 throw new IOException("Update manifest exceeds size limit");
             }
-            String json = body.string();
+            String json = readBoundedUtf8(body, (int) MAX_MANIFEST_BYTES);
             return UpdateManifest.parse(json);
         }
+    }
+
+    private static String readBoundedUtf8(ResponseBody body, int maxBytes) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream(Math.min(maxBytes, 16 * 1024));
+        byte[] buffer = new byte[8 * 1024];
+        int total = 0;
+        try (InputStream in = body.byteStream()) {
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                total += read;
+                if (total > maxBytes) {
+                    throw new IOException("Update manifest exceeds size limit");
+                }
+                out.write(buffer, 0, read);
+            }
+        }
+        return new String(out.toByteArray(), UTF_8);
     }
 
     public File downloadApk(
             Context context,
             String url,
             String expectedSha256,
+            String fileName,
+            DownloadHandle handle,
+            ProgressListener listener) throws IOException {
+        return downloadApk(context, url, expectedSha256, -1L, fileName, handle, listener);
+    }
+
+    public File downloadApk(
+            Context context,
+            String url,
+            String expectedSha256,
+            long expectedSizeBytes,
             String fileName,
             DownloadHandle handle,
             ProgressListener listener) throws IOException {
@@ -147,7 +181,12 @@ public final class UpdateDownloader {
         prefs.setDownloadMetadata(url, expectedSha256);
 
         boolean allowResume = partFile.isFile() && partFile.length() > 0;
-        downloadWithOptionalResume(url, partFile, allowResume, handle, listener);
+        long maxAllowedBytes = expectedSizeBytes > 0 ? expectedSizeBytes : MAX_APK_BYTES;
+        if (allowResume && partFile.length() > maxAllowedBytes) {
+            deleteQuietly(partFile);
+            allowResume = false;
+        }
+        downloadWithOptionalResume(url, partFile, allowResume, maxAllowedBytes, handle, listener);
 
         if (targetFile.exists() && !targetFile.delete()) {
             throw new IOException("Cannot replace previous APK file");
@@ -155,8 +194,23 @@ public final class UpdateDownloader {
         if (!partFile.renameTo(targetFile)) {
             throw new IOException("Failed to finalize downloaded APK");
         }
+        pruneOtherApks(updatesDir, fileName);
         prefs.clearDownloadMetadata();
         return targetFile;
+    }
+
+    private static void pruneOtherApks(File updatesDir, String keepFileName) {
+        File[] files = updatesDir.listFiles();
+        if (files == null) {
+            return;
+        }
+        for (File f : files) {
+            String name = f.getName();
+            if (!name.equals(keepFileName) && name.startsWith("SmartTube-Pretty-v")
+                    && (name.endsWith(".apk") || name.endsWith(".apk.part"))) {
+                deleteQuietly(f);
+            }
+        }
     }
 
     public File downloadSimpleFile(
@@ -174,17 +228,23 @@ public final class UpdateDownloader {
         File partFile = new File(destinationFile.getParentFile(), destinationFile.getName() + ".part");
         deleteQuietly(partFile);
         deleteQuietly(destinationFile);
-        downloadWithOptionalResume(url, partFile, false, handle, listener);
-        if (!partFile.renameTo(destinationFile)) {
-            throw new IOException("Failed to finalize downloaded file");
+        try {
+            downloadWithOptionalResume(url, partFile, false, MAX_APK_BYTES, handle, listener);
+            if (!partFile.renameTo(destinationFile)) {
+                throw new IOException("Failed to finalize downloaded file");
+            }
+            return destinationFile;
+        } catch (IOException | RuntimeException e) {
+            deleteQuietly(partFile);
+            throw e;
         }
-        return destinationFile;
     }
 
     private void downloadWithOptionalResume(
             String url,
             File partFile,
             boolean resume,
+            long maxAllowedBytes,
             DownloadHandle handle,
             ProgressListener listener) throws IOException {
         long existingBytes = resume ? partFile.length() : 0L;
@@ -207,7 +267,7 @@ public final class UpdateDownloader {
             if (code == 416 && existingBytes > 0L) {
                 // Range invalid (e.g. remote file changed): restart cleanly from byte 0.
                 deleteQuietly(partFile);
-                downloadWithOptionalResume(url, partFile, false, handle, listener);
+                downloadWithOptionalResume(url, partFile, false, maxAllowedBytes, handle, listener);
                 return;
             }
 
@@ -243,7 +303,11 @@ public final class UpdateDownloader {
                 deleteQuietly(partFile);
             }
 
-            writeBodyToFile(body, partFile, append, baseBytes, totalBytes, handle, listener);
+            if (totalBytes > maxAllowedBytes) {
+                throw new IOException("Download exceeds maximum allowed size");
+            }
+
+            writeBodyToFile(body, partFile, append, baseBytes, totalBytes, maxAllowedBytes, handle, listener);
         }
     }
 
@@ -253,6 +317,7 @@ public final class UpdateDownloader {
             boolean append,
             long baseBytes,
             long totalBytes,
+            long maxAllowedBytes,
             DownloadHandle handle,
             ProgressListener listener) throws IOException {
         byte[] buffer = new byte[STREAM_BUFFER_BYTES];
@@ -267,8 +332,11 @@ public final class UpdateDownloader {
                 if ((handle != null && handle.isCancelled()) || Thread.currentThread().isInterrupted()) {
                     throw new IOException("Download cancelled");
                 }
-                out.write(buffer, 0, read);
                 downloaded += read;
+                if (downloaded > maxAllowedBytes) {
+                    throw new IOException("Download exceeds maximum allowed size");
+                }
+                out.write(buffer, 0, read);
 
                 if (listener != null) {
                     long now = System.currentTimeMillis();

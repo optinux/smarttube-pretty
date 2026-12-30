@@ -45,6 +45,7 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
     private final ErrorFragmentData mDialogData;
     private View mCardContainer;
     private TextView mTitleView;
+    private ObjectAnimator mEnterAlphaAnim;
     private int mComputedMaxLines = -1;
     private boolean mEnteredOnce;
     private final MainFragmentAdapter<Fragment> mMainFragmentAdapter =
@@ -91,6 +92,10 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
 
     @Override
     public void onDestroyView() {
+        if (mEnterAlphaAnim != null) {
+            mEnterAlphaAnim.cancel();
+            mEnterAlphaAnim = null;
+        }
         if (mCardContainer != null) {
             mCardContainer.animate().cancel();
             mCardContainer = null;
@@ -122,10 +127,13 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
                 .setInterpolator(M3Motion.defaultSpatial())
                 .start();
 
-        ObjectAnimator alphaAnim = ObjectAnimator.ofFloat(target, View.ALPHA, 0f, 1f);
-        alphaAnim.setDuration(M3Motion.SPRING_DEFAULT_EFFECTS_MS);
-        alphaAnim.setInterpolator(M3Motion.defaultEffects());
-        alphaAnim.start();
+        if (mEnterAlphaAnim != null) {
+            mEnterAlphaAnim.cancel();
+        }
+        mEnterAlphaAnim = ObjectAnimator.ofFloat(target, View.ALPHA, 0f, 1f);
+        mEnterAlphaAnim.setDuration(M3Motion.SPRING_DEFAULT_EFFECTS_MS);
+        mEnterAlphaAnim.setInterpolator(M3Motion.defaultEffects());
+        mEnterAlphaAnim.start();
     }
 
     private void setupModernContainer(@NonNull View root) {

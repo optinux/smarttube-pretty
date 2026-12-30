@@ -197,7 +197,7 @@ public class BlockedChannelData implements ProfileChangeListener {
      *
      * @return List of channelId -> channel name
      */
-    public List<Pair<String, String>> getChannelIdsWithNames() {
+    public synchronized List<Pair<String, String>> getChannelIdsWithNames() {
         List<Pair<String, String>> result = new ArrayList<>();
 
         for (Channel item : mChannels) {
@@ -212,12 +212,12 @@ public class BlockedChannelData implements ProfileChangeListener {
      *
      * @return Number of blacklisted channels
      */
-    public int getChannelCount() {
+    public synchronized int getChannelCount() {
         return mChannels.size();
     }
 
     public boolean isEmpty() {
-        return mChannels.isEmpty();
+        return mChannelIds.isEmpty() && mChannelNamesAllLower.isEmpty();
     }
 
     /**
@@ -228,9 +228,6 @@ public class BlockedChannelData implements ProfileChangeListener {
         mChannelIds = Collections.emptySet();
         mChannelNamesAllLower = Collections.emptySet();
         mChannelNamesWithoutIdLower = Collections.emptySet();
-        if (ServiceManagerProvider.isRustChannelFilterEnabled() && RustCoreBridge.isAvailable()) {
-            HybridChannelFilter.syncBlockedChannels(Collections.emptyList());
-        }
         persistState();
     }
 
@@ -267,9 +264,6 @@ public class BlockedChannelData implements ProfileChangeListener {
             mChannelIds = Collections.emptySet();
             mChannelNamesAllLower = Collections.emptySet();
             mChannelNamesWithoutIdLower = Collections.emptySet();
-            if (ServiceManagerProvider.isRustChannelFilterEnabled() && RustCoreBridge.isAvailable()) {
-                HybridChannelFilter.syncBlockedChannels(Collections.emptyList());
-            }
             return;
         }
 
@@ -293,9 +287,6 @@ public class BlockedChannelData implements ProfileChangeListener {
         mChannelIds = ids;
         mChannelNamesAllLower = allNames;
         mChannelNamesWithoutIdLower = namesWithoutId;
-        if (ServiceManagerProvider.isRustChannelFilterEnabled() && RustCoreBridge.isAvailable()) {
-            HybridChannelFilter.syncBlockedChannels(toRustChannels());
-        }
     }
 
     private List<RustBlockedChannel> toRustChannels() {
@@ -329,7 +320,7 @@ public class BlockedChannelData implements ProfileChangeListener {
         Utils.postDelayed(mPersistStateInt, 10_000);
     }
 
-    private void persistStateInt() {
+    private synchronized void persistStateInt() {
         if (ServiceManagerProvider.isRustChannelFilterEnabled() && RustCoreBridge.isAvailable()) {
             String encoded = HybridChannelFilter.serializeBlockedChannelsData(toRustChannels());
             if (encoded != null) {

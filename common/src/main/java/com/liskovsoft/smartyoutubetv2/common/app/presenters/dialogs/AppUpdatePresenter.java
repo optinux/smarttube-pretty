@@ -47,19 +47,34 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
 
     private AlertDialog mCheckingDialog;
+    private AlertDialog mActiveDialog;
     private UpdateDialogHelper.ProgressDialogController mProgressDialog;
-    private final Runnable mInstallConfirmTimeoutRunnable = () -> {
-        if (mProgressDialog != null) {
-            mProgressDialog.dismiss();
-            mProgressDialog = null;
-        }
-    };
     private UpdateDownloader.DownloadHandle mActiveDownload;
     private File mPendingApkFile;
     private UpdateManifest mPendingManifest;
     private boolean mPendingAlreadyDownloaded;
+    private boolean mPendingRequiresUpgrade;
     private boolean mIsForceCheck;
     private boolean mForceCheckCancelled;
+    private int mCheckToken;
+    private int mDownloadToken;
+    private final Runnable mInstallConfirmTimeoutRunnable = () -> {
+        if (mProgressDialog != null && mProgressDialog.isShowing()
+                && mPendingApkFile != null && mPendingManifest != null) {
+            File retryApk = mPendingApkFile;
+            UpdateManifest retryManifest = mPendingManifest;
+            Context ctx = getContext();
+            String detail = ctx != null ? ctx.getString(R.string.update_install_failed) : null;
+            mProgressDialog.showError(
+                    detail,
+                    () -> retryInstallWithProgress(retryApk, retryManifest),
+                    AppUpdatePresenter::unhold
+            );
+        } else if (mProgressDialog != null) {
+            mProgressDialog.dismiss();
+            mProgressDialog = null;
+        }
+    };
 
     public AppUpdatePresenter(Context context) {
         super(context);
@@ -87,11 +102,17 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
             public void onInstallCancelled() {
                 cancelInstallConfirmTimeout();
                 dismissProgressDialog();
-                clearPendingInstallState();
                 Context ctx = getContext();
+                if (mPendingRequiresUpgrade && mPendingManifest != null && ctx != null) {
+                    MessageHelpers.showMessage(ctx, R.string.update_install_cancelled);
+                    showUpdatePrompt(mPendingManifest, true, mPendingAlreadyDownloaded, false);
+                    return;
+                }
+                clearPendingInstallState();
                 if (ctx != null) {
                     MessageHelpers.showMessage(ctx, R.string.update_install_cancelled);
                 }
+                unhold();
             }
 
             @Override
@@ -111,9 +132,13 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
                             () -> retryInstallWithProgress(retryApk, retryManifest),
                             AppUpdatePresenter::unhold
                     );
-                } else if (ctx != null && detail != null) {
+                } else {
                     dismissProgressDialog();
-                    MessageHelpers.showLongMessage(ctx, detail);
+                    clearPendingInstallState();
+                    if (ctx != null && detail != null) {
+                        MessageHelpers.showLongMessage(ctx, detail);
+                    }
+                    unhold();
                 }
             }
         });
@@ -129,11 +154,14 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
 
     public static void unhold() {
         if (sInstance != null) {
+            sInstance.mCheckToken++;
+            sInstance.mDownloadToken++;
             sInstance.cancelInstallConfirmTimeout();
             if (sInstance.mActiveDownload != null) {
                 sInstance.mActiveDownload.cancel();
                 sInstance.mActiveDownload = null;
             }
+            sInstance.dismissActiveDialog();
             sInstance.dismissCheckingDialog();
             sInstance.dismissProgressDialog();
             sInstance.mUpdateManager.setInstallListener(null);
@@ -156,8 +184,11 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
 
         mIsForceCheck = forceCheck;
         mForceCheckCancelled = false;
+        final boolean isForce = forceCheck;
+        final int checkToken = ++mCheckToken;
 
-        if (forceCheck) {
+        if (isForce) {
+            dismissActiveDialog();
             dismissCheckingDialog();
             Activity activity = resolveActivity();
             if (activity != null) {
@@ -171,19 +202,22 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
             }
         }
 
-        mUpdateManager.checkForUpdates(forceCheck, new UpdateManager.CheckCallback() {
+        mUpdateManager.checkForUpdates(isForce, new UpdateManager.CheckCallback() {
             @Override
             public void onUpdateAvailable(UpdateManifest manifest, boolean requiresUpgrade, boolean alreadyDownloaded) {
+                if (checkToken != mCheckToken) {
+                    return;
+                }
                 Context ctx = getContext();
                 if (ctx == null) {
                     return;
                 }
-                if (mIsForceCheck) {
+                if (isForce) {
                     dismissCheckingDialog();
-                    LoadingManager.showLoading(ctx, false);
                     if (mForceCheckCancelled) {
                         return;
                     }
+                    LoadingManager.showLoading(ctx, false);
                     showUpdatePrompt(manifest, requiresUpgrade, alreadyDownloaded, false);
                 } else if (requiresUpgrade || GeneralData.instance(ctx).isOldUpdateNotificationsEnabled()) {
                     showUpdatePrompt(manifest, requiresUpgrade, alreadyDownloaded, true);
@@ -194,11 +228,14 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
 
             @Override
             public void onUpToDate() {
+                if (checkToken != mCheckToken) {
+                    return;
+                }
                 Context ctx = getContext();
-                if (mIsForceCheck && ctx != null) {
+                if (isForce && ctx != null) {
                     dismissCheckingDialog();
-                    LoadingManager.showLoading(ctx, false);
                     if (!mForceCheckCancelled) {
+                        LoadingManager.showLoading(ctx, false);
                         String currentVersion = UpdateVerifier.getInstalledVersionName(ctx);
                         if (currentVersion != null && !currentVersion.trim().isEmpty()) {
                             MessageHelpers.showMessage(
@@ -215,15 +252,19 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
 
             @Override
             public void onError(Exception error) {
+                if (checkToken != mCheckToken) {
+                    return;
+                }
                 Context ctx = getContext();
-                if (mIsForceCheck && ctx != null) {
+                if (isForce && ctx != null) {
                     dismissCheckingDialog();
-                    LoadingManager.showLoading(ctx, false);
                     if (!mForceCheckCancelled) {
+                        LoadingManager.showLoading(ctx, false);
                         String detail = error.getCause() != null ? error.getCause().getMessage() : error.getMessage();
                         Activity activity = resolveActivity();
                         if (activity != null) {
-                            UpdateDialogHelper.showCheckErrorDialog(
+                            dismissActiveDialog();
+                            mActiveDialog = UpdateDialogHelper.showCheckErrorDialog(
                                     activity,
                                     detail,
                                     () -> AppUpdatePresenter.instance(ctx).start(true),
@@ -261,9 +302,11 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
             return;
         }
 
+        mPendingRequiresUpgrade = requiresUpgrade;
         Activity activity = resolveActivity();
         if (activity != null) {
-            UpdateDialogHelper.showUpdateAvailableDialog(
+            dismissActiveDialog();
+            mActiveDialog = UpdateDialogHelper.showUpdateAvailableDialog(
                     activity,
                     manifest,
                     requiresUpgrade,
@@ -277,10 +320,12 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
         }
 
         // Fallback to Leanback dialog when no foreground Activity reference is available.
+        final boolean[] installChosen = {false};
         AppDialogPresenter dialogPresenter = AppDialogPresenter.instance(ctx);
         dialogPresenter.appendSingleButton(UiOptionItem.from(
                 ctx.getString(alreadyDownloaded ? R.string.update_install_now : R.string.update_now),
                 optionItem -> {
+                    installChosen[0] = true;
                     dialogPresenter.closeDialog();
                     beginUpdateFlow(manifest, alreadyDownloaded);
                 },
@@ -301,7 +346,13 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
         }
         dialogPresenter.showDialog(
                 String.format("%s %s", ctx.getString(R.string.app_name), manifest.getVersionName()),
-                AppUpdatePresenter::unhold
+                () -> {
+                    if (requiresUpgrade && !installChosen[0]) {
+                        mMainHandler.post(() -> showUpdatePrompt(manifest, true, alreadyDownloaded, false));
+                    } else if (!installChosen[0]) {
+                        unhold();
+                    }
+                }
         );
     }
 
@@ -401,6 +452,12 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
     }
 
     private void startDownloadAndInstall(UpdateManifest manifest, boolean alreadyDownloaded) {
+        if (mActiveDownload != null) {
+            mActiveDownload.cancel();
+            mActiveDownload = null;
+        }
+        final int downloadToken = ++mDownloadToken;
+        dismissActiveDialog();
         dismissProgressDialog();
         Activity activity = resolveActivity();
         mProgressDialog = activity != null
@@ -421,6 +478,9 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
         mActiveDownload = mUpdateManager.downloadAndVerify(manifest, new UpdateManager.DownloadCallback() {
             @Override
             public void onProgress(long downloadedBytes, long totalBytes, int percent) {
+                if (downloadToken != mDownloadToken) {
+                    return;
+                }
                 if (mProgressDialog != null) {
                     mProgressDialog.updateProgress(downloadedBytes, totalBytes, percent);
                 }
@@ -428,6 +488,9 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
 
             @Override
             public void onVerifying() {
+                if (downloadToken != mDownloadToken) {
+                    return;
+                }
                 if (mProgressDialog != null) {
                     mProgressDialog.showVerifying();
                 }
@@ -435,6 +498,9 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
 
             @Override
             public void onReadyToInstall(File apkFile, UpdateManifest verifiedManifest) {
+                if (downloadToken != mDownloadToken) {
+                    return;
+                }
                 mActiveDownload = null;
                 Context ctx = getContext();
                 if (ctx != null && !verifiedManifest.getChangelog().isEmpty()) {
@@ -470,15 +536,28 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
 
             @Override
             public void onCancelled() {
+                if (downloadToken != mDownloadToken) {
+                    return;
+                }
                 mActiveDownload = null;
                 dismissProgressDialog();
-                if (getContext() != null) {
-                    MessageHelpers.showMessage(getContext(), R.string.update_cancelled);
+                Context ctx = getContext();
+                if (ctx != null) {
+                    MessageHelpers.showMessage(ctx, R.string.update_cancelled);
                 }
+                if (mPendingRequiresUpgrade) {
+                    showUpdatePrompt(manifest, true, alreadyDownloaded, false);
+                    return;
+                }
+                clearPendingInstallState();
+                unhold();
             }
 
             @Override
             public void onError(Exception error) {
+                if (downloadToken != mDownloadToken) {
+                    return;
+                }
                 mActiveDownload = null;
                 Context ctx = getContext();
                 if (ctx == null) {
@@ -507,7 +586,8 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
         Activity activity = resolveActivity();
         if (activity instanceof MotherActivity) {
             MotherActivity motherActivity = (MotherActivity) activity;
-            UpdateDialogHelper.showInstallPermissionDialog(
+            dismissActiveDialog();
+            mActiveDialog = UpdateDialogHelper.showInstallPermissionDialog(
                     motherActivity,
                     wasDenied,
                     () -> {
@@ -600,10 +680,24 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements MotherAct
         mPendingApkFile = null;
         mPendingManifest = null;
         mPendingAlreadyDownloaded = false;
+        mPendingRequiresUpgrade = false;
     }
 
     private void cancelInstallConfirmTimeout() {
         mMainHandler.removeCallbacks(mInstallConfirmTimeoutRunnable);
+    }
+
+    private void dismissActiveDialog() {
+        if (mActiveDialog != null) {
+            if (mActiveDialog.isShowing()) {
+                try {
+                    mActiveDialog.dismiss();
+                } catch (IllegalArgumentException ignored) {
+                    // Activity may already be torn down.
+                }
+            }
+            mActiveDialog = null;
+        }
     }
 
     private void dismissCheckingDialog() {

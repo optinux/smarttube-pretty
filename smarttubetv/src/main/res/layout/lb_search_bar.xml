@@ -71,7 +71,6 @@
                     android:layout_centerVertical="true"
                     android:cursorVisible="true"
                     android:layout_toEndOf="@+id/lb_search_bar_badge"
-                    android:editable="true"
                     android:background="@null"
                     android:fontFamily="sans-serif"
                     android:focusable="true"

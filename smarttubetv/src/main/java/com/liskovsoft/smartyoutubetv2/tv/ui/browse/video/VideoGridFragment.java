@@ -87,9 +87,7 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
     @Override
     public void onResume() {
         super.onResume();
-        if (ViewUtil.isTvRedesignEnabled(getContext())) {
-            syncGridSelection();
-        }
+        syncGridSelection();
     }
 
     /**

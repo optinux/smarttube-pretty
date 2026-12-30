@@ -41,7 +41,7 @@
             android:includeFontPadding="false"
             android:singleLine="true"
             android:textAlignment="viewStart"
-            android:textColor="@color/tv_on_surface_variant"
+            android:textColor="?attr/m3OnSurfaceVariant"
             android:textSize="14sp"
             android:visibility="gone" />
     </LinearLayout>

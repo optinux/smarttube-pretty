@@ -62,14 +62,30 @@ public class StoryboardManager {
 
     public void clearTargets() {
         RequestManager glide = Glide.with(mContext);
-        for (int i = 0; i < mActiveSheetTargets.size(); i++) {
-            glide.clear(mActiveSheetTargets.valueAt(i));
+        // Snapshot before calling glide.clear() because onLoadCleared() synchronously mutates the SparseArrays.
+        int sheetCount = mActiveSheetTargets.size();
+        CustomTarget<File>[] sheetTargets = sheetCount > 0 ? new CustomTarget[sheetCount] : null;
+        for (int i = 0; i < sheetCount; i++) {
+            sheetTargets[i] = mActiveSheetTargets.valueAt(i);
         }
         mActiveSheetTargets.clear();
-        for (int i = 0; i < mActiveTargets.size(); i++) {
-            glide.clear(mActiveTargets.valueAt(i));
+        if (sheetTargets != null) {
+            for (CustomTarget<File> t : sheetTargets) {
+                glide.clear(t);
+            }
+        }
+
+        int targetCount = mActiveTargets.size();
+        CustomTarget<Bitmap>[] targets = targetCount > 0 ? new CustomTarget[targetCount] : null;
+        for (int i = 0; i < targetCount; i++) {
+            targets[i] = mActiveTargets.valueAt(i);
         }
         mActiveTargets.clear();
+        if (targets != null) {
+            for (CustomTarget<Bitmap> t : targets) {
+                glide.clear(t);
+            }
+        }
     }
 
     public void init(Video video, long lengthMs) {

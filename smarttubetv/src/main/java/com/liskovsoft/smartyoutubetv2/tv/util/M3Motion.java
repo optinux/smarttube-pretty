@@ -181,7 +181,78 @@ public final class M3Motion {
         PressFeedbackListener listener = new PressFeedbackListener(focusedScale);
         PRESS_FEEDBACK.put(view, listener);
         view.setOnTouchListener(listener);
-        view.setOnKeyListener(listener);
+        ensureKeyListenerSlot(view);
+    }
+
+    /**
+     * Installs or clears a single replaceable secondary {@link View.OnKeyListener} (e.g. from a
+     * recycled ViewHolder presenter) without overwriting press feedback or chained listeners.
+     */
+    public static void setSecondaryKeyListener(@Nullable View view, @Nullable View.OnKeyListener secondary) {
+        if (view == null) {
+            return;
+        }
+        Object existing = view.getTag(R.id.m3_chained_key_listener_tag);
+        if (secondary == null) {
+            if (existing instanceof KeyListenerSlot) {
+                ((KeyListenerSlot) existing).secondary = null;
+            }
+            return;
+        }
+        ensureKeyListenerSlot(view).secondary = secondary;
+    }
+
+    /**
+     * Chains an {@link View.OnKeyListener} onto a view without overwriting an existing listener
+     * (e.g. preserving press feedback or D-pad navigation handlers).
+     */
+    public static void chainOnKeyListener(@Nullable View view, @Nullable View.OnKeyListener next) {
+        if (view == null || next == null) {
+            return;
+        }
+        KeyListenerSlot slot = ensureKeyListenerSlot(view);
+        if (next == PRESS_FEEDBACK.get(view) || slot.chained == next) {
+            return;
+        }
+        final View.OnKeyListener prev = slot.chained;
+        slot.chained = prev == null
+                ? next
+                : (v, keyCode, event) -> next.onKey(v, keyCode, event) || prev.onKey(v, keyCode, event);
+    }
+
+    private static KeyListenerSlot ensureKeyListenerSlot(View view) {
+        Object tag = view.getTag(R.id.m3_chained_key_listener_tag);
+        if (tag instanceof KeyListenerSlot) {
+            return (KeyListenerSlot) tag;
+        }
+        KeyListenerSlot slot = new KeyListenerSlot();
+        if (tag instanceof View.OnKeyListener) {
+            slot.chained = (View.OnKeyListener) tag;
+        }
+        view.setTag(R.id.m3_chained_key_listener_tag, slot);
+        view.setOnKeyListener(slot);
+        return slot;
+    }
+
+    private static final class KeyListenerSlot implements View.OnKeyListener {
+        @Nullable View.OnKeyListener secondary;
+        @Nullable View.OnKeyListener chained;
+
+        @Override
+        public boolean onKey(View v, int keyCode, KeyEvent event) {
+            boolean handled = false;
+            PressFeedbackListener press = PRESS_FEEDBACK.get(v);
+            if (press != null) {
+                handled = press.onKey(v, keyCode, event);
+            }
+            if (!handled && secondary != null) {
+                handled = secondary.onKey(v, keyCode, event);
+            }
+            if (!handled && chained != null) {
+                handled = chained.onKey(v, keyCode, event);
+            }
+            return handled;
+        }
     }
 
     private static final class PressFeedbackListener implements View.OnTouchListener, View.OnKeyListener {
@@ -717,6 +788,7 @@ public final class M3Motion {
                 && areAnimationsEnabled(view.getContext());
 
         if (!shouldAnimate) {
+            int prevStrokePx = liveState.hasSurface ? liveState.strokePx : -1;
             liveState.hasSurface = true;
             liveState.fillColor = toFillColor;
             liveState.strokeColor = toStrokeColor;
@@ -725,7 +797,7 @@ public final class M3Motion {
                 liveState.hasCornerRadius = true;
                 liveState.cornerRadiusPx = cornerRadiusPx;
             }
-            applySurfaceStep(view, toFillColor, toStrokeColor, toStrokePx, cornerRadiusPx, resolvedRadii, true);
+            applySurfaceStep(view, toFillColor, toStrokeColor, toStrokePx, prevStrokePx, cornerRadiusPx, resolvedRadii, true);
             if (frameListener != null) {
                 frameListener.onFraction(1f, toFillColor);
             }
@@ -748,11 +820,12 @@ public final class M3Motion {
             int fill = ColorUtils.blendARGB(startFill, toFillColor, t);
             int strokeColor = ColorUtils.blendARGB(startStrokeColor, toStrokeColor, t);
             int strokePx = Math.round(startStrokePx + (toStrokePx - startStrokePx) * t);
+            int prevStrokePx = liveState.hasSurface ? liveState.strokePx : -1;
             liveState.hasSurface = true;
             liveState.fillColor = fill;
             liveState.strokeColor = strokeColor;
             liveState.strokePx = strokePx;
-            applySurfaceStep(view, fill, strokeColor, strokePx, cornerRadiusPx, resolvedRadii, false);
+            applySurfaceStep(view, fill, strokeColor, strokePx, prevStrokePx, cornerRadiusPx, resolvedRadii, false);
             if (frameListener != null) {
                 frameListener.onFraction(t, fill);
             }
@@ -800,6 +873,7 @@ public final class M3Motion {
             int fillColor,
             int strokeColor,
             int strokePx,
+            int prevStrokePx,
             float cornerRadiusPx,
             @Nullable float[] cornerRadiiPx,
             boolean updateRadii) {
@@ -859,11 +933,8 @@ public final class M3Motion {
             bg.setStroke(strokePx, strokeColor);
         } else if (existingBg != bg) {
             bg.setStroke(0, Color.TRANSPARENT);
-        } else {
-            Object prevState = view.getTag(R.id.m3_live_surface_state_tag);
-            if (!(prevState instanceof LiveSurfaceState) || ((LiveSurfaceState) prevState).strokePx != 0) {
-                bg.setStroke(0, Color.TRANSPARENT);
-            }
+        } else if (prevStrokePx != 0) {
+            bg.setStroke(0, Color.TRANSPARENT);
         }
     }
 

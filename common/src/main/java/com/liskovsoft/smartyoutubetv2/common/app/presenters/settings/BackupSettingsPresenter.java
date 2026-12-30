@@ -195,7 +195,6 @@ public class BackupSettingsPresenter extends BasePresenter<Void> {
                     AppDialogUtil.showConfirmationDialog(getContext(), getContext().getString(R.string.app_backup), () -> {
                         mSidebarService.enableSection(MediaGroup.TYPE_SETTINGS, true); // prevent Settings lock
                         backupManager.checkPermAndBackup();
-                        MessageHelpers.showMessage(getContext(), R.string.msg_done);
                     });
                 }));
 

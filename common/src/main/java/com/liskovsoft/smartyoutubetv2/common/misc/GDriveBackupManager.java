@@ -172,19 +172,25 @@ public class GDriveBackupManager {
                     if (names == null)
                         return;
 
-                    // remove old data
-                    for (String dataDir : mDataDirs) {
-                        FileHelpers.delete(dataDir);
-                    }
+                    com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.instance(mContext).prepareForRestore();
+                    try {
+                        // remove old data
+                        for (String dataDir : mDataDirs) {
+                            FileHelpers.delete(dataDir);
+                        }
 
-                    for (String name : names) {
-                        if (name == null)
-                            continue;
+                        for (String name : names) {
+                            if (name == null)
+                                continue;
 
-                        MessageHelpers.showLongMessage(mContext, mContext.getString(R.string.app_restore) + "\n" + name);
+                            MessageHelpers.showLongMessage(mContext, mContext.getString(R.string.app_restore) + "\n" + name);
 
-                        DriveService.getFile(Uri.parse(String.format("%s/%s", backupDir, name)))
-                                .blockingSubscribe(inputStream -> FileHelpers.copy(inputStream, new File(mSharedPrefs, fixAltPackageName(name))));
+                            DriveService.getFile(Uri.parse(String.format("%s/%s", backupDir, name)))
+                                    .blockingSubscribe(inputStream -> FileHelpers.copy(inputStream, new File(mSharedPrefs, fixAltPackageName(name))));
+                        }
+                    } catch (RuntimeException e) {
+                        com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.instance(mContext).resumeWrites();
+                        throw e;
                     }
 
                     // NOTE: Don't restart the app, just kill. The reboot will broke the files.
@@ -207,17 +213,23 @@ public class GDriveBackupManager {
 
                     File sharedPrefs = new File(mSharedPrefs);
 
-                    // remove old data
-                    for (String dataDir : mDataDirs) {
-                        FileHelpers.delete(dataDir);
-                    }
+                    com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.instance(mContext).prepareForRestore();
+                    try {
+                        // remove old data
+                        for (String dataDir : mDataDirs) {
+                            FileHelpers.delete(dataDir);
+                        }
 
-                    if (ZipHelper.hasDirectories(zipFile)) { // the new format, dirs: /files /share_prefs
-                        ZipHelper.unzipToFolder(zipFile, new File(mRootDir));
-                    } else { // the old format: only xml files
-                        ZipHelper.unzipToFolder(zipFile, sharedPrefs);
+                        if (ZipHelper.hasDirectories(zipFile)) { // the new format, dirs: /files /share_prefs
+                            ZipHelper.unzipToFolder(zipFile, new File(mRootDir));
+                        } else { // the old format: only xml files
+                            ZipHelper.unzipToFolder(zipFile, sharedPrefs);
+                        }
+                        fixFileNames(sharedPrefs);
+                    } catch (RuntimeException e) {
+                        com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.instance(mContext).resumeWrites();
+                        throw e;
                     }
-                    fixFileNames(sharedPrefs);
                 })
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(inputStream -> {

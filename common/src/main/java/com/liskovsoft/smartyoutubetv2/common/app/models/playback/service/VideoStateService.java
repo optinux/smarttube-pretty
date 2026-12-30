@@ -42,6 +42,7 @@ public class VideoStateService implements ProfileChangeListener {
             // NOP
         }
     };
+    private final Object mStateLock = new Object();
     private long mSessionStartTimeMs;
 
     private VideoStateService(Context context) {
@@ -51,43 +52,49 @@ public class VideoStateService implements ProfileChangeListener {
         mStates = new CopyOnWriteArrayList<State>() {
             @Override
             public boolean add(State element) {
-                if (element != null && element.video != null) {
-                    State existing = mStatesByVideo.put(element.video, element);
-                    if (existing != null) {
-                        super.remove(existing);
+                synchronized (mStateLock) {
+                    if (element != null && element.video != null) {
+                        State existing = mStatesByVideo.put(element.video, element);
+                        if (existing != null) {
+                            super.remove(existing);
+                        }
+                        if (element.video.videoId != null) {
+                            mStatesByVideoId.put(element.video.videoId, element);
+                        }
+                    } else if (contains(element)) {
+                        super.remove(element);
                     }
-                    if (element.video.videoId != null) {
-                        mStatesByVideoId.put(element.video.videoId, element);
+
+                    if (size() > mMaxStates && size() > 0) {
+                        State evicted = super.remove(0);
+                        unindexEvicted(evicted);
                     }
-                } else if (contains(element)) {
-                    super.remove(element);
-                }
 
-                if (size() > mMaxStates) {
-                    State evicted = super.remove(0);
-                    unindexEvicted(evicted);
+                    return super.add(element);
                 }
-
-                return super.add(element);
             }
 
             @Override
             public boolean addAll(@NonNull Collection<? extends State> c) {
-                if (c.isEmpty()) {
-                    return false;
+                synchronized (mStateLock) {
+                    if (c.isEmpty()) {
+                        return false;
+                    }
+                    boolean added = super.addAll(c);
+                    for (State state : c) {
+                        indexState(state);
+                    }
+                    return added;
                 }
-                boolean added = super.addAll(c);
-                for (State state : c) {
-                    indexState(state);
-                }
-                return added;
             }
 
             @Override
             public void clear() {
-                super.clear();
-                mStatesByVideo.clear();
-                mStatesByVideoId.clear();
+                synchronized (mStateLock) {
+                    super.clear();
+                    mStatesByVideo.clear();
+                    mStatesByVideoId.clear();
+                }
             }
         };
         restoreState();
@@ -147,16 +154,18 @@ public class VideoStateService implements ProfileChangeListener {
     }
 
     public void removeByVideoId(String videoId) {
-        if (videoId != null) {
-            mStatesByVideoId.remove(videoId);
-        }
-        Helpers.removeIf(mStates, state -> {
-            if (state.video != null && Helpers.equals(state.video.videoId, videoId)) {
-                mStatesByVideo.remove(state.video, state);
-                return true;
+        synchronized (mStateLock) {
+            if (videoId != null) {
+                mStatesByVideoId.remove(videoId);
             }
-            return false;
-        });
+            Helpers.removeIf(mStates, state -> {
+                if (state != null && state.video != null && Helpers.equals(state.video.videoId, videoId)) {
+                    mStatesByVideo.remove(state.video, state);
+                    return true;
+                }
+                return false;
+            });
+        }
         persistState();
     }
 
@@ -171,7 +180,6 @@ public class VideoStateService implements ProfileChangeListener {
 
     public void clear() {
         mStates.clear();
-        mStatesByVideoId.clear();
         persistState();
     }
 
@@ -188,41 +196,60 @@ public class VideoStateService implements ProfileChangeListener {
     }
 
     private void restoreState() {
-        mStates.clear();
         String data = mPrefs.getStateUpdaterData();
 
         if (ServiceManagerProvider.isRustPersistenceEnabled() && RustCoreBridge.isAvailable()) {
             HybridVideoStateCodec.DecodedVideoStates decoded =
                     HybridVideoStateCodec.decodeStateUpdaterData(data, mMaxStates + 1);
             if (decoded != null) {
-                mStates.addAll(decoded.states);
-                mIsHistoryBroken = decoded.isHistoryBroken;
-                mSessionStartTimeMs = System.currentTimeMillis();
+                synchronized (mStateLock) {
+                    mStates.clear();
+                    mStates.addAll(decoded.states);
+                    mIsHistoryBroken = decoded.isHistoryBroken;
+                    mSessionStartTimeMs = System.currentTimeMillis();
+                }
                 return;
             }
         }
 
         String[] split = Helpers.splitData(data);
+        String stateBlob = Helpers.parseStr(split, 0);
+        boolean broken = Helpers.parseBoolean(split, 1);
+        if (split != null && split.length == 1 && "true".equals(stateBlob)) {
+            stateBlob = null;
+            broken = true;
+        }
 
-        setStateData(Helpers.parseStr(split, 0));
-        mIsHistoryBroken = Helpers.parseBoolean(split, 1);
-        mSessionStartTimeMs = System.currentTimeMillis();
+        synchronized (mStateLock) {
+            mStates.clear();
+            setStateData(stateBlob);
+            mIsHistoryBroken = broken;
+            mSessionStartTimeMs = System.currentTimeMillis();
+        }
     }
 
     private void persistStateInt() {
+        final List<State> snapshot;
+        final boolean isHistoryBroken;
+        synchronized (mStateLock) {
+            snapshot = new java.util.ArrayList<>(mStates);
+            isHistoryBroken = mIsHistoryBroken;
+        }
+
         if (ServiceManagerProvider.isRustPersistenceEnabled() && RustCoreBridge.isAvailable()) {
-            String encoded = HybridVideoStateCodec.encodeStateUpdaterData(mStates, mIsHistoryBroken);
+            String encoded = HybridVideoStateCodec.encodeStateUpdaterData(snapshot, isHistoryBroken);
             if (encoded != null) {
                 mPrefs.setStateUpdaterData(encoded);
                 return;
             }
         }
 
-        if (mIsHistoryBroken) {
-            mPrefs.setStateUpdaterData(Helpers.mergeData(getStateData(), mIsHistoryBroken));
+        String stateData = getStateData(snapshot);
+        if (isHistoryBroken) {
+            mPrefs.setStateUpdaterData(Helpers.mergeData(stateData.isEmpty() ? " " : stateData, true));
         } else {
             // Eliminate additional string creation with the merge
-            mPrefs.setStateUpdaterData(getStateData());
+            mPrefs.setStateUpdaterData(stateData);
         }
     }
 
@@ -336,10 +363,10 @@ public class VideoStateService implements ProfileChangeListener {
         }
     }
 
-    private String getStateData() {
+    private String getStateData(List<State> states) {
         StringBuilder sb = new StringBuilder();
 
-        for (State state : mStates) {
+        for (State state : states) {
             if (sb.length() != 0) {
                 sb.append(DELIM);
             }

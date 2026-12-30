@@ -76,7 +76,7 @@ public class Phase5ParityTest {
             sb.append(state);
         }
         String data = sb.toString();
-        return isHistoryBroken ? Helpers.mergeData(data, true) : data;
+        return isHistoryBroken ? Helpers.mergeData(data.isEmpty() ? " " : data, true) : data;
     }
 
     @Test

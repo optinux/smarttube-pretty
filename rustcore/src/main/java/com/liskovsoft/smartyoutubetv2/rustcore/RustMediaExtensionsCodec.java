@@ -9,7 +9,7 @@ import com.liskovsoft.smartyoutubetv2.rustcore.model.RustSponsorSegment;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
+import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,6 +20,7 @@ public final class RustMediaExtensionsCodec {
     private static final int CACHE_MISS = 0;
     private static final int CACHE_NEGATIVE_HIT = 1;
     private static final int CACHE_HIT = 2;
+    private static final Charset UTF_8 = Charset.forName("UTF-8");
 
     private RustMediaExtensionsCodec() {
     }
@@ -115,47 +116,65 @@ public final class RustMediaExtensionsCodec {
             }
             long startMs = buf.getLong();
             long endMs = buf.getLong();
-            String category = readOptString(buf);
-            String action = readOptString(buf);
-            result.add(new RustSponsorSegment(startMs, endMs, category, action));
+            StringResult category = readOptStringResult(buf);
+            StringResult action = readOptStringResult(buf);
+            if (category == null || action == null) {
+                return null;
+            }
+            result.add(new RustSponsorSegment(startMs, endMs, category.value, action.value));
         }
         return result;
     }
 
     @Nullable
     private static RustDeArrowData readDeArrow(ByteBuffer buf) {
-        String videoId = readOptString(buf);
-        String title = readOptString(buf);
-        String thumbnailUrl = readOptString(buf);
-        return new RustDeArrowData(videoId, title, thumbnailUrl);
+        StringResult videoId = readOptStringResult(buf);
+        StringResult title = readOptStringResult(buf);
+        StringResult thumbnailUrl = readOptStringResult(buf);
+        if (videoId == null || title == null || thumbnailUrl == null) {
+            return null;
+        }
+        return new RustDeArrowData(videoId.value, title.value, thumbnailUrl.value);
     }
 
     @Nullable
     private static RustDislikeData readDislike(ByteBuffer buf) {
-        String videoId = readOptString(buf);
-        String likeCount = readOptString(buf);
-        String dislikeCount = readOptString(buf);
-        if (buf.remaining() < 8) {
+        StringResult videoId = readOptStringResult(buf);
+        StringResult likeCount = readOptStringResult(buf);
+        StringResult dislikeCount = readOptStringResult(buf);
+        if (videoId == null || likeCount == null || dislikeCount == null || buf.remaining() < 8) {
             return null;
         }
         long viewCount = buf.getLong();
-        return new RustDislikeData(videoId, likeCount, dislikeCount, viewCount);
+        return new RustDislikeData(videoId.value, likeCount.value, dislikeCount.value, viewCount);
+    }
+
+    private static final class StringResult {
+        @Nullable
+        final String value;
+
+        StringResult(@Nullable String value) {
+            this.value = value;
+        }
     }
 
     @Nullable
-    private static String readOptString(ByteBuffer buf) {
+    private static StringResult readOptStringResult(ByteBuffer buf) {
         if (buf.remaining() < 4) {
             return null;
         }
         int len = buf.getInt();
-        if (len < 0 || len > buf.remaining()) {
+        if (len < 0) {
+            return new StringResult(null);
+        }
+        if (len > buf.remaining()) {
             return null;
         }
         if (len == 0) {
-            return "";
+            return new StringResult("");
         }
-        String value = new String(buf.array(), buf.arrayOffset() + buf.position(), len, StandardCharsets.UTF_8);
+        String value = new String(buf.array(), buf.arrayOffset() + buf.position(), len, UTF_8);
         buf.position(buf.position() + len);
-        return value;
+        return new StringResult(value);
     }
 }

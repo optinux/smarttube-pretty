@@ -451,33 +451,7 @@ public class VideoGroup {
     }
 
     private void appendPage(List<MediaItem> items) {
-        boolean useRustBatch = items.size() >= 2
-                && ServiceManagerProvider.isRustChannelFilterEnabled()
-                && RustCoreBridge.isAvailable()
-                && !BlockedChannelData.instance(GlobalPreferences.context()).isEmpty();
-
         if (mVideos == null || mVideos.isEmpty() || items.size() <= 1) {
-            if (useRustBatch) {
-                List<Video> page = new ArrayList<>(items.size());
-                for (MediaItem item : items) {
-                    page.add(Video.from(item));
-                }
-                byte[] blockedMask = HybridChannelFilter.filterBlockedVideos(page);
-                if (blockedMask != null && blockedMask.length == page.size()) {
-                    for (int i = 0; i < page.size(); i++) {
-                        Video video = page.get(i);
-                        if (blockedMask[i] != 0) {
-                            continue;
-                        }
-                        if (mVideoSet != null ? mVideoSet.contains(video) : (mVideos != null && mVideos.contains(video))) {
-                            continue;
-                        }
-                        int size = getSize();
-                        tryAdd(size != -1 ? size : 0, video, true);
-                    }
-                    return;
-                }
-            }
             for (MediaItem item : items) {
                 add(Video.from(item));
             }
@@ -501,29 +475,8 @@ public class VideoGroup {
             }
         }
 
-        if (useRustBatch) {
-            List<Video> candidates = new ArrayList<>();
-            for (Video video : page) {
-                if (pending.contains(video)) {
-                    candidates.add(video);
-                }
-            }
-            byte[] blockedMask = HybridChannelFilter.filterBlockedVideos(candidates);
-            if (blockedMask != null && blockedMask.length == candidates.size()) {
-                for (int i = 0; i < candidates.size(); i++) {
-                    if (blockedMask[i] != 0) {
-                        continue;
-                    }
-                    Video video = candidates.get(i);
-                    if (pending.contains(video) && tryAdd(mVideos.size(), video, true)) {
-                        pending.remove(video);
-                    }
-                }
-                return;
-            }
-        }
-
-        // Check filters only for new videos. A hidden copy must not take the place of a later visible one.
+        // Check filters directly via lock-free O(1) Java HashSet indices without redundant JNI marshaling.
+        // A hidden copy must not take the place of a later visible one.
         for (Video video : page) {
             if (pending.contains(video) && tryAdd(mVideos.size(), video, false)) {
                 pending.remove(video);

@@ -171,7 +171,7 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
                 customLabel,
                 option -> {
                     settingsPresenter.closeDialog();
-                    Utils.postDelayed(() -> AccentColorPickerDialog.show(getContext(), currentAccent, newColor -> {
+                    Utils.postDelayed(() -> AccentColorPickerDialog.show(getContext(), mMainUIData.getAccentColor(), newColor -> {
                         mMainUIData.setAccentColor(newColor);
                         MessageHelpers.showLongMessage(getContext(), R.string.msg_restart_app);
                     }), 150);

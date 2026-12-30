@@ -322,30 +322,35 @@ public final class RustCoreBridge {
             if (sLoadAttempted) {
                 return sLoaded;
             }
-            sLoadAttempted = true;
-
-            int sdkInt = getAndroidSdkInt();
-            if (sdkInt > 0 && sdkInt < MIN_SUPPORTED_API) {
-                sLoadError = "Android API " + sdkInt + " < " + MIN_SUPPORTED_API;
-                sLoaded = false;
-                return false;
-            }
 
             try {
-                String hostLibDir = System.getProperty(HOST_LIB_DIR_PROP);
-                if (hostLibDir != null && !hostLibDir.isEmpty()) {
-                    File libFile = new File(hostLibDir, System.mapLibraryName(LIB_NAME));
-                    System.load(libFile.getAbsolutePath());
-                } else {
-                    System.loadLibrary(LIB_NAME);
+                int sdkInt = getAndroidSdkInt();
+                if (sdkInt > 0 && sdkInt < MIN_SUPPORTED_API) {
+                    sLoadError = "Android API " + sdkInt + " < " + MIN_SUPPORTED_API;
+                    sLoaded = false;
+                    return false;
                 }
-                sLoaded = true;
-                sLoadError = null;
-            } catch (LinkageError | SecurityException e) {
-                sLoaded = false;
-                sLoadError = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+
+                try {
+                    String hostLibDir = System.getProperty(HOST_LIB_DIR_PROP);
+                    if (hostLibDir != null && !hostLibDir.isEmpty()) {
+                        File libFile = new File(hostLibDir, System.mapLibraryName(LIB_NAME));
+                        System.load(libFile.getAbsolutePath());
+                    } else {
+                        System.loadLibrary(LIB_NAME);
+                    }
+                    sLoaded = true;
+                    sLoadError = null;
+                } catch (LinkageError | SecurityException e) {
+                    sLoaded = false;
+                    sLoadError = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                }
+                return sLoaded;
+            } finally {
+                // Publish sLoadAttempted only after sLoaded and sLoadError are written so concurrent
+                // callers block on the monitor instead of observing an incomplete load as disabled.
+                sLoadAttempted = true;
             }
-            return sLoaded;
         }
     }
 

@@ -195,8 +195,10 @@ fn read_representation(
     self_closing: bool,
     adapt_mime: Option<&str>,
 ) -> Option<ParsedMpdFormat> {
-    let mut item = ParsedMpdFormat::default();
-    item.itag = find_attr(attrs, "id").map(str::to_owned);
+    let mut item = ParsedMpdFormat {
+        itag: find_attr(attrs, "id").map(str::to_owned),
+        ..Default::default()
+    };
     let codecs = find_attr(attrs, "codecs").unwrap_or("null");
     let mime_prefix = adapt_mime.unwrap_or("null");
     item.mime_type = Some(format!("{};+codecs=\"{}\"", mime_prefix, codecs));

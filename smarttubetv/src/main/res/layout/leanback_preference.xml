@@ -71,7 +71,7 @@
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif"
             android:textColor="?attr/m3OnSurfaceVariant"
-            android:textSize="13sp"
+            android:textSize="14sp"
             android:maxLines="4" />
         <Space android:layout_width="0dp" android:layout_height="@dimen/lb_preference_item_text_space_bottom" />
     </LinearLayout>

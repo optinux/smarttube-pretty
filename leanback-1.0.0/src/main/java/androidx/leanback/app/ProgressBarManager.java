@@ -37,6 +37,7 @@ public final class ProgressBarManager {
     boolean mEnableProgressBar = true;
     boolean mUserProvidedProgressBar;
     boolean mIsShowing;
+    private int mPrimaryColorOverride;
 
     private Runnable runnable = new Runnable() {
         @Override
@@ -57,7 +58,7 @@ public final class ProgressBarManager {
                     progressBarParams.gravity = Gravity.CENTER;
                     rootView.addView(mProgressBarView, progressBarParams);
                     animateShow(mProgressBarView);
-                } else if (mUserProvidedProgressBar) {
+                } else {
                     mProgressBarView.setVisibility(View.VISIBLE);
                     animateShow(mProgressBarView);
                 }
@@ -65,9 +66,16 @@ public final class ProgressBarManager {
         }
     };
 
-    private static void applyPrimaryTint(ProgressBar progressBar) {
+    public void setPrimaryColorOverride(int color) {
+        mPrimaryColorOverride = color;
+        if (mProgressBarView instanceof ProgressBar) {
+            applyPrimaryTint((ProgressBar) mProgressBarView);
+        }
+    }
+
+    private void applyPrimaryTint(ProgressBar progressBar) {
         Context context = progressBar.getContext();
-        int tintColor = resolvePrimaryColor(context);
+        int tintColor = mPrimaryColorOverride != 0 ? mPrimaryColorOverride : resolvePrimaryColor(context);
         if (tintColor == 0) {
             return;
         }
@@ -165,6 +173,11 @@ public final class ProgressBarManager {
     public void show() {
         if (mEnableProgressBar) {
             mIsShowing = true;
+            mHandler.removeCallbacks(runnable);
+            if (mProgressBarView != null) {
+                cancelAlphaAnimator();
+                mProgressBarView.animate().cancel();
+            }
             mHandler.postDelayed(runnable, mInitialDelay);
         }
     }

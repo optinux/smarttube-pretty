@@ -245,29 +245,32 @@ public class ListRowPresenter extends RowPresenter {
             if (mShadowOverlayHelper != null) {
                 mShadowOverlayHelper.onViewCreated(viewHolder.itemView);
             }
-            viewHolder.mHolder.view.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    BaseOnItemViewClickedListener listener = mRowViewHolder.getOnItemViewClickedListener();
-                    if (listener != null) {
-                        ItemBridgeAdapter.ViewHolder ibh = (ItemBridgeAdapter.ViewHolder)
-                                mRowViewHolder.mGridView.getChildViewHolder(viewHolder.itemView);
-                        listener.onItemClicked(viewHolder.mHolder,
-                                ibh != null ? ibh.mItem : viewHolder.mItem,
-                                mRowViewHolder, (ListRow) mRowViewHolder.mRow);
-                    }
-                }
-            });
         }
 
         @Override
         public void onBind(final ItemBridgeAdapter.ViewHolder viewHolder) {
-            // Click listener is attached once in onCreate to avoid per-bind allocations.
+            if (mRowViewHolder.getOnItemViewClickedListener() != null) {
+                viewHolder.mHolder.view.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        BaseOnItemViewClickedListener listener = mRowViewHolder.getOnItemViewClickedListener();
+                        if (listener != null) {
+                            ItemBridgeAdapter.ViewHolder ibh = (ItemBridgeAdapter.ViewHolder)
+                                    mRowViewHolder.mGridView.getChildViewHolder(viewHolder.itemView);
+                            listener.onItemClicked(viewHolder.mHolder,
+                                    ibh != null ? ibh.mItem : viewHolder.mItem,
+                                    mRowViewHolder, (ListRow) mRowViewHolder.mRow);
+                        }
+                    }
+                });
+            }
         }
 
         @Override
         public void onUnbind(ItemBridgeAdapter.ViewHolder viewHolder) {
-            // Preserve click/touch listeners (e.g. M3Motion press feedback) across recycles.
+            if (mRowViewHolder.getOnItemViewClickedListener() != null) {
+                viewHolder.mHolder.view.setOnClickListener(null);
+            }
         }
 
         @Override

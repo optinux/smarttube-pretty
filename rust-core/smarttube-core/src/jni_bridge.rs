@@ -1,5 +1,5 @@
 use jni::objects::{JByteArray, JClass, JLongArray, JString};
-use jni::sys::{jboolean, jbyteArray, jchar, jfloat, jint, jintArray, jlong, jstring, JNI_TRUE};
+use jni::sys::{jboolean, jbyteArray, jchar, jfloat, jint, jintArray, jlong, jstring};
 use jni::JNIEnv;
 
 use crate::{
@@ -40,7 +40,11 @@ fn read_longs(env: &JNIEnv<'_>, input: &JLongArray<'_>) -> Option<Vec<i64>> {
     if input.is_null() {
         return None;
     }
-    let len = env.get_array_length(input).ok()? as usize;
+    let raw_len = env.get_array_length(input).ok()?;
+    if raw_len < 0 {
+        return None;
+    }
+    let len = raw_len as usize;
     let mut out = vec![0i64; len];
     if len > 0 {
         env.get_long_array_region(input, 0, &mut out).ok()?;
@@ -194,7 +198,7 @@ pub extern "system" fn Java_com_liskovsoft_smartyoutubetv2_rustcore_RustCoreBrid
     let matched = sponsorblock::match_segments(
         position_ms,
         speed,
-        full_match == JNI_TRUE,
+        full_match != 0,
         &starts,
         &ends,
         &skip,

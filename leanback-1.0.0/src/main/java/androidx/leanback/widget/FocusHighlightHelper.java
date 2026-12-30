@@ -159,7 +159,7 @@ public class FocusHighlightHelper {
             if (tag instanceof FocusAnimator) {
                 FocusAnimator animator = (FocusAnimator) tag;
                 animator.endAnimation();
-                if (!view.isFocused() && !view.isSelected()) {
+                if (!view.isFocused()) {
                     animator.setFocusLevels(0f, 0f);
                 }
             }

@@ -20,6 +20,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.view.ViewCompat;
 
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
@@ -252,7 +253,7 @@ public class M3QuickToggleRow extends LinearLayout {
     }
 
     public void setIcon(@DrawableRes int resId) {
-        if (resId > 0) {
+        if (resId != 0) {
             mIconView.setImageDrawable(ContextCompat.getDrawable(getContext(), resId));
             mIconView.setVisibility(VISIBLE);
             M3Motion.setImageTint(mIconView, hasFocus() ? mOnSecondaryContainer : mOnSurfaceVariant);
@@ -264,6 +265,7 @@ public class M3QuickToggleRow extends LinearLayout {
     private M3Switch ensureSwitch() {
         if (mSwitch == null) {
             mSwitch = new M3Switch(getContext());
+            mSwitch.setDuplicateParentStateEnabled(true);
             int trailingIdx = indexOfChild(mTrailingIcon);
             addView(mSwitch, trailingIdx >= 0 ? trailingIdx : getChildCount());
         }
@@ -311,12 +313,15 @@ public class M3QuickToggleRow extends LinearLayout {
         mTrailingAccentTint = false;
         mTrailingIcon.setImageDrawable(ContextCompat.getDrawable(getContext(), R.drawable.ic_m3_chevron_right));
         mTrailingIcon.setVisibility(VISIBLE);
+        boolean isRtl = ViewCompat.getLayoutDirection(this) == ViewCompat.LAYOUT_DIRECTION_RTL;
+        mTrailingIcon.setScaleX(isRtl ? -1f : 1f);
         M3Motion.setImageTint(mTrailingIcon, hasFocus() ? mOnSecondaryContainer : mOnSurfaceVariant);
         setExpandedIndicator(expanded, false);
     }
 
     public void setExpandedIndicator(boolean expanded, boolean animate) {
-        float targetRotation = expanded ? 90f : 0f;
+        boolean isRtl = ViewCompat.getLayoutDirection(this) == ViewCompat.LAYOUT_DIRECTION_RTL;
+        float targetRotation = expanded ? (isRtl ? -90f : 90f) : 0f;
         mTrailingIcon.animate().cancel();
         if (animate && M3Motion.areAnimationsEnabled(getContext())) {
             mTrailingIcon.animate()
@@ -345,8 +350,9 @@ public class M3QuickToggleRow extends LinearLayout {
         }
         mValuePill.setVisibility(GONE);
         mTrailingIcon.setRotation(0f);
+        mTrailingIcon.setScaleX(1f);
         mTrailingAccentTint = accentTint;
-        if (resId > 0) {
+        if (resId != 0) {
             boolean wasHidden = mTrailingIcon.getVisibility() != VISIBLE;
             mTrailingIcon.setImageDrawable(ContextCompat.getDrawable(getContext(), resId));
             mTrailingIcon.setVisibility(VISIBLE);
@@ -380,12 +386,11 @@ public class M3QuickToggleRow extends LinearLayout {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (mStepListener != null) {
-            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            boolean isRtl = ViewCompat.getLayoutDirection(this) == ViewCompat.LAYOUT_DIRECTION_RTL;
+            int forwardKey = isRtl ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT;
+            if (keyCode == forwardKey) {
                 mStepListener.onStep(1);
                 return true;
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                return super.onKeyDown(keyCode, event);
             }
         }
         return super.onKeyDown(keyCode, event);

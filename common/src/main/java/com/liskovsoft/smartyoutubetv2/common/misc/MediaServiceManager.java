@@ -114,7 +114,11 @@ public class MediaServiceManager implements OnAccountChange {
         mNotificationsService = service.getNotificationsService();
 
         mSignInService.addOnAccountChange(this);
-        Log.d(TAG, "Rust core status: %s", RustCoreBridge.isAvailable() ? RustCoreBridge.healthCheck() : ("disabled/unavailable: " + RustCoreBridge.getLoadError()));
+        // Defer native library loading off the main UI thread during cold startup.
+        RxHelper.runAsync(() -> Log.d(TAG, "Rust core status: %s",
+                RustCoreBridge.isAvailable()
+                        ? RustCoreBridge.healthCheck()
+                        : ("disabled/unavailable: " + RustCoreBridge.getLoadError())));
     }
 
     public static MediaServiceManager instance() {

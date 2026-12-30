@@ -107,9 +107,11 @@ public class LiveChatView extends com.stfalcon.chatkit.messages.MessagesList {
             mPendingItems.clear();
             return;
         }
+        List<ChatItemMessage> batch = new ArrayList<>(mPendingItems.size());
         for (int i = 0; i < mPendingItems.size(); i++) {
-            mAdapter.addToStart(ChatItemMessage.from(mPendingItems.get(i)), i == mPendingItems.size() - 1);
+            batch.add(ChatItemMessage.from(mPendingItems.get(i)));
         }
+        mAdapter.addBatchToStart(batch, true);
         mPendingItems.clear();
     }
 

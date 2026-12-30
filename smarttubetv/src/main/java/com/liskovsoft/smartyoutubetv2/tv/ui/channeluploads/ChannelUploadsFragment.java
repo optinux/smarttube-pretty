@@ -107,9 +107,7 @@ public class ChannelUploadsFragment extends VideoGridFragment implements Channel
 
         if (!mIsFragmentCreated) {
             mChannelUploadsPresenter.onViewResumed();
-            if (ViewUtil.isTvRedesignEnabled(getContext())) {
-                restoreFocusIfNeeded();
-            }
+            restoreFocusIfNeeded();
         }
 
         mIsFragmentCreated = false;

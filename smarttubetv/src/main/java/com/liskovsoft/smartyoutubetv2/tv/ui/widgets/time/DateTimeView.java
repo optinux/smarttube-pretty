@@ -48,7 +48,7 @@ public class DateTimeView extends TextView implements TickleListener {
     }
 
     private void updateListener() {
-        boolean shouldListen = mAttached && isShown();
+        boolean shouldListen = mAttached && getWindowVisibility() == VISIBLE && isShown();
         if (shouldListen && !mRegistered) {
             mRegistered = true;
             mTickleManager.addListener(this);
@@ -67,6 +67,14 @@ public class DateTimeView extends TextView implements TickleListener {
     @Override
     protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
         super.onVisibilityChanged(changedView, visibility);
+        if (mTickleManager != null) {
+            updateListener();
+        }
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
         if (mTickleManager != null) {
             updateListener();
         }

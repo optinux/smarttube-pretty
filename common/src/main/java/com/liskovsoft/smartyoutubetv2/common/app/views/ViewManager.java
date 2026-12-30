@@ -303,6 +303,7 @@ public class ViewManager {
 
     public void clearCaches() {
         ServiceManagerProvider.instance().invalidateCache();
+        com.liskovsoft.smartyoutubetv2.rustcore.RustCoreBridge.clearMediaExtensionsCache();
         // Note, also deletes cached flags (internal cache)
         // Note, deletes cached apks (external cache)
         FileHelpers.deleteCache(mContext);
@@ -333,13 +334,21 @@ public class ViewManager {
             // Do reset state because the app should continue to run in the background.
             // NOTE: Don't rely on MotherActivity.onDestroy() because activity can be killed silently.
             RxHelper.runAsync(() -> {
-                clearCaches();
-                SplashPresenter.unhold();
-                BrowsePresenter.unhold();
-                AppUpdatePresenter.unhold();
-                MotherActivity.invalidate();
-                runOnFinish();
-                mIsMoveToBackEnabled = false;
+                try {
+                    clearCaches();
+                } catch (Throwable ignored) {
+                }
+            }, 1_000);
+            Utils.postDelayed(() -> {
+                try {
+                    SplashPresenter.unhold();
+                    BrowsePresenter.unhold();
+                    AppUpdatePresenter.unhold();
+                    MotherActivity.invalidate();
+                    runOnFinish();
+                } finally {
+                    mIsMoveToBackEnabled = false;
+                }
             }, 1_000);
         }
     }

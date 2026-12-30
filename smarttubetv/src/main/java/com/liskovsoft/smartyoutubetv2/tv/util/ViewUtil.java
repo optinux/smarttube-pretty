@@ -2,6 +2,7 @@ package com.liskovsoft.smartyoutubetv2.tv.util;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Outline;
@@ -21,6 +22,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import androidx.annotation.RequiresApi;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.leanback.widget.FocusHighlight;
@@ -267,7 +269,7 @@ public class ViewUtil {
         }
         if (itemsContainer instanceof VerticalGridView) {
             float itemCornerRadius = context.getResources().getDimension(R.dimen.m3_card_small_corner_radius);
-            int focusStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+            int focusStrokePx = getTvFocusStrokePx(context);
             int restingFill = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     getThemeColor(context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high), 140);
             int focusedFill = androidx.core.graphics.ColorUtils.setAlphaComponent(
@@ -551,6 +553,7 @@ public class ViewUtil {
         }
     }
 
+    @RequiresApi(21)
     private static final class OutlineCompat {
         private static final int MAX_CACHE_SIZE = 32;
         private static final SparseArray<ViewOutlineProvider> CACHE = new SparseArray<>(16);
@@ -579,6 +582,28 @@ public class ViewUtil {
                 view.setClipToOutline(true);
             }
         }
+    }
+
+    public static boolean isActivityDestroyed(Context context) {
+        if (context == null) {
+            return true;
+        }
+        Context cur = context;
+        while (cur instanceof ContextWrapper) {
+            if (cur instanceof Activity) {
+                Activity activity = (Activity) cur;
+                if (activity.isFinishing()) {
+                    return true;
+                }
+                return VERSION.SDK_INT >= 17 && activity.isDestroyed();
+            }
+            Context next = ((ContextWrapper) cur).getBaseContext();
+            if (next == cur) {
+                break;
+            }
+            cur = next;
+        }
+        return false;
     }
 
     /**

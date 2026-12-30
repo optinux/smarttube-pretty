@@ -54,7 +54,6 @@ public final class AccentColorPickerDialog {
         int startColor = initialColor != 0 ? (initialColor | 0xFF000000) : 0xFF56D6E8;
         final float[] hsl = new float[3];
         ColorUtils.colorToHSL(startColor, hsl);
-        hsl[1] = Math.max(0.10f, hsl[1]);
         hsl[2] = Math.max(0.20f, Math.min(0.90f, hsl[2]));
 
         AlertDialog.Builder builder = new AlertDialog.Builder(context, R.style.AppDialog);
@@ -139,9 +138,15 @@ public final class AccentColorPickerDialog {
                     lightSeek.setProgressTintList(tint);
                     lightSeek.setThumbTintList(tint);
                 } else {
-                    hueSeek.getProgressDrawable().setColorFilter(derived.primary, PorterDuff.Mode.SRC_IN);
-                    satSeek.getProgressDrawable().setColorFilter(derived.primary, PorterDuff.Mode.SRC_IN);
-                    lightSeek.getProgressDrawable().setColorFilter(derived.primary, PorterDuff.Mode.SRC_IN);
+                    if (hueSeek.getProgressDrawable() != null) {
+                        hueSeek.getProgressDrawable().setColorFilter(derived.primary, PorterDuff.Mode.SRC_IN);
+                    }
+                    if (satSeek.getProgressDrawable() != null) {
+                        satSeek.getProgressDrawable().setColorFilter(derived.primary, PorterDuff.Mode.SRC_IN);
+                    }
+                    if (lightSeek.getProgressDrawable() != null) {
+                        lightSeek.getProgressDrawable().setColorFilter(derived.primary, PorterDuff.Mode.SRC_IN);
+                    }
                 }
             }
 
@@ -232,7 +237,7 @@ public final class AccentColorPickerDialog {
                     hsl[2] = (progress + LIGHTNESS_MIN) / 100f;
                 }
                 refreshPreview.run();
-                if (!hexInput.hasFocus()) {
+                if (fromUser || !hexInput.hasFocus()) {
                     updatingFromCode[0] = true;
                     hexInput.setText(ThemePaletteHelper.formatHex(ColorUtils.HSLToColor(hsl)));
                     updatingFromCode[0] = false;
