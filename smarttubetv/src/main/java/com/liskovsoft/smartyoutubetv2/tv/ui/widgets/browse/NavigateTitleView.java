@@ -72,6 +72,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
     private ViewGroup mStartGroup;
     private View mEndGroup;
     private int mDefaultPipMaxWidthPx;
+    private int mPipBubbleHeightPx;
     private int mSearchVisibility = View.INVISIBLE;
     private int mBrandingVisibility = View.INVISIBLE;
     private M3ClockView mGlobalClockContainer;
@@ -112,39 +113,29 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
 
     @Override
     public View focusSearch(View focused, int direction) {
-        View nextFoundFocusableViewInLayout = null;
-
-        // Only concerned about focusing left and right at the moment
-        if (direction == View.FOCUS_LEFT || direction == View.FOCUS_RIGHT) {
-
-            // Try to find the next focusable item in this layout for the supplied direction
-            int nextFoundFocusableViewInLayoutId = -1;
-            switch(direction) {
-                case View.FOCUS_LEFT :
-                    nextFoundFocusableViewInLayoutId = focused.getNextFocusLeftId();
+        // Only concerned about focusing left and right within the title bar
+        if (focused != null && (direction == View.FOCUS_LEFT || direction == View.FOCUS_RIGHT)) {
+            View current = focused;
+            for (int step = 0; step < 8; step++) {
+                int nextId = direction == View.FOCUS_LEFT
+                        ? current.getNextFocusLeftId()
+                        : current.getNextFocusRightId();
+                if (nextId == View.NO_ID) {
                     break;
-                case View.FOCUS_RIGHT :
-                    nextFoundFocusableViewInLayoutId = focused.getNextFocusRightId();
+                }
+                View next = findViewById(nextId);
+                if (next == null || next == focused || next == current) {
                     break;
-            }
-
-            // View id for next focus direction found....get the View
-            if (nextFoundFocusableViewInLayoutId != -1) {
-                nextFoundFocusableViewInLayout = findViewById(nextFoundFocusableViewInLayoutId);
+                }
+                if (next.getVisibility() == View.VISIBLE && next.isFocusable() && next.isEnabled()) {
+                    return next;
+                }
+                current = next;
             }
         }
 
-        //  Return the found View in the layout if it's focusable
-        if (nextFoundFocusableViewInLayout != null && nextFoundFocusableViewInLayout != focused && nextFoundFocusableViewInLayout.isFocusable()) {
-            if (nextFoundFocusableViewInLayout.getVisibility() == View.VISIBLE) {
-                return nextFoundFocusableViewInLayout;
-            } else {
-                return focusSearch(nextFoundFocusableViewInLayout, direction);
-            }
-        } else {
-            // No focusable view found in layout...propagate to super (should invoke the BrowseFrameLayout.OnFocusSearchListener
-            return super.focusSearch(focused, direction);
-        }
+        // No focusable view found in layout...propagate to super (should invoke the BrowseFrameLayout.OnFocusSearchListener)
+        return super.focusSearch(focused, direction);
     }
 
     @Override
@@ -154,7 +145,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         }
         // Gives focus to the SearchOrb first....if not...default to normal descendant focus search
         View searchView = getSearchAffordanceView();
-        if (searchView != null && searchView.getVisibility() == View.VISIBLE && searchView.isFocusable() && searchView.requestFocus()) {
+        if (searchView != null && searchView.getVisibility() == View.VISIBLE && searchView.isFocusable() && searchView.isEnabled() && searchView.requestFocus()) {
             return true;
         }
         return super.onRequestFocusInDescendants(direction, previouslyFocusedRect);
@@ -193,10 +184,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
             mLanguageView.setVisibility(mSearchVisibility);
         }
 
-        if (mExitPip != null && (PlaybackPresenter.instance(getContext()).isRunningInBackground() || mSearchVisibility != View.VISIBLE)) {
-            mExitPip.setVisibility(mSearchVisibility);
-            mPipTitle.setVisibility(mSearchVisibility);
-        }
+        syncPipViews();
 
         if (mIsGlobalClockEnabled) {
             if (mGlobalClockContainer != null) {
@@ -332,17 +320,32 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         int outlineVariant = ViewUtil.getThemeColor(getContext(), R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
         float pillRadius = getResources().getDimension(R.dimen.m3_pill_corner_radius);
         int hairlinePx = getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
-        int padH = Math.round(14 * density);
-        int padV = Math.round(6 * density);
+        int pipBubbleHeightPx = tvRedesign
+                ? Math.round(48f * density)
+                : getResources().getDimensionPixelSize(R.dimen.lb_search_orb_size);
+        mPipBubbleHeightPx = pipBubbleHeightPx;
+        int padH = Math.round(18 * density);
+        int padV = Math.round(8 * density);
 
+        mPipTitle.setFocusable(false);
+        mPipTitle.setFocusableInTouchMode(false);
+        mPipTitle.setClickable(false);
         mPipTitle.setTextColor(onSurface);
+        mPipTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+        mPipTitle.setIncludeFontPadding(false);
+        mPipTitle.setSingleLine(true);
+        mPipTitle.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        ViewGroup.LayoutParams pipTitleLp = mPipTitle.getLayoutParams();
+        if (pipTitleLp != null && pipTitleLp.height != pipBubbleHeightPx) {
+            pipTitleLp.height = pipBubbleHeightPx;
+            mPipTitle.setLayoutParams(pipTitleLp);
+        }
+        mPipTitle.setMinHeight(pipBubbleHeightPx);
+        mPipTitle.setMinimumHeight(pipBubbleHeightPx);
+        mPipTitle.setMinWidth(pipBubbleHeightPx);
         if (tvRedesign) {
-            mDefaultPipMaxWidthPx = Math.round(280f * density);
-            mPipTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+            mDefaultPipMaxWidthPx = Math.round(320f * density);
             mPipTitle.setMaxWidth(mDefaultPipMaxWidthPx);
-            mPipTitle.setIncludeFontPadding(false);
-            mPipTitle.setSingleLine(true);
-            mPipTitle.setGravity(Gravity.CENTER_VERTICAL);
         } else {
             int currentMax = mPipTitle.getMaxWidth();
             mDefaultPipMaxWidthPx = currentMax > 0
@@ -594,8 +597,15 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
                 int vis = showBrowseItems ? View.VISIBLE : View.INVISIBLE;
                 mExitPip.setVisibility(vis);
                 mExitPip.setAlpha(fadeAlpha);
-                mPipTitle.setVisibility(vis);
-                mPipTitle.setAlpha(fadeAlpha);
+                if (!TextUtils.isEmpty(mPipTitle.getText())) {
+                    mPipTitle.setVisibility(vis);
+                    mPipTitle.setAlpha(fadeAlpha);
+                } else {
+                    mPipTitle.setVisibility(View.GONE);
+                }
+            } else {
+                mExitPip.setVisibility(View.GONE);
+                mPipTitle.setVisibility(View.GONE);
             }
         }
 
@@ -686,7 +696,9 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
             return;
         }
 
-        int minWidthPx = Math.round(48f * getResources().getDisplayMetrics().density);
+        int minWidthPx = mPipBubbleHeightPx > 0
+                ? mPipBubbleHeightPx
+                : Math.round(48f * getResources().getDisplayMetrics().density);
         int targetMax = Math.max(minWidthPx, Math.min(mDefaultPipMaxWidthPx, available));
         if (targetMax != mPipTitle.getMaxWidth()) {
             mPipTitle.setMaxWidth(targetMax);
@@ -715,17 +727,32 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         return !title.isEmpty() ? title : author;
     }
 
-    private void applyPipParameters() {
-        if (mExitPip != null) {
-            int newVisibility = PlaybackPresenter.instance(getContext()).isRunningInBackground() ? mSearchVisibility : View.GONE;
-            mExitPip.setVisibility(newVisibility);
-            mPipTitle.setVisibility(newVisibility);
+    private void syncPipViews() {
+        if (mExitPip == null || mPipTitle == null) {
+            return;
+        }
+        boolean pipActive = PlaybackPresenter.instance(getContext()).isRunningInBackground();
+        int pipVisibility = pipActive ? mSearchVisibility : View.GONE;
+        mExitPip.setVisibility(pipVisibility);
 
-            if (newVisibility == View.VISIBLE) {
-                Video video = PlaybackPresenter.instance(getContext()).getVideo();
-                mPipTitle.setText(formatPipTitle(video));
+        if (pipVisibility == View.VISIBLE) {
+            Video video = PlaybackPresenter.instance(getContext()).getVideo();
+            String pipText = formatPipTitle(video);
+            mPipTitle.setText(pipText);
+            if (!TextUtils.isEmpty(pipText)) {
+                mPipTitle.setVisibility(View.VISIBLE);
                 updatePipTitleMaxWidth();
+            } else {
+                mPipTitle.setVisibility(View.GONE);
             }
+        } else {
+            mPipTitle.setVisibility(pipVisibility);
+        }
+    }
+
+    private void applyPipParameters() {
+        if (mExitPip != null && mPipTitle != null) {
+            syncPipViews();
             applySettingsProgress(mSettingsProgress);
             updateSettingsInteractiveState(mInSettingsMode);
         }
