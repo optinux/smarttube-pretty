@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015"
+      xmlns:media="http://search.yahoo.com/mrss/"
+      xmlns="http://www.w3.org/2005/Atom">
+  <title>Test Feed</title>
+  <entry>
+    <id>yt:video:vid001</id>
+    <yt:videoId>vid001</yt:videoId>
+    <yt:channelId>UCchannel1</yt:channelId>
+    <title>Rock &amp; Roll &quot;Live&quot;</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=vid001"/>
+    <author>
+      <name>Test Channel</name>
+      <uri>https://www.youtube.com/channel/UCchannel1</uri>
+    </author>
+    <published>2022-09-11T23:39:38+00:00</published>
+    <updated>2022-09-12T01:15:00+00:00</updated>
+    <media:group>
+      <media:title>Rock &amp; Roll</media:title>
+      <media:thumbnail url="https://i.ytimg.com/vi/vid001/hqdefault.jpg" width="480" height="360"/>
+      <media:description>Line 1 &amp; Line 2</media:description>
+      <media:community>
+        <media:starRating count="10" average="5.00" min="1" max="5"/>
+        <media:statistics views="123456"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:vid002</id>
+    <yt:videoId>vid002</yt:videoId>
+    <yt:channelId>UCchannel2</yt:channelId>
+    <title>Leap Day Offset</title>
+    <author>
+      <name>Second Author</name>
+    </author>
+    <published>2024-02-29T12:30:00+02:00</published>
+    <updated>2024-03-01T00:00:00-05:00</updated>
+    <media:group>
+      <media:thumbnail url="https://i.ytimg.com/vi/vid002/hqdefault.jpg" width="480" height="360"/>
+      <media:description/>
+      <media:community>
+        <media:statistics views="0"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:vid003</id>
+    <yt:videoId>vid003</yt:videoId>
+    <yt:channelId>UCchannel3</yt:channelId>
+    <title>Short Date No Author</title>
+    <published>2023-01-15</published>
+    <updated>2023-01-16T08:00:00Z</updated>
+    <media:group>
+      <media:community>
+        <media:statistics views="N/A"/>
+      </media:community>
+    </media:group>
+  </entry>
+</feed>

@@ -1,0 +1,6 @@
+Content-Type: video/mp4
+Last-Segment-Number: 193
+Segment-Durations-Ms: 5120(r=192),5700,
+Sequence-Number: 0
+
+ftypiso6dash

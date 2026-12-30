@@ -49,6 +49,9 @@ import com.liskovsoft.smartyoutubetv2.common.exoplayer.errors.TrackErrorFixer;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.other.LiveStartBuffer;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.other.SabrLiveHeadFetcher;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.other.SabrSessionRefresher;
+import com.liskovsoft.smartyoutubetv2.common.misc.hybrid.HybridDashManifestBuilder;
+import com.liskovsoft.smartyoutubetv2.common.misc.hybrid.ServiceManagerProvider;
+import com.liskovsoft.smartyoutubetv2.rustcore.RustCoreBridge;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders;
@@ -286,6 +289,12 @@ public class ExoMediaSourceFactory {
     }
 
     private DashManifest getManifest(MediaItemFormatInfo formatInfo) {
+        if (ServiceManagerProvider.isRustDashManifestEnabled() && RustCoreBridge.isAvailable()) {
+            DashManifest manifest = HybridDashManifestBuilder.build(formatInfo);
+            if (manifest != null) {
+                return manifest;
+            }
+        }
         DashManifestParser2 parser = new DashManifestParser2();
         return parser.parse(formatInfo);
     }

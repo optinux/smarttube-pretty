@@ -72,6 +72,7 @@ tmp/
 .DS_Store
 /captures
 .externalNativeBuild
+/rust-core/target/
 fabric.properties
 *BAK.java
 hs_err_pid*.log

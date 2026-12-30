@@ -113,7 +113,7 @@ android {
     compileSdkVersion project.properties.compileSdkVersion
     buildToolsVersion project.properties.buildToolsVersion
     testOptions.unitTests.includeAndroidResources = true
-    ndkVersion "21.0.6113669" // reduce size of the *.so files (stripping debug symbols)
+    ndkVersion "25.2.9519653" // reduce size of the *.so files (stripping debug symbols) and match cargo-ndk
     
     defaultConfig {
         // values linked with applicationId: searchable.searchSuggestAuthority, searchable.searchSuggestIntentData, VideoContract.CONTENT_AUTHORITY
@@ -164,6 +164,10 @@ android {
     
     buildTypes {
         release {
+            def verifyR8 = (project.findProperty("verifyR8") ?: "false").toString().toBoolean()
+            if (verifyR8) {
+                minifyEnabled true
+            }
             // Enable minification
             // shrinkResources true
             // minifyEnabled true

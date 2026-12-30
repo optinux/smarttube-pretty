@@ -57,8 +57,11 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:' + appCompatXVersion
     testImplementation 'junit:junit:' + junitVersion
     testImplementation 'org.robolectric:robolectric:' + robolectricVersion
+    testImplementation 'com.google.code.gson:gson:' + gsonVersion
+    testImplementation 'com.jayway.jsonpath:json-path:' + jsonPathVersion
 
     implementation project(':sharedutils')
+    implementation project(':rustcore')
     implementation project(':fragment-1.1.0')
     implementation project(':mediaserviceinterfaces')
     implementation project(':youtubeapi')
@@ -101,4 +104,10 @@ dependencies {
     implementation project(':leanbackassistant')
 
     implementation project(':slidableactivity') // https://github.com/r0adkll/Slidr
+}
+
+tasks.withType(Test).configureEach {
+    dependsOn(":rustcore:buildRustHostLib")
+    systemProperty("smarttube.rust.lib.dir", new File(rootProject.projectDir, "rust-core/target/release").absolutePath)
+    systemProperty("smarttube.rust.fixtures.dir", new File(rootProject.projectDir, "rust-core/fixtures").absolutePath)
 }

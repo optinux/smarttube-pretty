@@ -34,6 +34,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.utils.LoadingManager;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
+import com.liskovsoft.smartyoutubetv2.rustcore.RustCoreBridge;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 
 import io.reactivex.Observable;
@@ -113,6 +114,7 @@ public class MediaServiceManager implements OnAccountChange {
         mNotificationsService = service.getNotificationsService();
 
         mSignInService.addOnAccountChange(this);
+        Log.d(TAG, "Rust core status: %s", RustCoreBridge.isAvailable() ? RustCoreBridge.healthCheck() : ("disabled/unavailable: " + RustCoreBridge.getLoadError()));
     }
 
     public static MediaServiceManager instance() {

@@ -1,0 +1,13 @@
+[
+  {},
+  {
+    "category": "sponsor",
+    "segment": [123.456789, 130.987654],
+    "UUID": "uuid-missing-action"
+  },
+  {
+    "category": "intro",
+    "actionType": "mute",
+    "segment": [1.5, 9.5]
+  }
+]

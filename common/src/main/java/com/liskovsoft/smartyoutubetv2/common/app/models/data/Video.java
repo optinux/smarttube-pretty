@@ -534,6 +534,62 @@ public final class Video {
                 metadataTitle, metadataSecondTitle, badge, isLive, channelGroupId, searchQuery);
     }
 
+    public String getRawMetadataTitle() {
+        return metadataTitle;
+    }
+
+    public CharSequence getRawMetadataSecondTitle() {
+        return metadataSecondTitle;
+    }
+
+    public static Video fromDeserialized(
+            int id,
+            String category,
+            String title,
+            String videoId,
+            String playlistId,
+            String channelId,
+            String bgImageUrl,
+            String cardImageUrl,
+            String playlistParams,
+            int sectionId,
+            String reloadPageKey,
+            int itemType,
+            String secondTitle,
+            String previewUrl,
+            float percentWatched,
+            String metadataTitle,
+            String metadataSecondTitle,
+            String badge,
+            boolean isLive,
+            String channelGroupId,
+            String searchQuery
+    ) {
+        Video result = new Video();
+        result.id = id;
+        result.category = category;
+        result.title = title;
+        result.videoId = videoId;
+        result.playlistId = playlistId;
+        result.channelId = channelId;
+        result.bgImageUrl = bgImageUrl;
+        result.cardImageUrl = cardImageUrl;
+        result.playlistParams = playlistParams;
+        result.sectionId = sectionId;
+        result.reloadPageKey = reloadPageKey;
+        result.itemType = itemType;
+        result.secondTitle = secondTitle;
+        result.previewUrl = previewUrl;
+        result.percentWatched = percentWatched;
+        result.metadataTitle = metadataTitle;
+        result.metadataSecondTitle = metadataSecondTitle;
+        result.badge = badge;
+        result.isLive = isLive;
+        result.channelGroupId = channelGroupId;
+        result.searchQuery = searchQuery;
+        return result;
+    }
+
     public boolean hasVideo() {
         return videoId != null;
     }

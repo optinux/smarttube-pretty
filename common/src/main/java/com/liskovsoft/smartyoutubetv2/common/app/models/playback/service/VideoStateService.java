@@ -7,6 +7,9 @@ import androidx.annotation.Nullable;
 
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
+import com.liskovsoft.smartyoutubetv2.common.misc.hybrid.HybridVideoStateCodec;
+import com.liskovsoft.smartyoutubetv2.common.misc.hybrid.ServiceManagerProvider;
+import com.liskovsoft.smartyoutubetv2.rustcore.RustCoreBridge;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListener;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
@@ -136,6 +139,18 @@ public class VideoStateService implements ProfileChangeListener {
         mStatesByVideoId.clear();
         String data = mPrefs.getStateUpdaterData();
 
+        if (ServiceManagerProvider.isRustPersistenceEnabled() && RustCoreBridge.isAvailable()) {
+            HybridVideoStateCodec.DecodedVideoStates decoded = HybridVideoStateCodec.decodeStateUpdaterData(data);
+            if (decoded != null) {
+                for (State state : decoded.states) {
+                    mStates.add(state);
+                }
+                mIsHistoryBroken = decoded.isHistoryBroken;
+                mSessionStartTimeMs = System.currentTimeMillis();
+                return;
+            }
+        }
+
         String[] split = Helpers.splitData(data);
 
         setStateData(Helpers.parseStr(split, 0));
@@ -144,6 +159,14 @@ public class VideoStateService implements ProfileChangeListener {
     }
 
     private void persistStateInt() {
+        if (ServiceManagerProvider.isRustPersistenceEnabled() && RustCoreBridge.isAvailable()) {
+            String encoded = HybridVideoStateCodec.encodeStateUpdaterData(mStates, mIsHistoryBroken);
+            if (encoded != null) {
+                mPrefs.setStateUpdaterData(encoded);
+                return;
+            }
+        }
+
         if (mIsHistoryBroken) {
             mPrefs.setStateUpdaterData(Helpers.mergeData(getStateData(), mIsHistoryBroken));
         } else {

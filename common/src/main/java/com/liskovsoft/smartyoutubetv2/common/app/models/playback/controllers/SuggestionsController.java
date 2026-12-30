@@ -30,6 +30,7 @@ import com.liskovsoft.smartyoutubetv2.common.misc.BrowseProcessorManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
+import com.liskovsoft.smartyoutubetv2.common.misc.hybrid.ServiceManagerProvider;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 import io.reactivex.Observable;
 import io.reactivex.disposables.Disposable;
@@ -66,7 +67,7 @@ public class SuggestionsController extends BasePlayerController {
         } else {
             mBrowseProcessor.dispose();
         }
-        mMediaItemService = YouTubeServiceManager.instance().getMediaItemService();
+        mMediaItemService = ServiceManagerProvider.instance().getMediaItemService();
         mContentService = YouTubeServiceManager.instance().getContentService();
     }
 

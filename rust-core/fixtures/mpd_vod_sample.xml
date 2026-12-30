@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<MPD xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+     xmlns="urn:mpeg:DASH:schema:MPD:2011"
+     xmlns:yt="http://youtube.com/yt/2012/10/10"
+     minBufferTime="PT1.500S"
+     profiles="urn:mpeg:dash:profile:isoff-on-demand:2011"
+     type="static"
+     mediaPresentationDuration="PT120.500S">
+  <Period duration="PT120.500S">
+    <AdaptationSet id="0" mimeType="video/mp4" subsegmentAlignment="true">
+      <Role schemeIdUri="urn:mpeg:DASH:role:2011" value="main"/>
+      <SegmentList startNumber="0" timescale="1000">
+        <SegmentTimeline>
+          <S d="5000"/>
+          <S d="5000"/>
+          <S d="4800"/>
+        </SegmentTimeline>
+      </SegmentList>
+      <Representation id="137" codecs="avc1.640028" startWithSAP="1" bandwidth="4500000" width="1920" height="1080" maxPlayoutRate="1" frameRate="30">
+        <BaseURL yt:contentLength="105557711">https://example.com/video?itag=137&amp;sig=abc&amp;x=1</BaseURL>
+        <SegmentBase indexRange="741-2296" indexRangeExact="true">
+          <Initialization range="0-740"/>
+        </SegmentBase>
+      </Representation>
+    </AdaptationSet>
+    <AdaptationSet id="1" mimeType="video/webm" subsegmentAlignment="true">
+      <Role schemeIdUri="urn:mpeg:DASH:role:2011" value="main"/>
+      <Representation id="315" codecs="vp9" startWithSAP="1" bandwidth="9500000" width="3840" height="2160" maxPlayoutRate="1" frameRate="60">
+        <BaseURL>https://example.com/video?itag=315</BaseURL>
+        <SegmentList>
+          <Initialization sourceURL="range/0-712"/>
+          <SegmentURL media="sq/1"/>
+          <SegmentURL media="sq/2"/>
+        </SegmentList>
+      </Representation>
+      <Representation id="313" codecs="vp9" startWithSAP="1" bandwidth="7500000" width="3840" height="2160" maxPlayoutRate="1" frameRate="30">
+        <BaseURL>https://example.com/video?itag=313</BaseURL>
+        <SegmentList>
+          <Initialization sourceURL="sq/0"/>
+          <SegmentURL media="sq/10"/>
+        </SegmentList>
+      </Representation>
+    </AdaptationSet>
+    <AdaptationSet id="2" mimeType="audio/mp4" lang="en" subsegmentAlignment="true">
+      <Role schemeIdUri="urn:mpeg:DASH:role:2011" value="main"/>
+      <Representation id="140" codecs="mp4a.40.2" startWithSAP="1" bandwidth="129500" audioSamplingRate="44100">
+        <BaseURL yt:contentLength="32000000">https://example.com/audio?itag=140&amp;lang=en</BaseURL>
+        <SegmentBase indexRange="633-2000" indexRangeExact="true">
+          <Initialization range="0-632"/>
+        </SegmentBase>
+      </Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>

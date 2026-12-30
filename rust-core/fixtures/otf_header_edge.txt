@@ -1,0 +1,3 @@
+HTTP/1.1 200 OK
+Segment-Durations-Ms: 5120(r=10),2560(r=2),1200,ignored,5000
+Trailer: done

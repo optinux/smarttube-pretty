@@ -1,0 +1,60 @@
+[
+  {
+    "category": "sponsor",
+    "actionType": "skip",
+    "segment": [12.345, 45.678],
+    "UUID": "uuid-sponsor-1",
+    "videoDuration": 600.5,
+    "locked": 0,
+    "votes": 42,
+    "userID": "user-1"
+  },
+  {
+    "category": "intro",
+    "actionType": "skip",
+    "segment": [0, 10],
+    "UUID": "uuid-intro-1"
+  },
+  {
+    "category": "selfpromo",
+    "actionType": "skip",
+    "segment": [47.5, 62.0],
+    "UUID": "uuid-selfpromo-chained"
+  },
+  {
+    "category": "interaction",
+    "actionType": "skip",
+    "segment": [66.0, 72.25],
+    "UUID": "uuid-interaction-gap"
+  },
+  {
+    "category": "outro",
+    "actionType": "skip",
+    "segment": [580.0, 600.0],
+    "UUID": "uuid-outro-1"
+  },
+  {
+    "category": "music_offtopic",
+    "actionType": "mute",
+    "segment": [120.5, 135.75],
+    "UUID": "uuid-music-1"
+  },
+  {
+    "category": "preview",
+    "actionType": "skip",
+    "segment": [200.0, 210.0],
+    "UUID": "uuid-preview-1"
+  },
+  {
+    "category": "poi_highlight",
+    "actionType": "skip",
+    "segment": [310.2, 310.2],
+    "UUID": "uuid-poi-1"
+  },
+  {
+    "category": "filler",
+    "actionType": "skip",
+    "segment": [400.1, 415.9],
+    "UUID": "uuid-filler-1"
+  }
+]

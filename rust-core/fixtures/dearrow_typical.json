@@ -1,0 +1,36 @@
+{
+  "titles": [
+    {
+      "title": "ORIGINAL CLICKBAIT TITLE!!!",
+      "original": true,
+      "votes": 0,
+      "locked": false,
+      "UUID": "t-orig"
+    },
+    {
+      "title": ">How >To Fix >Bugs",
+      "original": false,
+      "votes": 15,
+      "locked": true,
+      "UUID": "t-community"
+    }
+  ],
+  "thumbnails": [
+    {
+      "timestamp": null,
+      "original": true,
+      "votes": 0,
+      "locked": false,
+      "UUID": "th-orig"
+    },
+    {
+      "timestamp": 12.5,
+      "original": false,
+      "votes": 9,
+      "locked": false,
+      "UUID": "th-community"
+    }
+  ],
+  "randomTime": 0.42,
+  "videoDuration": 612.3
+}

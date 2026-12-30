@@ -1,0 +1,22 @@
+{
+  "titles": [
+    {
+      "title": "Only Original Title",
+      "original": true,
+      "votes": 0,
+      "locked": false,
+      "UUID": "t-only-orig"
+    }
+  ],
+  "thumbnails": [
+    {
+      "timestamp": 42.0,
+      "original": false,
+      "votes": 3,
+      "locked": false,
+      "UUID": "th-integral"
+    }
+  ],
+  "randomTime": 0.1,
+  "videoDuration": 120.0
+}

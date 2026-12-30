@@ -1,0 +1,162 @@
+apply from: gradle.ext.sharedModulesConstants
+apply plugin: 'com.android.library'
+
+def rustWorkspaceDir = new File(rootProject.projectDir, "rust-core")
+def rustJniLibsDir = new File(buildDir, "generated/rustJniLibs")
+def rustCoreEnabled = (project.findProperty("rustCoreEnabled") ?: "true").toString().toBoolean()
+def skipRustBuild = (project.findProperty("skipRustBuild") ?: "false").toString().toBoolean()
+def targetNdkVersion = "25.2.9519653"
+
+def resolveCargoBin = {
+    def pathEnv = System.getenv("PATH") ?: ""
+    def exeName = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win") ? "cargo.exe" : "cargo"
+    for (String entry : pathEnv.split(File.pathSeparator)) {
+        if (!entry.isEmpty()) {
+            def candidate = new File(entry, exeName)
+            if (candidate.isFile() && candidate.canExecute()) {
+                return candidate
+            }
+        }
+    }
+    def homeCandidate = new File(new File(System.getProperty("user.home"), ".cargo/bin"), exeName)
+    if (homeCandidate.isFile() && homeCandidate.canExecute()) {
+        return homeCandidate
+    }
+    return new File(exeName)
+}
+
+def resolveRustNdkDir = {
+    def propDir = project.findProperty("rustNdkDir")?.toString()
+    if (propDir != null && !propDir.trim().isEmpty()) {
+        return new File(propDir.trim())
+    }
+    def envDir = System.getenv("ANDROID_NDK_HOME")
+    if (envDir != null && !envDir.trim().isEmpty()) {
+        return new File(envDir.trim())
+    }
+    def sdkDir = null
+    def localPropsFile = rootProject.file("local.properties")
+    if (localPropsFile.exists()) {
+        def props = new Properties()
+        localPropsFile.withInputStream { stream -> props.load(stream) }
+        sdkDir = props.getProperty("sdk.dir")
+    }
+    if (sdkDir == null || sdkDir.trim().isEmpty()) {
+        sdkDir = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+    }
+    if (sdkDir != null && !sdkDir.trim().isEmpty()) {
+        return new File(new File(sdkDir.trim(), "ndk"), targetNdkVersion)
+    }
+    return null
+}
+
+def buildExecPath = { File cargoBin ->
+    def existingPath = System.getenv("PATH") ?: ""
+    def cargoBinDir = cargoBin.parentFile
+    if (cargoBinDir != null && cargoBinDir.exists()) {
+        return existingPath.isEmpty() ? cargoBinDir.absolutePath : "${cargoBinDir.absolutePath}${File.pathSeparator}${existingPath}"
+    }
+    return existingPath
+}
+
+android {
+    compileSdkVersion project.properties.compileSdkVersion
+    buildToolsVersion project.properties.buildToolsVersion
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    defaultConfig {
+        minSdkVersion project.properties.minSdkVersion
+        targetSdkVersion project.properties.targetSdkVersion
+        consumerProguardFiles 'consumer-rules.pro'
+        buildConfigField "boolean", "RUST_CORE_ENABLED", "${rustCoreEnabled}"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    sourceSets {
+        main {
+            jniLibs.srcDirs += rustJniLibsDir
+        }
+    }
+}
+
+def cargoBin = resolveCargoBin()
+def cargoLockFile = new File(rustWorkspaceDir, "Cargo.lock")
+
+tasks.register("buildRustAndroidLibs", Exec) {
+    enabled = !skipRustBuild
+    workingDir = rustWorkspaceDir
+
+    inputs.file(new File(rustWorkspaceDir, "Cargo.toml"))
+    inputs.file(new File(rustWorkspaceDir, "smarttube-core/Cargo.toml"))
+    inputs.dir(new File(rustWorkspaceDir, "smarttube-core/src"))
+    if (cargoLockFile.exists()) {
+        inputs.file(cargoLockFile)
+    }
+    outputs.dir(rustJniLibsDir)
+
+    doFirst {
+        def ndkDir = resolveRustNdkDir()
+        if (ndkDir == null || !ndkDir.isDirectory()) {
+            throw new GradleException(
+                    "Android NDK ${targetNdkVersion} not found. Install it via sdkmanager \"ndk;${targetNdkVersion}\" " +
+                    "or set ANDROID_NDK_HOME / -PrustNdkDir."
+            )
+        }
+        rustJniLibsDir.mkdirs()
+        environment "PATH", buildExecPath(cargoBin)
+        environment "ANDROID_NDK_HOME", ndkDir.absolutePath
+        environment "CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS", "-C link-arg=-Wl,-z,max-page-size=16384"
+    }
+
+    commandLine cargoBin.absolutePath, "ndk",
+            "-t", "armeabi-v7a",
+            "-t", "arm64-v8a",
+            "-t", "x86",
+            "--platform", "21",
+            "-o", rustJniLibsDir.absolutePath,
+            "build", "--release"
+}
+
+tasks.register("buildRustHostLib", Exec) {
+    enabled = !skipRustBuild
+    workingDir = rustWorkspaceDir
+
+    inputs.file(new File(rustWorkspaceDir, "Cargo.toml"))
+    inputs.file(new File(rustWorkspaceDir, "smarttube-core/Cargo.toml"))
+    inputs.dir(new File(rustWorkspaceDir, "smarttube-core/src"))
+    if (cargoLockFile.exists()) {
+        inputs.file(cargoLockFile)
+    }
+    outputs.file(new File(rustWorkspaceDir, "target/release/${System.mapLibraryName('smarttube_core')}"))
+
+    doFirst {
+        environment "PATH", buildExecPath(cargoBin)
+    }
+
+    commandLine cargoBin.absolutePath, "build", "--release"
+}
+
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach {
+    dependsOn("buildRustAndroidLibs")
+}
+
+tasks.withType(Test).configureEach {
+    dependsOn("buildRustHostLib")
+    systemProperty("smarttube.rust.lib.dir", new File(rustWorkspaceDir, "target/release").absolutePath)
+    systemProperty("smarttube.rust.fixtures.dir", new File(rustWorkspaceDir, "fixtures").absolutePath)
+}
+
+dependencies {
+    implementation 'androidx.annotation:annotation:' + annotationXVersion
+    testImplementation 'junit:junit:' + junitVersion
+}

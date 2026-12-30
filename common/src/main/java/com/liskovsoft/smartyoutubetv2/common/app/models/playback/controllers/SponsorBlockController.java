@@ -23,8 +23,9 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.settings.SponsorBlockSettingsPresenter;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SponsorBlockData;
 import com.liskovsoft.sharedutils.rx.RxHelper;
+import com.liskovsoft.smartyoutubetv2.common.misc.hybrid.ServiceManagerProvider;
+import com.liskovsoft.smartyoutubetv2.common.misc.hybrid.SponsorSegmentMatcher;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
-import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 import io.reactivex.Observable;
 import io.reactivex.disposables.Disposable;
 
@@ -96,7 +97,7 @@ public class SponsorBlockController extends BasePlayerController {
 
     @Override
     public void onInit() {
-        ServiceManager service = YouTubeServiceManager.instance();
+        ServiceManager service = ServiceManagerProvider.instance();
         mMediaItemService = service.getMediaItemService();
     }
 
@@ -300,19 +301,6 @@ public class SponsorBlockController extends BasePlayerController {
         }
     }
 
-    private boolean isPositionInsideSegment(long positionMs, SponsorSegment segment, boolean fullMatch) {
-        // NOTE: in case of using Player.setSeekParameters (inaccurate seeking) increase sponsor segment window
-        // int seekShift = 1_000;
-        // return positionMs >= (segment.getStartMs() - seekShift) && positionMs <= (segment.getEndMs() + seekShift);
-
-        if (fullMatch) {
-            return positionMs >= segment.getStartMs() && positionMs <= segment.getEndMs();
-        } else {
-            long windowSizeMs = (long) (2_000 * getPlayer().getSpeed());
-            return positionMs >= segment.getStartMs() && positionMs <= Math.min(segment.getStartMs() + windowSizeMs, segment.getEndMs());
-        }
-    }
-
     private void simpleSkip(long skipPosMs) {
         if (mLastSkipPosMs == skipPosMs) {
             return;
@@ -404,35 +392,7 @@ public class SponsorBlockController extends BasePlayerController {
      * @param fullMatch Match only the beginning or the full segment length
      */
     private List<SponsorSegment> findMatchedSegments(long positionMs, List<SponsorSegment> segments, boolean fullMatch) {
-        if (segments == null) {
-            return null;
-        }
-
-        List<SponsorSegment> foundSegment = null;
-
-        for (SponsorSegment segment : segments) {
-            int action = getSponsorBlockData().getAction(segment.getCategory());
-            boolean isSkipAction = action == SponsorBlockData.ACTION_SKIP_ONLY ||
-                    action == SponsorBlockData.ACTION_SKIP_WITH_TOAST;
-            if (foundSegment == null) {
-                if (isPositionInsideSegment(positionMs, segment, fullMatch)) {
-                    foundSegment = new ArrayList<>();
-                    foundSegment.add(segment);
-
-                    // Action grouping aren't supported for dialogs
-                    if (!isSkipAction) {
-                        break;
-                    }
-                }
-            } else {
-                SponsorSegment lastSegment = foundSegment.get(foundSegment.size() - 1);
-                if (isSkipAction && isPositionInsideSegment(lastSegment.getEndMs() + 3_000, segment, fullMatch)) {
-                    foundSegment.add(segment);
-                }
-            }
-        }
-
-        return foundSegment;
+        return SponsorSegmentMatcher.findMatchedSegments(positionMs, getPlayer().getSpeed(), segments, fullMatch, getSponsorBlockData());
     }
 
     private void applyActions(List<SponsorSegment> foundSegments) {

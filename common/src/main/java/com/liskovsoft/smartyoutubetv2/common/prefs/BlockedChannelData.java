@@ -9,6 +9,10 @@ import androidx.annotation.NonNull;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListener;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
+import com.liskovsoft.smartyoutubetv2.common.misc.hybrid.HybridChannelFilter;
+import com.liskovsoft.smartyoutubetv2.common.misc.hybrid.ServiceManagerProvider;
+import com.liskovsoft.smartyoutubetv2.rustcore.RustCoreBridge;
+import com.liskovsoft.smartyoutubetv2.rustcore.model.RustBlockedChannel;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -224,11 +228,26 @@ public class BlockedChannelData implements ProfileChangeListener {
         mChannelIds = Collections.emptySet();
         mChannelNamesAllLower = Collections.emptySet();
         mChannelNamesWithoutIdLower = Collections.emptySet();
+        if (ServiceManagerProvider.isRustChannelFilterEnabled() && RustCoreBridge.isAvailable()) {
+            HybridChannelFilter.syncBlockedChannels(Collections.emptyList());
+        }
         persistState();
     }
 
     private synchronized void restoreState() {
         String data = mPrefs.getProfileData(BLOCKED_CHANNEL_DATA);
+
+        if (ServiceManagerProvider.isRustChannelFilterEnabled() && RustCoreBridge.isAvailable()) {
+            List<RustBlockedChannel> parsed = HybridChannelFilter.parseBlockedChannelsData(data);
+            if (parsed != null) {
+                mChannels.clear();
+                for (RustBlockedChannel ch : parsed) {
+                    mChannels.add(new Channel(ch.channelId, ch.channelName));
+                }
+                rebuildIndex();
+                return;
+            }
+        }
 
         String[] split = Helpers.splitData(data);
 
@@ -248,6 +267,9 @@ public class BlockedChannelData implements ProfileChangeListener {
             mChannelIds = Collections.emptySet();
             mChannelNamesAllLower = Collections.emptySet();
             mChannelNamesWithoutIdLower = Collections.emptySet();
+            if (ServiceManagerProvider.isRustChannelFilterEnabled() && RustCoreBridge.isAvailable()) {
+                HybridChannelFilter.syncBlockedChannels(Collections.emptyList());
+            }
             return;
         }
 
@@ -271,6 +293,19 @@ public class BlockedChannelData implements ProfileChangeListener {
         mChannelIds = ids;
         mChannelNamesAllLower = allNames;
         mChannelNamesWithoutIdLower = namesWithoutId;
+        if (ServiceManagerProvider.isRustChannelFilterEnabled() && RustCoreBridge.isAvailable()) {
+            HybridChannelFilter.syncBlockedChannels(toRustChannels());
+        }
+    }
+
+    private List<RustBlockedChannel> toRustChannels() {
+        List<RustBlockedChannel> result = new ArrayList<>(mChannels.size());
+        for (Channel item : mChannels) {
+            if (item != null) {
+                result.add(new RustBlockedChannel(item.channelId, item.channelName));
+            }
+        }
+        return result;
     }
 
     private void restoreOldData(String[] split) {
@@ -295,6 +330,13 @@ public class BlockedChannelData implements ProfileChangeListener {
     }
 
     private void persistStateInt() {
+        if (ServiceManagerProvider.isRustChannelFilterEnabled() && RustCoreBridge.isAvailable()) {
+            String encoded = HybridChannelFilter.serializeBlockedChannelsData(toRustChannels());
+            if (encoded != null) {
+                mPrefs.setProfileData(BLOCKED_CHANNEL_DATA, encoded);
+                return;
+            }
+        }
         // Convert Set to List for persistence
         mPrefs.setProfileData(BLOCKED_CHANNEL_DATA, Helpers.mergeData(
                 mChannels, null));

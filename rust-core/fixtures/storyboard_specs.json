@@ -1,0 +1,65 @@
+[
+  {
+    "name": "regular_3_level",
+    "spec": "https://i.ytimg.com/sb/Pk2oW4SDDxY/storyboard3_L$L/$N.jpg|48#27#100#10#10#0#default#vpw4l5h3xmm2AkCT6nMZbvFIyJw|80#45#90#10#10#2000#M$M#hCWDvBSbgeV52mPYmOHjgdLFI1o|160#90#90#5#5#2000#M$M#ys1MKEnwYXA1QAcFiugAA_cZ81Q",
+    "segmentDurationUs": 0,
+    "startSegmentNum": 0,
+    "valid": true
+  },
+  {
+    "name": "escaped_slash_with_query",
+    "spec": "https:\\/\\/i.ytimg.com\\/sb\\/abc\\/storyboard3_L$L\\/$N.jpg?sqp=123|48#27#100#10#10#0#default#sig0|160#90#90#5#5#2000#M$M#sig1",
+    "segmentDurationUs": 0,
+    "startSegmentNum": 0,
+    "valid": true
+  },
+  {
+    "name": "live_3x3",
+    "spec": "https://i.ytimg.com/sb/CFsd4UxzpLo/storyboard_live_90_3x3_b1/M$M.jpg?rs=AOn4CLAa9egpicnNt15TtgKW270vNRy5Bw#159#90#3#3",
+    "segmentDurationUs": 5000000,
+    "startSegmentNum": 42,
+    "valid": true
+  },
+  {
+    "name": "tie_break_cols",
+    "spec": "https://i.ytimg.com/sb/tie/L$L/$N.jpg|160#90#90#5#5#2000#M$M#sigA|160#90#90#6#5#2000#M$M#sigB",
+    "segmentDurationUs": 0,
+    "startSegmentNum": 0,
+    "valid": true
+  },
+  {
+    "name": "fallback_cols_lt_4",
+    "spec": "https://i.ytimg.com/sb/small/L$L/$N.jpg|48#27#90#2#2#1000#M$M#sig0|160#90#90#3#3#2000#M$M#sig1",
+    "segmentDurationUs": 0,
+    "startSegmentNum": 0,
+    "valid": true
+  },
+  {
+    "name": "malformed_wrong_fields",
+    "spec": "https://i.ytimg.com/sb/bad/L$L/$N.jpg|48#27#100",
+    "segmentDurationUs": 0,
+    "startSegmentNum": 0,
+    "valid": false
+  },
+  {
+    "name": "malformed_live_fields",
+    "spec": "https://i.ytimg.com/sb/bad#159#90",
+    "segmentDurationUs": 1000000,
+    "startSegmentNum": 0,
+    "valid": false
+  },
+  {
+    "name": "malformed_non_numeric",
+    "spec": "https://i.ytimg.com/sb/bad/L$L/$N.jpg|abc#27#100#10#10#0#default#sig0",
+    "segmentDurationUs": 0,
+    "startSegmentNum": 0,
+    "valid": false
+  },
+  {
+    "name": "malformed_empty",
+    "spec": "",
+    "segmentDurationUs": 0,
+    "startSegmentNum": 0,
+    "valid": false
+  }
+]
