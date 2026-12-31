@@ -244,13 +244,13 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
     }
 
     void setResumed(boolean resumed) {
-        if (mIsResumed == resumed) {
-            return;
-        }
+        boolean changed = mIsResumed != resumed;
         mIsResumed = resumed;
         if (!resumed) {
-            releasePlayerOnly();
-        } else {
+            if (changed) {
+                releasePlayerOnly();
+            }
+        } else if (changed || (mPlayer == null && !isFormatRequestActive())) {
             resumeIfNeeded();
         }
     }
@@ -780,14 +780,11 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
                 });
     }
 
-    private boolean canStartVideoPreview(@Nullable Video video) {
+    boolean canStartVideoPreview(@Nullable Video video) {
         if (video == null || !video.hasVideo() || TextUtils.isEmpty(video.videoId) || video.isUpcoming) {
             return false;
         }
         if (PlaybackPresenter.instance(mAppContext).isRunningInBackground()) {
-            return false;
-        }
-        if (MainUIData.instance(mAppContext).getCardPreviewType() == MainUIData.CARD_PREVIEW_DISABLED) {
             return false;
         }
         return !shouldSkipAutoplay(mAppContext);

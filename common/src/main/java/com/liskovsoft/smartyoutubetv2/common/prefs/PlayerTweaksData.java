@@ -43,11 +43,12 @@ public class PlayerTweaksData implements ProfileChangeListener {
     public static final int PLAYER_BUTTON_SOUND_OFF = 1 << 25;
     public static final int PLAYER_BUTTON_AFR = 1 << 26;
     public static final int PLAYER_BUTTON_VIDEO_FLIP = 1 << 27;
-    public static final int PLAYER_BUTTON_DEFAULT = PLAYER_BUTTON_SEARCH | PLAYER_BUTTON_PIP | PLAYER_BUTTON_SCREEN_DIMMING | PLAYER_BUTTON_VIDEO_SPEED |
-            PLAYER_BUTTON_OPEN_CHANNEL | PLAYER_BUTTON_SUBTITLES | PLAYER_BUTTON_SUBSCRIBE |
-            PLAYER_BUTTON_LIKE | PLAYER_BUTTON_DISLIKE | PLAYER_BUTTON_ADD_TO_PLAYLIST | PLAYER_BUTTON_PLAY_PAUSE |
-            PLAYER_BUTTON_REPEAT_MODE | PLAYER_BUTTON_NEXT | PLAYER_BUTTON_PREVIOUS | PLAYER_BUTTON_HIGH_QUALITY |
-            PLAYER_BUTTON_VIDEO_INFO | PLAYER_BUTTON_CHAT;
+    public static final int PLAYER_BUTTON_DEFAULT = PLAYER_BUTTON_VIDEO_ZOOM | PLAYER_BUTTON_SEARCH
+            | PLAYER_BUTTON_PLAYBACK_QUEUE | PLAYER_BUTTON_VIDEO_SPEED | PLAYER_BUTTON_VIDEO_STATS
+            | PLAYER_BUTTON_OPEN_CHANNEL | PLAYER_BUTTON_SUBTITLES | PLAYER_BUTTON_LIKE | PLAYER_BUTTON_DISLIKE
+            | PLAYER_BUTTON_ADD_TO_PLAYLIST | PLAYER_BUTTON_PLAY_PAUSE | PLAYER_BUTTON_REPEAT_MODE
+            | PLAYER_BUTTON_HIGH_QUALITY | PLAYER_BUTTON_VIDEO_INFO | PLAYER_BUTTON_CHAT
+            | PLAYER_BUTTON_VIDEO_ROTATE | PLAYER_BUTTON_SCREEN_DIMMING;
     public static final int DNS_TYPE_SYSTEM = GlobalPreferences.DNS_TYPE_SYSTEM;
     public static final int DNS_TYPE_IPV4 = GlobalPreferences.DNS_TYPE_IPV4;
     public static final int DNS_TYPE_GOOGLE = GlobalPreferences.DNS_TYPE_GOOGLE;
@@ -741,10 +742,10 @@ public class PlayerTweaksData implements ProfileChangeListener {
         mIsRememberPositionOfShortVideosEnabled = Helpers.parseBoolean(split, 16, false);
         mIsSuggestionsDisabled = Helpers.parseBoolean(split, 17, false);
         mIsAvcOverVp9Preferred = Helpers.parseBoolean(split, 18, false);
-        mIsChatPlacedLeft = Helpers.parseBoolean(split, 19, false);
+        mIsChatPlacedLeft = Helpers.parseBoolean(split, 19, true);
         mIsRealChannelIconEnabled = Helpers.parseBoolean(split, 20, true);
         mPixelRatio = Helpers.parseFloat(split, 21, 1.0f);
-        mIsQualityInfoBitrateEnabled = Helpers.parseBoolean(split, 22, false);
+        mIsQualityInfoBitrateEnabled = Helpers.parseBoolean(split, 22, true);
         mIsSpeedButtonOldBehaviorEnabled = Helpers.parseBoolean(split, 23, false);
         mIsButtonLongClickEnabled = Helpers.parseBoolean(split, 24, true);
         mIsLongSpeedListEnabled = Helpers.parseBoolean(split, 25, true);
@@ -758,7 +759,7 @@ public class PlayerTweaksData implements ProfileChangeListener {
         mIsSectionPlaylistEnabled = Helpers.parseBoolean(split, 31, Utils.isEnoughRam());
         mIsScreenOffTimeoutEnabled = Helpers.parseBoolean(split, 32, false);
         mScreenOffTimeoutSec = Helpers.parseInt(split, 33, 0);
-        mIsUIAnimationsEnabled = Helpers.parseBoolean(split, 34, true);
+        mIsUIAnimationsEnabled = Helpers.parseBoolean(split, 34, false);
         mIsLikesCounterEnabled = Helpers.parseBoolean(split, 35, true);
         mIsChapterNotificationEnabled = Helpers.parseBoolean(split, 36, false);
         mScreenOffDimmingPercents = Helpers.parseInt(split, 37, 100);
@@ -766,11 +767,11 @@ public class PlayerTweaksData implements ProfileChangeListener {
         mIsPlayerUiOnNextEnabled = Helpers.parseBoolean(split, 39, false);
         mIsPlayerAutoVolumeEnabled = Helpers.parseBoolean(split, 40, true);
         mIsSyncRowButtonIndexEnabled = Helpers.parseBoolean(split, 41, true);
-        mIsUnsafeAudioFormatsEnabled = Helpers.parseBoolean(split, 42, true);
+        mIsUnsafeAudioFormatsEnabled = Helpers.parseBoolean(split, 42, false);
         //mIsHighBitrateFormatsEnabled = Helpers.parseBoolean(split, 43, false);
         mIsLoopShortsEnabled = Helpers.parseBoolean(split, 44, true);
         mIsQuickSkipShortsEnabled = Helpers.parseBoolean(split, 45, true);
-        mIsRememberPositionOfLiveVideosEnabled = Helpers.parseBoolean(split, 46, true);
+        mIsRememberPositionOfLiveVideosEnabled = Helpers.parseBoolean(split, 46, false);
         mIsOculusQuestFixEnabled = Helpers.parseBoolean(split, 47, Utils.isOculusQuest());
         // mPlayerDataSource was here
         // Cronet is buffering too, unfortunately, so leave the default as a safest method (e.g. for "strtarmenia")

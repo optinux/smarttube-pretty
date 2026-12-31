@@ -99,7 +99,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
     private static final int BOTTOM_SCRIM_MID_ALPHA = 104;
 
     private static final float MIN_CARD_HEIGHT_DP = 160f;
-    private static final float HERO_TOP_BAR_GAP_DP = 12f;
+    private static final float HERO_VERTICAL_GAP_DP = 16f;
     private static final int MAX_GEOMETRY_RETRIES = 45;
     private static final com.bumptech.glide.request.RequestOptions GLIDE_HERO_OPTIONS =
             ViewUtil.glideOpaqueThumbnailOptions().centerCrop();
@@ -218,6 +218,13 @@ public class HeroSpotlightPresenter extends RowPresenter {
         HeroViewHolder vh = mActiveHolder.get();
         if (vh != null) {
             vh.refreshPlaylist();
+        }
+    }
+
+    public void onAdjacentRowChanged() {
+        HeroViewHolder vh = mActiveHolder.get();
+        if (vh != null) {
+            vh.scheduleGeometryUpdate();
         }
     }
 
@@ -574,6 +581,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
         private int mBrowsePaddingStartPx;
         private int mBrowseRowsMarginTopPx;
         private int mBaselineCardHeightPx;
+        private int mBaselineWrapperPaddingBottomPx;
         private int mHorizontalInsetPx;
 
         private int mCurrentTone;
@@ -630,6 +638,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
         HeroViewHolder(View itemView) {
             super(itemView);
             mWrapper = (FrameLayout) itemView;
+            mBaselineWrapperPaddingBottomPx = mWrapper.getPaddingBottom();
             mRowAlignmentAnchor = itemView.findViewById(R.id.row_content);
             mCard = itemView.findViewById(R.id.hero_spotlight_card);
             mMediaContainer = itemView.findViewById(R.id.hero_media_container);
@@ -927,6 +936,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
             if (gridView instanceof RecyclerView) {
                 RecyclerView recyclerView = (RecyclerView) gridView;
                 if (recyclerView.isComputingLayout()
+                        || recyclerView.hasPendingAdapterUpdates()
                         || recyclerView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
                     scheduleGeometryRetry();
                     return;
@@ -967,28 +977,45 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 mObservedTitleBar = new WeakReference<>(titleBar);
             }
 
-            // Stop polling while title bar is intentionally hidden (e.g. scrolled away);
-            // retry while layout/alpha/translation transition is still in progress.
+            // Retry while the title bar is hidden on initial load (TitleHelper toggles
+            // INVISIBLE -> VISIBLE without firing OnLayoutChangeListener). Fall back to
+            // its laid-out content bounds if retries are exhausted while INVISIBLE.
+            boolean titleBarInvisibleFallback = false;
             if (titleBar != null && titleBar.getVisibility() != View.VISIBLE) {
-                mGeometryRetryCount = 0;
-                return;
+                if (!mGeometryMeasured && isHeroVisibleInViewport()) {
+                    if (scheduleGeometryRetry()) {
+                        return;
+                    }
+                    if (titleBar.getVisibility() == View.INVISIBLE
+                            && ViewCompat.isLaidOut(titleBar)
+                            && titleBar.getHeight() > 0) {
+                        titleBarInvisibleFallback = true;
+                    } else {
+                        return;
+                    }
+                } else {
+                    mGeometryRetryCount = 0;
+                    return;
+                }
             }
             if (titleBar == null
                     || !ViewCompat.isLaidOut(titleBar)
                     || titleBar.getHeight() <= 0
-                    || titleBar.getAlpha() < 0.99f
-                    || Math.abs(titleBar.getTranslationY()) >= 1f
-                    || Math.abs(titleBar.getScaleY() - 1f) >= 0.01f) {
+                    || (!titleBarInvisibleFallback
+                            && (titleBar.getAlpha() < 0.99f
+                                    || Math.abs(titleBar.getTranslationY()) >= 1f
+                                    || Math.abs(titleBar.getScaleY() - 1f) >= 0.01f))) {
                 scheduleGeometryRetry();
                 return;
             }
 
-            int lowestElementBottom = findLowestVisibleElementBottomInWindow(titleBar, mTempLoc);
-            if (lowestElementBottom <= 0) {
+            int lowestElementBottom = titleBarInvisibleFallback
+                    ? 0 : findLowestVisibleElementBottomInWindow(titleBar, mTempLoc);
+            if (!titleBarInvisibleFallback && lowestElementBottom <= 0) {
                 scheduleGeometryRetry();
                 return;
             }
-            mGeometryMeasured = true;
+            mGeometryMeasured = !titleBarInvisibleFallback;
             mGeometryRetryCount = 0;
 
             titleBar.getLocationInWindow(mTempLoc);
@@ -1002,23 +1029,49 @@ public class HeroSpotlightPresenter extends RowPresenter {
             gridView.getLocationInWindow(mTempLoc);
             int gridTopInWindow = mTempLoc[1];
 
+            int belowRowTopInsetPx = 0;
+            if (gridView instanceof RecyclerView) {
+                RecyclerView recyclerView = (RecyclerView) gridView;
+                int heroPos = recyclerView.getChildAdapterPosition(mWrapper);
+                RecyclerView.ViewHolder nextHolder = heroPos >= 0
+                        ? recyclerView.findViewHolderForAdapterPosition(heroPos + 1) : null;
+                if (nextHolder != null && nextHolder.itemView != null) {
+                    if (ViewCompat.isLaidOut(nextHolder.itemView) && nextHolder.itemView.getHeight() > 0) {
+                        belowRowTopInsetPx = findHighestVisibleElementTopOffset(nextHolder.itemView);
+                    } else {
+                        belowRowTopInsetPx = nextHolder.itemView.getPaddingTop();
+                        scheduleGeometryRetry();
+                    }
+                }
+            }
+
             float density = mCard.getResources().getDisplayMetrics().density;
-            int topClearancePx = Math.round(HERO_TOP_BAR_GAP_DP * density);
+            int baseGapPx = Math.round(HERO_VERTICAL_GAP_DP * density);
             int minCardHeightPx = Math.round(MIN_CARD_HEIGHT_DP * density);
             int maxCardHeightPx = Math.min(
-                    Math.max(minCardHeightPx, gridView.getHeight() - topClearancePx),
+                    Math.max(minCardHeightPx, gridView.getHeight() - baseGapPx),
                     mBaselineCardHeightPx + Math.round(112f * density));
 
-            // Top sits cleanly below top bar's lowest element with compact clearance;
-            // bottom remains strictly anchored so rows below never move.
-            int desiredCardTopInGrid = Math.max(
-                    topClearancePx,
-                    (topBarBottomInWindow + topClearancePx) - gridTopInWindow);
-            int fixedCardBottomInGrid = mBrowseRowsMarginTopPx + mBaselineCardHeightPx;
+            // Center hero vertically between the top bar's lowest visible element and the
+            // highest visible element of the row below, while keeping the wrapper's bottom
+            // edge anchored so rows below never jump.
+            int topBarBottomInGrid = Math.max(0, topBarBottomInWindow - gridTopInWindow);
+            int fixedWrapperBottomInGrid = mBrowseRowsMarginTopPx
+                    + mBaselineCardHeightPx + mBaselineWrapperPaddingBottomPx;
+            int nextContentTopInGrid = fixedWrapperBottomInGrid + belowRowTopInsetPx;
+            int availableSpan = nextContentTopInGrid - topBarBottomInGrid;
+            int targetGapPx = Math.max(baseGapPx, belowRowTopInsetPx);
             int targetCardHeight = Math.min(
                     maxCardHeightPx,
-                    Math.max(minCardHeightPx, fixedCardBottomInGrid - desiredCardTopInGrid));
-            int actualCardTopInGrid = fixedCardBottomInGrid - targetCardHeight;
+                    Math.max(minCardHeightPx, availableSpan - (2 * targetGapPx)));
+            int symmetricGap = Math.max(belowRowTopInsetPx, (availableSpan - targetCardHeight) / 2);
+            int actualCardTopInGrid = topBarBottomInGrid + symmetricGap;
+            int actualCardBottomInGrid = actualCardTopInGrid + targetCardHeight;
+            if (actualCardBottomInGrid > fixedWrapperBottomInGrid) {
+                actualCardBottomInGrid = fixedWrapperBottomInGrid;
+                actualCardTopInGrid = Math.max(topBarBottomInGrid, actualCardBottomInGrid - targetCardHeight);
+            }
+            int newWrapperPaddingBottom = Math.max(0, fixedWrapperBottomInGrid - actualCardBottomInGrid);
 
             int newCardTopMargin = actualCardTopInGrid > mBrowseRowsMarginTopPx
                     ? (actualCardTopInGrid - mBrowseRowsMarginTopPx) : 0;
@@ -1026,6 +1079,14 @@ public class HeroSpotlightPresenter extends RowPresenter {
                     ? (mBrowseRowsMarginTopPx - actualCardTopInGrid) : 0;
 
             boolean changed = false;
+            if (Math.abs(mWrapper.getPaddingBottom() - newWrapperPaddingBottom) > 1) {
+                mWrapper.setPaddingRelative(
+                        mWrapper.getPaddingStart(),
+                        mWrapper.getPaddingTop(),
+                        mWrapper.getPaddingEnd(),
+                        newWrapperPaddingBottom);
+                changed = true;
+            }
             ViewGroup.LayoutParams rawCardLp = mCard.getLayoutParams();
             if (rawCardLp instanceof FrameLayout.LayoutParams) {
                 FrameLayout.LayoutParams cardLp = (FrameLayout.LayoutParams) rawCardLp;
@@ -1104,6 +1165,44 @@ public class HeroSpotlightPresenter extends RowPresenter {
             }
             root.getLocationInWindow(loc);
             return loc[1] + Math.round(root.getHeight() * root.getScaleY());
+        }
+
+        private static int findHighestVisibleElementTopOffset(@NonNull View rowRoot) {
+            int minTop = findHighestVisibleElementTopOffset(rowRoot, 0);
+            return minTop == Integer.MAX_VALUE ? 0 : Math.max(0, minTop);
+        }
+
+        private static int findHighestVisibleElementTopOffset(@NonNull View view, int topInRow) {
+            // Do not skip alpha<=0.05f here: DefaultItemAnimator.animateAdd and M3Motion
+            // initial entrance animations fade inserted rows (e.g. ShelfChipRow) from alpha 0,
+            // while their resting vertical layout offset is already valid.
+            if (view.getVisibility() != View.VISIBLE
+                    || view.getWidth() <= 0 || view.getHeight() <= 0) {
+                return Integer.MAX_VALUE;
+            }
+            if (view instanceof TextView) {
+                return TextUtils.isEmpty(((TextView) view).getText()) ? Integer.MAX_VALUE : topInRow;
+            }
+            if (view instanceof ImageView) {
+                return ((ImageView) view).getDrawable() == null ? Integer.MAX_VALUE : topInRow;
+            }
+            if (view.getBackground() != null && !(view instanceof RecyclerView)) {
+                return topInRow;
+            }
+            if (view instanceof ViewGroup) {
+                ViewGroup vg = (ViewGroup) view;
+                int minTop = Integer.MAX_VALUE;
+                for (int i = 0; i < vg.getChildCount(); i++) {
+                    View child = vg.getChildAt(i);
+                    int childTop = topInRow + child.getTop() - vg.getScrollY();
+                    int found = findHighestVisibleElementTopOffset(child, childTop);
+                    if (found < minTop) {
+                        minTop = found;
+                    }
+                }
+                return minTop;
+            }
+            return Integer.MAX_VALUE;
         }
 
         private void updateFocusScaleForWidth(int cardWidth) {

@@ -133,10 +133,27 @@ public class UiOptimizationTest {
     }
 
     @Test
-    public void defaultFlagsExcludeVideoStatsAndAddWatchLater() {
-        assertEquals(0, PlayerTweaksData.PLAYER_BUTTON_DEFAULT & PlayerTweaksData.PLAYER_BUTTON_VIDEO_STATS);
-        assertTrue((MainUIData.MENU_ITEM_DEFAULT & MainUIData.MENU_ITEM_ADD_TO_WATCH_LATER) != 0);
-        assertEquals(0, MainUIData.MENU_ITEM_DEFAULT & MainUIData.MENU_ITEM_ADD_TO_NEW_PLAYLIST);
+    public void defaultFlagsMatchConfiguredDefaults() {
+        assertTrue((PlayerTweaksData.PLAYER_BUTTON_DEFAULT & PlayerTweaksData.PLAYER_BUTTON_VIDEO_STATS) != 0);
+        assertTrue((PlayerTweaksData.PLAYER_BUTTON_DEFAULT & PlayerTweaksData.PLAYER_BUTTON_VIDEO_ZOOM) != 0);
+        assertTrue((PlayerTweaksData.PLAYER_BUTTON_DEFAULT & PlayerTweaksData.PLAYER_BUTTON_PLAYBACK_QUEUE) != 0);
+        assertTrue((PlayerTweaksData.PLAYER_BUTTON_DEFAULT & PlayerTweaksData.PLAYER_BUTTON_VIDEO_ROTATE) != 0);
+        assertEquals(0, PlayerTweaksData.PLAYER_BUTTON_DEFAULT & PlayerTweaksData.PLAYER_BUTTON_PIP);
+        assertEquals(0, PlayerTweaksData.PLAYER_BUTTON_DEFAULT & PlayerTweaksData.PLAYER_BUTTON_SUBSCRIBE);
+        assertEquals(0, PlayerTweaksData.PLAYER_BUTTON_DEFAULT & PlayerTweaksData.PLAYER_BUTTON_NEXT);
+        assertEquals(0, PlayerTweaksData.PLAYER_BUTTON_DEFAULT & PlayerTweaksData.PLAYER_BUTTON_PREVIOUS);
+
+        assertEquals(0, MainUIData.MENU_ITEM_DEFAULT & MainUIData.MENU_ITEM_ADD_TO_WATCH_LATER);
+        assertTrue((MainUIData.MENU_ITEM_DEFAULT & MainUIData.MENU_ITEM_ADD_TO_NEW_PLAYLIST) != 0);
+        assertTrue((MainUIData.MENU_ITEM_DEFAULT & MainUIData.MENU_ITEM_ADD_TO_QUEUE) != 0);
+        assertTrue((MainUIData.MENU_ITEM_DEFAULT & MainUIData.MENU_ITEM_SHARE_LINK) != 0);
+        assertTrue((MainUIData.MENU_ITEM_DEFAULT & MainUIData.MENU_ITEM_SHOW_QUEUE) != 0);
+        assertTrue((MainUIData.MENU_ITEM_DEFAULT & MainUIData.MENU_ITEM_TOGGLE_HISTORY) != 0);
+        assertTrue((MainUIData.MENU_ITEM_DEFAULT & MainUIData.MENU_ITEM_UPDATE_CHECK) != 0);
+        assertTrue((MainUIData.MENU_ITEM_DEFAULT & MainUIData.MENU_ITEM_PLAY_VIDEO_INCOGNITO) != 0);
+        assertTrue((MainUIData.MENU_ITEM_DEFAULT & MainUIData.MENU_ITEM_MARK_AS_WATCHED) != 0);
+        assertTrue((MainUIData.MENU_ITEM_DEFAULT & MainUIData.MENU_ITEM_EXCLUDE_FROM_CONTENT_BLOCK) != 0);
+        assertTrue((MainUIData.MENU_ITEM_DEFAULT & MainUIData.MENU_ITEM_EXIT_FROM_PIP) != 0);
     }
 
     private static void resetAllSingletons() throws Exception {

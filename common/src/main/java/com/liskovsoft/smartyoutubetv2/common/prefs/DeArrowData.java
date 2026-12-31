@@ -28,7 +28,7 @@ public class DeArrowData extends DataSaverBase {
     }
 
     public boolean isReplaceTitlesEnabled() {
-        return getBoolean(1);
+        return getBoolean(1, true);
     }
 
     public void setReplaceTitlesEnabled(boolean enable) {
@@ -36,7 +36,7 @@ public class DeArrowData extends DataSaverBase {
     }
 
     public boolean isReplaceThumbnailsEnabled() {
-        return getBoolean(2);
+        return getBoolean(2, true);
     }
 
     public void setReplaceThumbnailsEnabled(boolean replace) {

@@ -584,14 +584,14 @@ public class GeneralData implements ProfileChangeListener {
         //mBootSectionId = Helpers.parseInt(split, 1, MediaGroup.TYPE_HOME);
         //mIsSettingsSectionEnabled = Helpers.parseBoolean(split, 2, true);
         mAppExitShortcut = Helpers.parseInt(split, 3, EXIT_DOUBLE_BACK);
-        mIsReturnToLauncherEnabled = Helpers.parseBoolean(split, 4, false);
+        mIsReturnToLauncherEnabled = Helpers.parseBoolean(split, 4, true);
         mBackgroundShortcut = Helpers.parseInt(split, 5, BACKGROUND_PLAYBACK_SHORTCUT_HOME_BACK);
         mOldPinnedItems = Helpers.parseList(split, 6, Video::fromString);
         mIsHideShortsFromSubscriptionsEnabled = Helpers.parseBoolean(split, 7, false);
         mFastForwardRewindAction = Helpers.parseInt(split, 8, ACTION_UNDEFINED);
         //mScreenDimmingTimeoutMs = Helpers.parseInt(split, 9, 1);
         mIsProxyEnabled = Helpers.parseBoolean(split, 10, false);
-        mIsBridgeCheckEnabled = Helpers.parseBoolean(split, 11, true);
+        mIsBridgeCheckEnabled = Helpers.parseBoolean(split, 11, false);
         mIsOkButtonLongPressDisabled = Helpers.parseBoolean(split, 12, false);
         mLastPlaylistId = Helpers.parseStr(split, 13);
         //String selectedSections = Helpers.parseStr(split, 14);
@@ -606,7 +606,7 @@ public class GeneralData implements ProfileChangeListener {
         //mIsRemapChannelUpToSearchEnabled = Helpers.parseBoolean(split, 23, false);
         mIsHideShortsFromHomeEnabled = Helpers.parseBoolean(split, 24, false);
         mIsHideShortsFromHistoryEnabled = Helpers.parseBoolean(split, 25, false);
-        mIsScreensaverDisabled = Helpers.parseBoolean(split, 26, true);
+        mIsScreensaverDisabled = Helpers.parseBoolean(split, 26, false);
         mIsVPNEnabled = Helpers.parseBoolean(split, 27, false);
         mLastPlaylistTitle = Helpers.parseStr(split, 28);
         mPlaylistOrder = Helpers.parseMap(split, 29, Helpers::parseStr, Helpers::parseInt);
@@ -629,7 +629,7 @@ public class GeneralData implements ProfileChangeListener {
         mScreensaverDimmingPercents = Helpers.parseInt(split, 44, 80);
         mNextPreviousAction = Helpers.parseInt(split, 45, ACTION_UNDEFINED);
         mIsRemapPlayToOKEnabled = Helpers.parseBoolean(split, 46, false);
-        mHistoryState = Helpers.parseInt(split, 47, HISTORY_AUTO);
+        mHistoryState = Helpers.parseInt(split, 47, HISTORY_ENABLED);
         mIsRememberSubscriptionsPositionEnabled = Helpers.parseBoolean(split, 48, false);
         // mSelectedSubscriptionsItem was here
         mIsRemapNumbersToSpeedEnabled = Helpers.parseBoolean(split, 50, false);

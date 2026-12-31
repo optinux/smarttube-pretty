@@ -293,15 +293,22 @@ public class SponsorBlockData {
         // Easy add new segments
         for (String segmentCategory : mAllCategories) {
             if (getAction(segmentCategory) == ACTION_UNDEFINED) {
-                // Disable filler category by default
-                // This category is very extreme and is recommended to be disabled by default because of that.
-                if (SponsorSegment.CATEGORY_FILLER.equals(segmentCategory)) {
-                    mActions.add(SegmentAction.from(segmentCategory, ACTION_DO_NOTHING));
-                } else {
-                    mActions.add(SegmentAction.from(segmentCategory, ACTION_SKIP_WITH_TOAST));
-                }
+                mActions.add(SegmentAction.from(segmentCategory, getDefaultAction(segmentCategory)));
             }
         }
+    }
+
+    private int getDefaultAction(String segmentCategory) {
+        if (SponsorSegment.CATEGORY_OUTRO.equals(segmentCategory)
+                || SponsorSegment.CATEGORY_MUSIC_OFF_TOPIC.equals(segmentCategory)
+                || SponsorSegment.CATEGORY_PREVIEW_RECAP.equals(segmentCategory)) {
+            return ACTION_SHOW_DIALOG;
+        }
+        if (SponsorSegment.CATEGORY_POI_HIGHLIGHT.equals(segmentCategory)
+                || SponsorSegment.CATEGORY_FILLER.equals(segmentCategory)) {
+            return ACTION_DO_NOTHING;
+        }
+        return ACTION_SKIP_WITH_TOAST;
     }
 
     private void persistState() {

@@ -7,7 +7,6 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 public abstract class DataSaverBase extends DataChangeBase {
@@ -94,7 +93,9 @@ public abstract class DataSaverBase extends DataChangeBase {
         String[] split = Helpers.splitData(data);
 
         if (split != null) {
-            mValues.addAll(Arrays.asList(split));
+            for (String item : split) {
+                mValues.add(Helpers.parseStr(item));
+            }
         }
     }
 

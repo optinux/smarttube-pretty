@@ -525,6 +525,9 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             if (mShelfChipRow != null) {
                 mRowsAdapter.remove(mShelfChipRow);
                 mShelfChipRow = null;
+                if (mHeroSpotlightPresenter != null) {
+                    mHeroSpotlightPresenter.onAdjacentRowChanged();
+                }
             }
             return;
         }
@@ -544,6 +547,9 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             mRowsAdapter.add(1, mShelfChipRow);
             if (prevSelected >= 1) {
                 setSelectedPosition(prevSelected + 1, false);
+            }
+            if (mHeroSpotlightPresenter != null) {
+                mHeroSpotlightPresenter.onAdjacentRowChanged();
             }
         } else if (!areChipListsEqual(mShelfChipRow.getChips(), chips)) {
             mShelfChipRow.setChips(chips, mShelfChipRow.getSelectedIndex());

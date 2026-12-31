@@ -784,24 +784,24 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
 
         String[] split = Helpers.splitData(data);
 
-        int yellowOnSemiBgSubIdx = 4;
-        mOKButtonBehavior = Helpers.parseInt(split, 0, OK_ONLY_UI);
+        int yellowOnTransparentSubIdx = 3;
+        mOKButtonBehavior = Helpers.parseInt(split, 0, OK_ONLY_PAUSE);
         mUiHideTimeoutSec = Helpers.parseInt(split, 1, 3);
         // mIsAbsoluteDateEnabled
         mSeekPreviewMode = Helpers.parseInt(split, 3, SEEK_PREVIEW_SINGLE);
         mIsSeekConfirmPauseEnabled = Helpers.parseBoolean(split, 4, false);
         mIsClockEnabled = Helpers.parseBoolean(split, 5, true);
         mIsRemainingTimeEnabled = Helpers.parseBoolean(split, 6, true);
-        mBackgroundMode = Helpers.parseInt(split, 7, PlayerEngine.BACKGROUND_MODE_DEFAULT);
+        mBackgroundMode = Helpers.parseInt(split, 7, Helpers.isPictureInPictureSupported(mPrefs.getContext()) ? PlayerEngine.BACKGROUND_MODE_PIP : PlayerEngine.BACKGROUND_MODE_DEFAULT);
         // afrData was there
         mVideoFormat = Helpers.firstNonNull(ExoFormatItem.from(Helpers.parseStr(split, 9)), getDefaultVideoFormat());
         mAudioFormat = Helpers.firstNonNull(ExoFormatItem.from(Helpers.parseStr(split, 10)), getDefaultAudioFormat());
         mSubtitleFormat = Helpers.firstNonNull(ExoFormatItem.from(Helpers.parseStr(split, 11)), getDefaultSubtitleFormat());
-        mVideoBufferType = Helpers.parseInt(split, 12, PlayerEngine.BUFFER_MEDIUM);
-        mSubtitleStyleIndex = Helpers.parseInt(split, 13, yellowOnSemiBgSubIdx);
+        mVideoBufferType = Helpers.parseInt(split, 12, PlayerEngine.BUFFER_HIGHEST);
+        mSubtitleStyleIndex = Helpers.parseInt(split, 13, yellowOnTransparentSubIdx);
         mResizeMode = Helpers.parseInt(split, 14, PlayerEngine.RESIZE_MODE_DEFAULT);
         mSpeed = Helpers.parseFloat(split, 15, 1.0f);
-        mIsAfrEnabled = Helpers.parseBoolean(split, 16, false);
+        mIsAfrEnabled = Helpers.parseBoolean(split, 16, true);
         mIsAfrFpsCorrectionEnabled = Helpers.parseBoolean(split, 17, true);
         mIsAfrResSwitchEnabled = Helpers.parseBoolean(split, 18, false);
         // old afr delay sec was there
@@ -819,7 +819,7 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
         mIsTimeCorrectionEnabled = Helpers.parseBoolean(split, 32, true);
         mIsGlobalEndingTimeEnabled = Helpers.parseBoolean(split, 33, false);
         mIsEndingTimeEnabled = Helpers.parseBoolean(split, 34, false);
-        mIsDoubleRefreshRateEnabled = Helpers.parseBoolean(split, 35, true);
+        mIsDoubleRefreshRateEnabled = Helpers.parseBoolean(split, 35, false);
         mIsSeekConfirmPlayEnabled = Helpers.parseBoolean(split, 36, false);
         mSeekIncrementMs = Helpers.parseInt(split, 37, 10_000);
         // old subs size px
@@ -861,7 +861,7 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
         }
 
         if (mSubtitleStyleIndex >= mSubtitleStyles.size()) {
-            mSubtitleStyleIndex = yellowOnSemiBgSubIdx;
+            mSubtitleStyleIndex = yellowOnTransparentSubIdx;
         }
     }
 

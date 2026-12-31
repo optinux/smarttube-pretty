@@ -71,16 +71,21 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
     public static final int TOP_BUTTON_BROWSE_ACCOUNTS = 1;
     public static final int TOP_BUTTON_CHANGE_LANGUAGE = 1 << 1;
     public static final int TOP_BUTTON_SEARCH = 1 << 2;
+    public static final int COLOR_SCHEME_DEFAULT = 8;
+    public static final int ACCENT_COLOR_DEFAULT = 0xFFF48FB1;
     public static final int TOP_BUTTON_DEFAULT = TOP_BUTTON_SEARCH | TOP_BUTTON_BROWSE_ACCOUNTS;
     public static final long UI_TWEAK_ROUNDED_CORNERS = 1;
     public static final long UI_TWEAK_TV_REDESIGN = 1L << 1;
     private static final long UI_TWEAK_TV_REDESIGN_DEFAULT_APPLIED = 1L << 2;
-    public static final long MENU_ITEM_DEFAULT = MENU_ITEM_PIN_TO_SIDEBAR | MENU_ITEM_NOT_INTERESTED | MENU_ITEM_NOT_RECOMMEND_CHANNEL
-            | MENU_ITEM_REMOVE_FROM_HISTORY | MENU_ITEM_BLOCK_CHANNEL | MENU_ITEM_MOVE_SECTION_UP | MENU_ITEM_MOVE_SECTION_DOWN
-            | MENU_ITEM_RENAME_SECTION | MENU_ITEM_SAVE_REMOVE_PLAYLIST | MENU_ITEM_ADD_TO_PLAYLIST | MENU_ITEM_ADD_TO_WATCH_LATER
-            | MENU_ITEM_CREATE_PLAYLIST | MENU_ITEM_RENAME_PLAYLIST | MENU_ITEM_STREAM_REMINDER | MENU_ITEM_PLAYLIST_ORDER
-            | MENU_ITEM_OPEN_CHANNEL | MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS | MENU_ITEM_PLAY_NEXT | MENU_ITEM_OPEN_PLAYLIST
-            | MENU_ITEM_SUBSCRIBE | MENU_ITEM_CLEAR_HISTORY;
+    public static final long MENU_ITEM_DEFAULT = MENU_ITEM_ADD_TO_QUEUE | MENU_ITEM_PIN_TO_SIDEBAR | MENU_ITEM_SHARE_LINK
+            | MENU_ITEM_NOT_INTERESTED | MENU_ITEM_REMOVE_FROM_HISTORY | MENU_ITEM_MOVE_SECTION_UP | MENU_ITEM_MOVE_SECTION_DOWN
+            | MENU_ITEM_RENAME_SECTION | MENU_ITEM_SAVE_REMOVE_PLAYLIST | MENU_ITEM_ADD_TO_PLAYLIST | MENU_ITEM_SUBSCRIBE
+            | MENU_ITEM_CREATE_PLAYLIST | MENU_ITEM_STREAM_REMINDER | MENU_ITEM_ADD_TO_NEW_PLAYLIST | MENU_ITEM_SHOW_QUEUE
+            | MENU_ITEM_PLAYLIST_ORDER | MENU_ITEM_TOGGLE_HISTORY | MENU_ITEM_CLEAR_HISTORY | MENU_ITEM_UPDATE_CHECK
+            | MENU_ITEM_OPEN_CHANNEL | MENU_ITEM_REMOVE_FROM_SUBSCRIPTIONS | MENU_ITEM_PLAY_VIDEO_INCOGNITO
+            | MENU_ITEM_MARK_AS_WATCHED | MENU_ITEM_EXCLUDE_FROM_CONTENT_BLOCK | MENU_ITEM_OPEN_PLAYLIST
+            | MENU_ITEM_EXIT_FROM_PIP | MENU_ITEM_PLAY_NEXT | MENU_ITEM_RENAME_PLAYLIST
+            | MENU_ITEM_NOT_RECOMMEND_CHANNEL | MENU_ITEM_BLOCK_CHANNEL;
     private static final Long[] MENU_ITEM_DEFAULT_ORDER = {
             MENU_ITEM_EXIT_FROM_PIP, MENU_ITEM_PLAY_VIDEO, MENU_ITEM_PLAY_VIDEO_INCOGNITO, MENU_ITEM_PLAY_FROM_START, MENU_ITEM_REMOVE_FROM_HISTORY,
             MENU_ITEM_STREAM_REMINDER, MENU_ITEM_RECENT_PLAYLIST, MENU_ITEM_ADD_TO_WATCH_LATER, MENU_ITEM_ADD_TO_PLAYLIST, MENU_ITEM_CREATE_PLAYLIST,
@@ -505,7 +510,7 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
         //mIsCardAnimatedPreviewsEnabled = Helpers.parseBoolean(split, 0, true);
         mVideoGridScale = Helpers.parseFloat(split, 1, 1.0f); // 4 cards in a row
         mUIScale = Helpers.parseFloat(split, 2, 1.0f);
-        mColorSchemeIndex = Helpers.parseInt(split, 3, 1);
+        mColorSchemeIndex = Helpers.parseInt(split, 3, COLOR_SCHEME_DEFAULT);
         mIsCardMultilineTitleEnabled = Helpers.parseBoolean(split, 4, true);
         mChannelCategorySorting = Helpers.parseInt(split, 5, CHANNEL_SORTING_LAST_VIEWED);
         mPlaylistsStyle = Helpers.parseInt(split, 6, PLAYLISTS_STYLE_GRID);
@@ -523,13 +528,13 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
         mIsChannelsFilterEnabled = Helpers.parseBoolean(split, 18, true);
         mIsChannelSearchBarEnabled = Helpers.parseBoolean(split, 19, true);
         mIsPinnedChannelRowsEnabled = Helpers.parseBoolean(split, 20, true);
-        mCardPreviewType = Helpers.parseInt(split, 21, CARD_PREVIEW_DISABLED);
+        mCardPreviewType = Helpers.parseInt(split, 21, CARD_PREVIEW_MUTED);
         mIsUnlocalizedTitlesEnabled = Helpers.parseBoolean(split, 22, false);
         mUiTweaks = Helpers.parseLong(split, 23, UI_TWEAK_DEFAULT);
         if ((mUiTweaks & UI_TWEAK_TV_REDESIGN_DEFAULT_APPLIED) == 0) {
             mUiTweaks |= UI_TWEAK_TV_REDESIGN | UI_TWEAK_TV_REDESIGN_DEFAULT_APPLIED;
         }
-        mAccentColor = Helpers.parseInt(split, 24, 0);
+        mAccentColor = Helpers.parseInt(split, 24, ACCENT_COLOR_DEFAULT);
         com.liskovsoft.smartyoutubetv2.common.utils.ThemePaletteHelper.invalidateCache();
 
         int idx = -1;
