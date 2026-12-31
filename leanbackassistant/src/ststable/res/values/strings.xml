@@ -1,5 +1,5 @@
 <resources>
-    <string name="search_label">SmartTube Pretty</string>
-    <string name="settings_description">SmartTube Pretty Videos</string>
+    <string name="search_label">SmartTubePretty</string>
+    <string name="settings_description">SmartTubePretty Videos</string>
     <string translatable="false" name="search_authority">org.smarttube.stable</string>
 </resources>

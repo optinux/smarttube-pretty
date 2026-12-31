@@ -1,10 +1,10 @@
-# SmartTube Pretty
+# SmartTubePretty
 
 [![Build and Release APK](https://github.com/Optinux/smarttube-pretty/actions/workflows/CI.yml/badge.svg)](https://github.com/Optinux/smarttube-pretty/actions/workflows/CI.yml)
 
 A redesigned fork of [SmartTube](https://github.com/yuliskov/SmartTube) for Android TV featuring a modern **Material 3 Expressive** interface, faster under-the-hood performance, and built-in automatic updates.
 
-![SmartTube Pretty browse view with Hero Spotlight](docs/screenshots/home.png)
+![SmartTubePretty browse view with Hero Spotlight](docs/screenshots/home.png)
 
 ## Highlights
 
@@ -19,9 +19,9 @@ A redesigned fork of [SmartTube](https://github.com/yuliskov/SmartTube) for Andr
 
 | Video Player | Settings Hub |
 | :---: | :---: |
-| ![SmartTube Pretty video player controls](docs/screenshots/player.png) | ![SmartTube Pretty two-pane Settings Hub](docs/screenshots/settings.png) |
+| ![SmartTubePretty video player controls](docs/screenshots/player.png) | ![SmartTubePretty two-pane Settings Hub](docs/screenshots/settings.png) |
 | **Navigation Sidebar** | **Search** |
-| ![SmartTube Pretty navigation sidebar](docs/screenshots/sidebar.png) | ![SmartTube Pretty search results](docs/screenshots/search.png) |
+| ![SmartTubePretty navigation sidebar](docs/screenshots/sidebar.png) | ![SmartTubePretty search results](docs/screenshots/search.png) |
 
 ## Download & Install
 

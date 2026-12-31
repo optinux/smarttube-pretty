@@ -5,7 +5,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- SmartTube Pretty monochrome stealth donut -->
+    <!-- SmartTubePretty monochrome stealth donut -->
     <path
         android:fillColor="#2E000000"
         android:fillType="evenOdd"

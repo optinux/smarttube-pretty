@@ -61,7 +61,7 @@ Every custom UI element, layout, theme, presenter, D-pad focus behavior, setting
 - `:leanback-1.0.0` (`22 M`): modded Leanback support fragments, grid views, focus highlight, search bar/orb, shadow helper, layouts/drawables
 - `:fragment-1.1.0` (`5 A`): `MotionSpec.java` + M3 interpolators & integers
 - `:chatkit` (`9 M`): M3 styling & focus states on live chat bubbles/list
-- `:leanbackassistant` (`8 M`): SmartTube Pretty branding & Android TV Home channels worker/manifest
+- `:leanbackassistant` (`8 M`): SmartTubePretty branding & Android TV Home channels worker/manifest
 - `:doubletapplayerview`, `:filepicker-lib`, `:slidableactivity`: untouched
 
 ### 4. CI & Release Pipeline

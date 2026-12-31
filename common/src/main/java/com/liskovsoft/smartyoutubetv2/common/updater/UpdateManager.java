@@ -126,16 +126,10 @@ public final class UpdateManager {
             }
             for (File f : files) {
                 String name = f.getName();
-                if (name.startsWith("SmartTube-Pretty-v") && name.endsWith(".apk")) {
-                    try {
-                        String codeStr = name.substring("SmartTube-Pretty-v".length(), name.length() - 4);
-                        long apkVersion = Long.parseLong(codeStr);
-                        if (installedVersion > 0 && apkVersion <= installedVersion) {
-                            UpdateDownloader.deleteQuietly(f);
-                            UpdateDownloader.deleteQuietly(new File(dir, name + ".part"));
-                        }
-                    } catch (NumberFormatException ignored) {
-                    }
+                long apkVersion = UpdateDownloader.parseApkVersionCode(name);
+                if (apkVersion > 0 && installedVersion > 0 && apkVersion <= installedVersion) {
+                    UpdateDownloader.deleteQuietly(f);
+                    UpdateDownloader.deleteQuietly(new File(dir, name + ".part"));
                 }
             }
         });

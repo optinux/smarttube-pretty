@@ -1,5 +1,5 @@
 <resources translatable="false">
-    <string name="search_label">SmartTube Pretty</string>
-    <string name="settings_description">SmartTube Pretty Videos</string>
+    <string name="search_label">SmartTubePretty</string>
+    <string name="settings_description">SmartTubePretty Videos</string>
     <string name="search_authority">app.smarttube.fdroid.search_provider</string>
 </resources>

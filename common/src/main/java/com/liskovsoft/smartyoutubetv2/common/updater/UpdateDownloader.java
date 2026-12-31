@@ -25,6 +25,9 @@ import okhttp3.ResponseBody;
  * HTTPS-only manifest fetcher and resumable APK downloader with no cleartext fallback.
  */
 public final class UpdateDownloader {
+    static final String APK_FILE_PREFIX = "SmartTubePretty-v";
+    static final String LEGACY_APK_FILE_PREFIX = "SmartTube-Pretty-v";
+    private static final String APK_FILE_SUFFIX = ".apk";
     private static final long MAX_MANIFEST_BYTES = 1024 * 1024; // 1 MiB safety cap
     private static final long MAX_APK_BYTES = 512L * 1024L * 1024L; // 512 MiB fallback hard ceiling
     private static final Charset UTF_8 = Charset.forName("UTF-8");
@@ -206,7 +209,7 @@ public final class UpdateDownloader {
         }
         for (File f : files) {
             String name = f.getName();
-            if (!name.equals(keepFileName) && name.startsWith("SmartTube-Pretty-v")
+            if (!name.equals(keepFileName) && isUpdateApkPrefix(name)
                     && (name.endsWith(".apk") || name.endsWith(".apk.part"))) {
                 deleteQuietly(f);
             }
@@ -390,8 +393,33 @@ public final class UpdateDownloader {
         return new File(context.getApplicationContext().getCacheDir(), "updates");
     }
 
+    static boolean isUpdateApkPrefix(String fileName) {
+        return fileName != null
+                && (fileName.startsWith(APK_FILE_PREFIX) || fileName.startsWith(LEGACY_APK_FILE_PREFIX));
+    }
+
+    static long parseApkVersionCode(String fileName) {
+        if (fileName == null || !fileName.endsWith(APK_FILE_SUFFIX)) {
+            return -1L;
+        }
+        String prefix;
+        if (fileName.startsWith(APK_FILE_PREFIX)) {
+            prefix = APK_FILE_PREFIX;
+        } else if (fileName.startsWith(LEGACY_APK_FILE_PREFIX)) {
+            prefix = LEGACY_APK_FILE_PREFIX;
+        } else {
+            return -1L;
+        }
+        String codeStr = fileName.substring(prefix.length(), fileName.length() - APK_FILE_SUFFIX.length());
+        try {
+            return Long.parseLong(codeStr);
+        } catch (NumberFormatException ignored) {
+            return -1L;
+        }
+    }
+
     public static File getApkFile(Context context, long versionCode) {
-        return new File(getUpdatesDir(context), "SmartTube-Pretty-v" + versionCode + ".apk");
+        return new File(getUpdatesDir(context), APK_FILE_PREFIX + versionCode + APK_FILE_SUFFIX);
     }
 
     public static boolean isVerifiedApkCached(Context context, long versionCode, String expectedSha256) {

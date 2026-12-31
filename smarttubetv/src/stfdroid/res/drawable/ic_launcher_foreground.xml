@@ -5,7 +5,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- SmartTube Pretty FOSS minimal pink donut -->
+    <!-- SmartTubePretty FOSS minimal pink donut -->
     <path
         android:fillColor="#26000000"
         android:fillType="evenOdd"

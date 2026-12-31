@@ -289,13 +289,13 @@ jobs:
           else
             if [ "${{ github.ref_type }}" = "tag" ]; then
               gh release create "$RELEASE_TAG" "$DIST_DIR"/* \
-                --title "SmartTube Pretty $VERSION_NAME" \
+                --title "SmartTubePretty $VERSION_NAME" \
                 --generate-notes \
                 --latest
             else
               gh release create "$RELEASE_TAG" "$DIST_DIR"/* \
                 --target "${{ github.sha }}" \
-                --title "SmartTube Pretty $VERSION_NAME" \
+                --title "SmartTubePretty $VERSION_NAME" \
                 --generate-notes \
                 --latest
             fi
