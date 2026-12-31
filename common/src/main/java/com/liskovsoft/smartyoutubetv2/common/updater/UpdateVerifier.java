@@ -87,24 +87,48 @@ public final class UpdateVerifier {
         verifyApkMetadataAndSignature(context, apkFile, installedVersionCode, expectedVersionCode);
     }
 
-    @SuppressLint("PackageManagerGetSignatures")
-    @SuppressWarnings("deprecation")
+    interface PackageInfoSource {
+        PackageInfo getArchivePackageInfo(String apkPath, int flags);
+        PackageInfo getInstalledPackageInfo(String packageName, int flags);
+    }
+
     private static void verifyApkMetadataAndSignature(
             Context context,
             File apkFile,
             long installedVersionCode,
             long expectedVersionCode) throws VerificationException {
-        PackageManager pm = context.getPackageManager();
-        int flags = Build.VERSION.SDK_INT >= 28
-                ? PackageManager.GET_SIGNING_CERTIFICATES
-                : PackageManager.GET_SIGNATURES;
+        final PackageManager pm = context.getPackageManager();
+        verifyApkMetadataAndSignature(
+                context.getPackageName(),
+                apkFile,
+                installedVersionCode,
+                expectedVersionCode,
+                new PackageInfoSource() {
+                    @Override
+                    public PackageInfo getArchivePackageInfo(String apkPath, int flags) {
+                        return pm.getPackageArchiveInfo(apkPath, flags);
+                    }
 
-        PackageInfo archiveInfo = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), flags);
+                    @Override
+                    public PackageInfo getInstalledPackageInfo(String packageName, int flags) {
+                        return UpdateVerifier.getInstalledPackageInfo(pm, packageName, flags);
+                    }
+                }
+        );
+    }
+
+    static void verifyApkMetadataAndSignature(
+            String packageName,
+            File apkFile,
+            long installedVersionCode,
+            long expectedVersionCode,
+            PackageInfoSource source) throws VerificationException {
+        String apkPath = apkFile.getAbsolutePath();
+        PackageInfo archiveInfo = readArchivePackageInfo(source, apkPath);
         if (archiveInfo == null) {
             throw new VerificationException("Downloaded file is not a valid Android APK");
         }
 
-        String packageName = context.getPackageName();
         if (!packageName.equals(archiveInfo.packageName)) {
             throw new VerificationException(
                     "Package ID mismatch: expected " + packageName + ", got " + archiveInfo.packageName);
@@ -120,10 +144,60 @@ public final class UpdateVerifier {
                     "APK versionCode (" + archiveVersionCode + ") does not match manifest (" + expectedVersionCode + ")");
         }
 
-        Set<String> installedCerts = getSigningCertDigests(getInstalledPackageInfo(pm, packageName, flags));
-        Set<String> archiveCerts = getSigningCertDigests(archiveInfo);
+        Set<String> installedCerts = readInstalledSigningCertDigests(source, packageName);
+        Set<String> archiveCerts = readArchiveSigningCertDigests(source, apkPath, archiveInfo);
 
         verifySigningCerts(installedCerts, archiveCerts);
+    }
+
+    @SuppressLint("PackageManagerGetSignatures")
+    @SuppressWarnings("deprecation")
+    private static PackageInfo readArchivePackageInfo(PackageInfoSource source, String apkPath) {
+        if (Build.VERSION.SDK_INT >= 28) {
+            int combinedFlags = PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_SIGNATURES;
+            PackageInfo info = source.getArchivePackageInfo(apkPath, combinedFlags);
+            if (info != null) {
+                return info;
+            }
+            info = source.getArchivePackageInfo(apkPath, PackageManager.GET_SIGNATURES);
+            if (info != null) {
+                return info;
+            }
+            return source.getArchivePackageInfo(apkPath, PackageManager.GET_SIGNING_CERTIFICATES);
+        }
+        return source.getArchivePackageInfo(apkPath, PackageManager.GET_SIGNATURES);
+    }
+
+    @SuppressLint("PackageManagerGetSignatures")
+    @SuppressWarnings("deprecation")
+    private static Set<String> readArchiveSigningCertDigests(
+            PackageInfoSource source,
+            String apkPath,
+            PackageInfo archiveInfo) {
+        Set<String> certs = getSigningCertDigests(archiveInfo);
+        if (!certs.isEmpty() || Build.VERSION.SDK_INT < 28) {
+            return certs;
+        }
+        certs = getSigningCertDigests(source.getArchivePackageInfo(apkPath, PackageManager.GET_SIGNATURES));
+        if (!certs.isEmpty()) {
+            return certs;
+        }
+        return getSigningCertDigests(source.getArchivePackageInfo(apkPath, PackageManager.GET_SIGNING_CERTIFICATES));
+    }
+
+    @SuppressLint("PackageManagerGetSignatures")
+    @SuppressWarnings("deprecation")
+    private static Set<String> readInstalledSigningCertDigests(
+            PackageInfoSource source,
+            String packageName) {
+        if (Build.VERSION.SDK_INT >= 28) {
+            Set<String> certs = getSigningCertDigests(
+                    source.getInstalledPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES));
+            if (!certs.isEmpty()) {
+                return certs;
+            }
+        }
+        return getSigningCertDigests(source.getInstalledPackageInfo(packageName, PackageManager.GET_SIGNATURES));
     }
 
     static void verifySigningCerts(Set<String> installedCerts, Set<String> archiveCerts)
@@ -208,6 +282,9 @@ public final class UpdateVerifier {
             signatures = signingInfo.hasMultipleSigners()
                     ? signingInfo.getApkContentsSigners()
                     : signingInfo.getSigningCertificateHistory();
+            if (signatures == null || signatures.length == 0) {
+                signatures = signingInfo.getApkContentsSigners();
+            }
         }
         if (signatures == null || signatures.length == 0) {
             signatures = info.signatures;
